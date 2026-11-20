@@ -1,0 +1,117 @@
+// Keyboard, mouse drag/pointer-lock, and programmatic input driver for Great Wide Naija.
+//
+// Exposes setKey(code, pressed) so headless Playwright verification can drive 60 s of
+// deterministic walking/turning without needing focus hacks.
+
+const MOVE_KEYS = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'ShiftLeft', 'ShiftRight', 'Space'
+]);
+
+export function createInput({ target = window, canvas = null } = {}) {
+  const pressed = new Set();
+  const state = {
+    forward: 0,
+    right: 0,
+    run: false,
+    jump: false,
+    lookDeltaX: 0,
+    lookDeltaY: 0
+  };
+
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  function recomputeAxes() {
+    const f = (pressed.has('KeyW') || pressed.has('ArrowUp') ? 1 : 0)
+            - (pressed.has('KeyS') || pressed.has('ArrowDown') ? 1 : 0);
+    const r = (pressed.has('KeyD') || pressed.has('ArrowRight') ? 1 : 0)
+            - (pressed.has('KeyA') || pressed.has('ArrowLeft') ? 1 : 0);
+    state.forward = f;
+    state.right = r;
+    state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight');
+    state.jump = pressed.has('Space');
+  }
+
+  function onKeyDown(e) {
+    if (MOVE_KEYS.has(e.code)) e.preventDefault();
+    pressed.add(e.code);
+    recomputeAxes();
+  }
+
+  function onKeyUp(e) {
+    pressed.delete(e.code);
+    recomputeAxes();
+  }
+
+  function onPointerDown(e) {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  }
+
+  function onPointerMove(e) {
+    if (document.pointerLockElement === canvas) {
+      state.lookDeltaX += e.movementX || 0;
+      state.lookDeltaY += e.movementY || 0;
+      return;
+    }
+    if (!dragging) return;
+    state.lookDeltaX += e.clientX - lastX;
+    state.lookDeltaY += e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  }
+
+  function onPointerUp() {
+    dragging = false;
+  }
+
+  function onBlur() {
+    pressed.clear();
+    dragging = false;
+    recomputeAxes();
+  }
+
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
+  target.addEventListener('blur', onBlur);
+  if (canvas) {
+    canvas.addEventListener('pointerdown', onPointerDown);
+    target.addEventListener('pointermove', onPointerMove);
+    target.addEventListener('pointerup', onPointerUp);
+  }
+
+  return {
+    state,
+    setKey(code, isDown) {
+      if (isDown) pressed.add(code);
+      else pressed.delete(code);
+      recomputeAxes();
+    },
+    clear() {
+      pressed.clear();
+      recomputeAxes();
+    },
+    consumeLookDelta(out) {
+      out.x = state.lookDeltaX;
+      out.y = state.lookDeltaY;
+      state.lookDeltaX = 0;
+      state.lookDeltaY = 0;
+      return out;
+    },
+    update() {},
+    dispose() {
+      target.removeEventListener('keydown', onKeyDown);
+      target.removeEventListener('keyup', onKeyUp);
+      target.removeEventListener('blur', onBlur);
+      if (canvas) {
+        canvas.removeEventListener('pointerdown', onPointerDown);
+        target.removeEventListener('pointermove', onPointerMove);
+        target.removeEventListener('pointerup', onPointerUp);
+      }
+    }
+  };
+}

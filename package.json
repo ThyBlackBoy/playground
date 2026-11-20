@@ -1,0 +1,17 @@
+{
+  "name": "great-wide-naija",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Great Wide Naija — wide-open painterly Nigeria built on Three.js without a bundler.",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "verify": "node tests/verify.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.0"
+  }
+}

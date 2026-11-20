@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Great Wide Naija — M0 Golden Hour Hill</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #14181b;
+      --gold: #f2b705;
+      --text: #f6e7c8;
+      --muted: #b9cfe0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text);
+      user-select: none;
+    }
+    #stage {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #budgetHud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      padding: 8px 12px;
+      background: rgba(20, 24, 27, 0.78);
+      border: 1px solid rgba(242, 183, 5, 0.42);
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+    #controlsHint {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      padding: 6px 10px;
+      background: rgba(20, 24, 27, 0.68);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="budgetHud">Booting Great Wide Naija M0…</div>
+  <div id="controlsHint">WASD / Arrows: Walk · Shift: Run · Space: Jump · Drag: Orbit Camera</div>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>

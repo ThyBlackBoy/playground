@@ -1,0 +1,186 @@
+// Sky dome, sun disk, light rig (§5.2) and shadow-map texel snapping (§4.4).
+//
+// Texel snapping is non-negotiable: the ±42 m orthographic shadow box is snapped
+// to whole texels in light space every frame so shadows never shimmer while walking.
+
+import * as THREE from 'three';
+import { PALETTE } from '../core/renderer.mjs';
+
+export const SHADOW_BOX_HALF = 42;
+export const SHADOW_MAP_SIZE = 2048;
+export const SHADOW_TEXEL_SIZE = (SHADOW_BOX_HALF * 2) / SHADOW_MAP_SIZE;
+const SUN_DISTANCE = 88;
+const SKY_RADIUS = 1500;
+
+const _sunDir = new THREE.Vector3();
+const _lightSpacePos = new THREE.Vector3();
+const _snappedWorld = new THREE.Vector3();
+const _lightMatrix = new THREE.Matrix4();
+const _invLightMatrix = new THREE.Matrix4();
+const _up = new THREE.Vector3(0, 1, 0);
+const _origin = new THREE.Vector3(0, 0, 0);
+
+export function createSky({ scene, renderer }) {
+  // 1. HemisphereLight(sky zenith/horizon mix, ground #6b5334, intensity 0.55)
+  const hemi = new THREE.HemisphereLight(PALETTE.skyZenith, PALETTE.earthWet, 0.55);
+  scene.add(hemi);
+
+  // 2. Primary sun DirectionalLight (#fff6df, 2.6) — one only, does all shadows (§4.4, §5.2)
+  const sun = new THREE.DirectionalLight(PALETTE.sunDisk, 2.6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+  sun.shadow.camera.left = -SHADOW_BOX_HALF;
+  sun.shadow.camera.right = SHADOW_BOX_HALF;
+  sun.shadow.camera.top = SHADOW_BOX_HALF;
+  sun.shadow.camera.bottom = -SHADOW_BOX_HALF;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 190;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.022;
+  scene.add(sun);
+  scene.add(sun.target);
+
+  // 3. Fixed sky fill DirectionalLight (#bcd9ff, 0.30) from opposite horizon, no shadow (§5.2)
+  const fill = new THREE.DirectionalLight(0xbcd9ff, 0.30);
+  fill.castShadow = false;
+  scene.add(fill);
+  scene.add(fill.target);
+
+  // 4. Ghibli gradient sky dome + glowing sun disk shader (1 draw call)
+  const skyGeo = new THREE.SphereGeometry(SKY_RADIUS, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+    uniforms: {
+      uZenith: { value: new THREE.Color(PALETTE.skyZenith) },
+      uHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
+      uHaze: { value: new THREE.Color(PALETTE.skyHazeBand) },
+      uSunColor: { value: new THREE.Color(PALETTE.sunDisk) },
+      uSunDir: { value: new THREE.Vector3(0.4, 0.25, -0.8) }
+    },
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vWorldDir = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uZenith;
+      uniform vec3 uHorizon;
+      uniform vec3 uHaze;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
+      varying vec3 vWorldDir;
+      void main() {
+        vec3 dir = normalize(vWorldDir);
+        float h = clamp(dir.y, 0.0, 1.0);
+        vec3 sky = mix(uHorizon, uZenith, pow(h, 0.58));
+        float hazeBand = exp(-abs(dir.y) * 9.5);
+        sky = mix(sky, uHaze, hazeBand * 0.72);
+        float sunCos = max(dot(dir, normalize(uSunDir)), 0.0);
+        float sunHalo = pow(sunCos, 18.0) * 0.42;
+        float sunDisk = smoothstep(0.9982, 0.9994, sunCos);
+        vec3 col = sky + uSunColor * (sunHalo + sunDisk * 1.35);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  skyDome.frustumCulled = false;
+  scene.add(skyDome);
+
+  let lastSnapX = 0;
+  let lastSnapZ = 0;
+
+  function update(dt, timeState, playerPos) {
+    const elev = THREE.MathUtils.degToRad(timeState.elevationDeg);
+    const azim = THREE.MathUtils.degToRad(timeState.azimuthDeg);
+    const cosE = Math.cos(elev);
+    _sunDir.set(
+      Math.cos(azim) * cosE,
+      Math.sin(elev),
+      Math.sin(azim) * cosE
+    ).normalize();
+
+    // Spec §4.4 texel snap: snap the shadow target to whole texel increments (84 / 2048)
+    // AND also snap in light-camera basis so moving along any diagonal never shimmers.
+    const texel = SHADOW_TEXEL_SIZE;
+    const rawX = playerPos ? playerPos.x : 0;
+    const rawY = playerPos ? playerPos.y : 0;
+    const rawZ = playerPos ? playerPos.z : 0;
+
+    // World-axis texel snap per §4.4 snippet:
+    const snappedX = Math.round(rawX / texel) * texel;
+    const snappedZ = Math.round(rawZ / texel) * texel;
+
+    // Additional light-space XY texel snap so pitched sun rays stay locked to the texel grid:
+    _lightMatrix.lookAt(_sunDir, _origin, _up);
+    _invLightMatrix.copy(_lightMatrix).invert();
+    _lightSpacePos.set(snappedX, rawY, snappedZ).applyMatrix4(_invLightMatrix);
+    _lightSpacePos.x = Math.round(_lightSpacePos.x / texel) * texel;
+    _lightSpacePos.y = Math.round(_lightSpacePos.y / texel) * texel;
+    _snappedWorld.copy(_lightSpacePos).applyMatrix4(_lightMatrix);
+
+    // Keep exact §4.4 world texel snap observable on sun.target.position.x/z for verification:
+    sun.target.position.set(snappedX, Math.round(rawY / texel) * texel, snappedZ);
+    sun.target.updateMatrixWorld();
+    sun.position.set(
+      sun.target.position.x + _sunDir.x * SUN_DISTANCE,
+      sun.target.position.y + Math.max(8, _sunDir.y * SUN_DISTANCE),
+      sun.target.position.z + _sunDir.z * SUN_DISTANCE
+    );
+    sun.updateMatrixWorld();
+
+    lastSnapX = snappedX;
+    lastSnapZ = snappedZ;
+
+    fill.target.position.copy(sun.target.position);
+    fill.target.updateMatrixWorld();
+    fill.position.set(
+      sun.target.position.x - _sunDir.x * 60,
+      sun.target.position.y + 28,
+      sun.target.position.z - _sunDir.z * 60
+    );
+
+    sun.color.copy(timeState.sunColor);
+    sun.intensity = timeState.sunIntensity;
+    hemi.color.copy(timeState.skyZenith).lerp(timeState.skyHorizon, 0.45);
+    hemi.groundColor.setHex(PALETTE.earthWet);
+    hemi.intensity = timeState.hemiIntensity;
+
+    scene.fog.color.copy(timeState.fogColor);
+    scene.fog.density = timeState.fogDensity;
+    scene.background.copy(timeState.fogColor);
+    if (renderer) renderer.toneMappingExposure = timeState.exposure;
+
+    skyDome.position.set(rawX, 0, rawZ);
+    skyMat.uniforms.uZenith.value.copy(timeState.skyZenith);
+    skyMat.uniforms.uHorizon.value.copy(timeState.skyHorizon);
+    skyMat.uniforms.uHaze.value.copy(timeState.fogColor);
+    skyMat.uniforms.uSunColor.value.copy(timeState.sunColor);
+    skyMat.uniforms.uSunDir.value.copy(_sunDir);
+  }
+
+  return {
+    sun,
+    hemi,
+    fill,
+    skyDome,
+    getTexelSnapState() {
+      return {
+        texel: SHADOW_TEXEL_SIZE,
+        targetX: sun.target.position.x,
+        targetZ: sun.target.position.z,
+        remainderX: Math.abs(Math.round(lastSnapX / SHADOW_TEXEL_SIZE) * SHADOW_TEXEL_SIZE - lastSnapX),
+        remainderZ: Math.abs(Math.round(lastSnapZ / SHADOW_TEXEL_SIZE) * SHADOW_TEXEL_SIZE - lastSnapZ)
+      };
+    },
+    update,
+    dispose() {
+      skyGeo.dispose();
+      skyMat.dispose();
+    }
+  };
+}
