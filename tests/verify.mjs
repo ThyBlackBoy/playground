@@ -224,7 +224,7 @@ try {
     );
   }
 
-  // Check #3: Locomotion speed matching ±6% (Stub at M0 per HANDOFF.md: lands in M1 "The body")
+  // Check #3: Locomotion speed matching ±6% (GAME-DESIGN §15 #3)
   const hasM1Body = await page.evaluate(() => Boolean(window.__gw.hasLocomotionRig));
   if (!hasM1Body) {
     recordCheck(
@@ -235,7 +235,33 @@ try {
       false
     );
   } else {
-    recordCheck(3, 'Locomotion mocap speed-match (±6% stride check)', 'PASS', 'M1 active', false);
+    const locoRes = await page.evaluate(() => {
+      const walk = window.__gw.verifyLocomotionMode('walk', 4.0);
+      const run = window.__gw.verifyLocomotionMode('run', 4.0);
+      const stop = window.__gw.verifyLocomotionMode('stop', 2.0);
+      return { walk, run, stop, clips: window.__gw.clipNames };
+    });
+    const walkOk = Math.abs(locoRes.walk.ratio - 1.0) <= 0.06;
+    const runOk = Math.abs(locoRes.run.ratio - 1.0) <= 0.06;
+    const stopOk = locoRes.stop.actual <= 0.02;
+    const clipsOk = locoRes.clips.length >= 8;
+    if (walkOk && runOk && stopOk && clipsOk) {
+      recordCheck(
+        3,
+        'Locomotion mocap speed-match (±6% stride check)',
+        'PASS',
+        `walk=${locoRes.walk.actual}m/${locoRes.walk.expected}m (${(locoRes.walk.ratio * 100).toFixed(1)}%), run=${locoRes.run.actual}m/${locoRes.run.expected}m (${(locoRes.run.ratio * 100).toFixed(1)}%), stop=${locoRes.stop.actual}m, clips=${locoRes.clips.length}`,
+        true
+      );
+    } else {
+      recordCheck(
+        3,
+        'Locomotion mocap speed-match (±6% stride check)',
+        'FAIL',
+        JSON.stringify(locoRes),
+        true
+      );
+    }
   }
 
   // Check #4: Streaming 400 m walk ≤ 1 long task > 50 ms (Stub at M0 per HANDOFF.md)
@@ -280,7 +306,7 @@ try {
     );
   }
 
-  // Check #6: Camera spherecast collision over 300 m path (Stub at M0 per HANDOFF.md: lands in M1)
+  // Check #6: Camera spherecast collision over 300 m path (GAME-DESIGN §15 #6)
   const hasCamRig = await page.evaluate(() => Boolean(window.__gw.hasCameraCollisionRig));
   if (!hasCamRig) {
     recordCheck(
@@ -291,7 +317,24 @@ try {
       false
     );
   } else {
-    recordCheck(6, 'Camera spherecast collision over 300m scripted path', 'PASS', 'Active', false);
+    const camRes = await page.evaluate(() => window.__gw.verifyCameraPath(300));
+    if (camRes.passed) {
+      recordCheck(
+        6,
+        'Camera spherecast collision over 300m scripted path',
+        'PASS',
+        `travelled=${camRes.travelled}m, minClearance=${camRes.minClearance}m >= ${camRes.requiredClearance}m`,
+        true
+      );
+    } else {
+      recordCheck(
+        6,
+        'Camera spherecast collision over 300m scripted path',
+        'FAIL',
+        JSON.stringify(camRes),
+        true
+      );
+    }
   }
 
   // Check #7: Save/load IndexedDB round-trip byte-identical (Stub at M0 per HANDOFF.md: lands in M8)
@@ -369,13 +412,14 @@ try {
   server.close();
 }
 
-const m0RequiredFailed = results.filter((r) => r.requiredAtM0 && r.status !== 'PASS');
+const requiredFailed = results.filter((r) => r.requiredAtM0 && r.status !== 'PASS');
+const passCount = results.filter((r) => r.status === 'PASS').length;
 const stubCount = results.filter((r) => !r.requiredAtM0 && r.status === 'STUB_FAIL').length;
 console.log(
-  `\nM0 VERIFY SUMMARY: ${results.filter((r) => r.status === 'PASS').length}/4 reachable checks PASS, ` +
-  `${stubCount}/4 future milestone checks stubbed failing as specified.`
+  `\nVERIFY SUMMARY: ${passCount}/6 reachable checks PASS, ` +
+  `${stubCount}/2 future milestone checks stubbed failing as specified.`
 );
 
-if (m0RequiredFailed.length > 0) {
+if (requiredFailed.length > 0) {
   process.exit(1);
 }

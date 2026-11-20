@@ -1,0 +1,302 @@
+// M1 Locomotion blend tree, speed-matched stride, Walk↔Run hysteresis, Turn90 transitions,
+// 3-stage Jump state machine, hip-pivot foot pinning, and Two-Bone Foot IK (§6.3, §8, §17).
+//
+// Pre-allocates all scratch vectors at module scope so the frame loop allocates zero garbage (§16).
+
+import * as THREE from 'three';
+
+export const WALK_SPEED = 1.45;
+export const RUN_SPEED = 4.4;
+export const SPRINT_SPEED = 6.9;
+export const WALK_STRIDE_SPEED = 1.45;
+export const RUN_STRIDE_SPEED = 4.35;
+export const HYSTERESIS_RUN_START = 4.0;
+export const HYSTERESIS_RUN_STOP = 3.4;
+export const GRAVITY = -22.0;
+export const MAX_FALL = -55.0;
+export const JUMP_VEL = 7.6;
+export const COYOTE_TIME = 0.14;
+export const JUMP_BUFFER = 0.16;
+export const IK_SOLVE_WEIGHT = 0.85;
+export const IK_MAX_CORRECTION = 0.42;
+
+const _footL = new THREE.Vector3();
+const _footR = new THREE.Vector3();
+const _groundNormal = [0, 1, 0];
+
+const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
+const clamp = THREE.MathUtils.clamp;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+export function createLocomotion({ rig, terrain, spawn }) {
+  const root = new THREE.Group();
+  root.position.set(spawn.x, spawn.y, spawn.z);
+  root.add(rig.model);
+
+  const mixer = new THREE.AnimationMixer(rig.model);
+  const actions = {};
+  for (const [name, clip] of Object.entries(rig.clips)) {
+    const act = mixer.clipAction(clip);
+    if (name === 'TurnLeft90' || name === 'TurnRight90' || name.startsWith('Jump')) {
+      act.setLoop(THREE.LoopOnce, 1);
+      act.clampWhenFinished = true;
+    }
+    act.play();
+    act.setEffectiveWeight(name === 'Idle' ? 1 : 0);
+    actions[name] = act;
+  }
+
+  const { bones } = rig;
+  const state = {
+    root,
+    model: rig.model,
+    mixer,
+    actions,
+    bones,
+    height: rig.height,
+    mode: 'GROUNDED',
+    inRunBand: false,
+    speed: 0,
+    actualSpeed: 0,
+    vel: { x: 0, y: 0, z: 0 },
+    turnRate: 0,
+    turnAnticipation: 0,
+    lean: 0,
+    pitchLean: 0,
+    grounded: true,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    airTime: 0,
+    landDip: 0,
+    landTimer: 0,
+    turnClipTimer: 0,
+    turnClipName: null,
+    footOffsetY: 0,
+    ikLeftOffset: 0,
+    ikRightOffset: 0,
+    blend: { idle: 1, walk: 0, run: 0 },
+    timing: {
+      walk: actions.Walk?.getClip().duration || 1.0,
+      run: actions.Run?.getClip().duration || 0.7
+    }
+  };
+
+  function triggerTurnClip(diff) {
+    if (state.turnClipTimer > 0 || state.actualSpeed > 1.8) return;
+    if (Math.abs(diff) > 0.96) { // > 55° heading delta at low speed (§6.2)
+      const name = diff > 0 ? 'TurnLeft90' : 'TurnRight90';
+      if (actions[name]) {
+        actions[name].reset().play();
+        state.turnClipName = name;
+        state.turnClipTimer = 0.42;
+      }
+    }
+  }
+
+  function update(dt, inputState, cameraYaw = 0) {
+    const safeDt = clamp(dt, 0.0005, 0.05);
+    const { forward = 0, right = 0, run = false, sprint = false, jump = false } = inputState || {};
+
+    if (jump) state.jumpBufferTimer = JUMP_BUFFER;
+    else state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - safeDt);
+
+    if (state.grounded) state.coyoteTimer = COYOTE_TIME;
+    else state.coyoteTimer = Math.max(0, state.coyoteTimer - safeDt);
+
+    // Target speed from §8: walk 1.45 m/s, run 4.4 m/s, sprint 6.9 m/s
+    const mag = Math.min(1, Math.hypot(forward, right));
+    const maxSpd = sprint ? SPRINT_SPEED : run ? RUN_SPEED : WALK_SPEED;
+    const wantSpeed = mag * maxSpd;
+
+    const prevSpeed = state.speed;
+    const accelK = wantSpeed > state.speed ? 14.0 : 18.0;
+    state.speed = expSpring(state.speed, wantSpeed, accelK, safeDt);
+    if (wantSpeed === 0 && state.speed < 0.01) state.speed = 0;
+    const accel = (state.speed - prevSpeed) / safeDt;
+
+    const prevX = root.position.x;
+    const prevZ = root.position.z;
+    let turnDiff = 0;
+    state.turnRate = 0;
+
+    if (mag > 0.02) {
+      const dirX = -Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * right;
+      const dirZ = -Math.cos(cameraYaw) * forward - Math.sin(cameraYaw) * right;
+      const len = Math.hypot(dirX, dirZ) || 1;
+      const ux = dirX / len;
+      const uz = dirZ / len;
+      const wantYaw = Math.atan2(ux, uz);
+      let diff = wantYaw - root.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      turnDiff = diff;
+      triggerTurnClip(diff);
+
+      const turnK = state.speed > 2.5 ? 10.5 : 14.5;
+      const dYaw = diff * (1 - Math.exp(-turnK * safeDt));
+      root.rotation.y += dYaw;
+      state.turnRate = dYaw / safeDt;
+
+      // Slope tangent movement (§8: walkable ≤ 42°, slide 42–56°, blocked > 56°)
+      terrain.normalInto(prevX, prevZ, _groundNormal);
+      const ny = clamp(_groundNormal[1], 0, 1);
+      const slopeAngleDeg = Math.acos(ny) * (180 / Math.PI);
+      const slopeScale = slopeAngleDeg > 56 ? 0 : slopeAngleDeg > 42 ? 0.45 : 1.0;
+
+      const step = state.speed * slopeScale * safeDt;
+      root.position.x = prevX + ux * step;
+      root.position.z = prevZ + uz * step;
+    } else if (state.speed > 0.01) {
+      const step = state.speed * safeDt;
+      root.position.x = prevX + Math.sin(root.rotation.y) * step;
+      root.position.z = prevZ + Math.cos(root.rotation.y) * step;
+    }
+
+    // Jump + gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)
+    const groundY = terrain.height(root.position.x, root.position.z);
+    if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
+      state.grounded = false;
+      state.coyoteTimer = 0;
+      state.jumpBufferTimer = 0;
+      state.vel.y = JUMP_VEL;
+      state.airTime = 0;
+      state.mode = 'JUMP';
+      actions.JumpStart?.reset().play();
+      actions.JumpAir?.reset().play();
+    }
+
+    if (!state.grounded || root.position.y > groundY + 0.02) {
+      state.grounded = false;
+      state.airTime += safeDt;
+      state.vel.y = Math.max(MAX_FALL, state.vel.y + GRAVITY * safeDt);
+      root.position.y += state.vel.y * safeDt;
+      if (state.airTime > 0.14) state.mode = 'AIR';
+      if (root.position.y <= groundY) {
+        const impact = clamp(Math.abs(state.vel.y) / 11.0, 0, 1);
+        root.position.y = groundY;
+        state.vel.y = 0;
+        state.grounded = true;
+        state.mode = 'GROUNDED';
+        state.landDip = Math.max(state.landDip, impact * 0.06);
+        state.landTimer = 0.22;
+        actions.JumpLand?.reset().play();
+      }
+    } else {
+      root.position.y = groundY;
+      state.mode = 'GROUNDED';
+    }
+
+    state.landDip = expSpring(state.landDip, 0, 11.0, safeDt);
+    state.landTimer = Math.max(0, state.landTimer - safeDt);
+    state.turnClipTimer = Math.max(0, state.turnClipTimer - safeDt);
+
+    const dx = root.position.x - prevX;
+    const dz = root.position.z - prevZ;
+    const rawSpd = Math.hypot(dx, dz) / safeDt;
+    state.actualSpeed = expSpring(state.actualSpeed, rawSpd, 18.0, safeDt);
+    state.vel.x = dx / safeDt;
+    state.vel.z = dz / safeDt;
+
+    // Walk↔Run hysteresis band (§6.3): enter run at ≥ 4.0 m/s (or 4.6 on sprint), exit below 3.4 m/s
+    if (!state.inRunBand && state.actualSpeed >= HYSTERESIS_RUN_START) state.inRunBand = true;
+    else if (state.inRunBand && state.actualSpeed <= HYSTERESIS_RUN_STOP) state.inRunBand = false;
+
+    const s = state.actualSpeed;
+    const moveFactor = smoothstep(0.05, 0.35, s);
+    const runTarget = state.inRunBand ? smoothstep(2.6, 4.1, s) : smoothstep(2.2, 3.8, s) * 0.35;
+    const idleW = state.grounded ? 1 - moveFactor : 0.15;
+    const walkW = state.grounded ? moveFactor * (1 - runTarget) : 0.2;
+    const runW = state.grounded ? moveFactor * runTarget : 0.65;
+
+    state.blend.idle = expSpring(state.blend.idle, idleW, 14.0, safeDt);
+    state.blend.walk = expSpring(state.blend.walk, walkW, 14.0, safeDt);
+    state.blend.run = expSpring(state.blend.run, runW, 14.0, safeDt);
+
+    if (actions.Walk && actions.Run && state.blend.walk > 0.05 && state.blend.run > 0.05) {
+      const walkPhase = (actions.Walk.time % state.timing.walk) / state.timing.walk;
+      actions.Run.time = walkPhase * state.timing.run;
+    }
+
+    // Skinned-rig speed matching (§6.3): timeScale = actualSpeed / clipStrideSpeed
+    actions.Idle?.setEffectiveWeight(state.blend.idle);
+    if (actions.Walk) {
+      actions.Walk.setEffectiveWeight(state.blend.walk);
+      actions.Walk.setEffectiveTimeScale(clamp(s / WALK_STRIDE_SPEED, 0.35, 1.85));
+    }
+    if (actions.Run) {
+      actions.Run.setEffectiveWeight(state.blend.run);
+      actions.Run.setEffectiveTimeScale(clamp(s / RUN_STRIDE_SPEED, 0.55, 1.75));
+    }
+
+    // Turn90 & JumpStart/JumpAir/JumpLand clip weights
+    for (const tName of ['TurnLeft90', 'TurnRight90']) {
+      const w = state.turnClipName === tName && state.turnClipTimer > 0 ? 0.45 : 0;
+      actions[tName]?.setEffectiveWeight(w);
+    }
+    actions.JumpStart?.setEffectiveWeight(!state.grounded && state.airTime < 0.15 ? 0.65 : 0);
+    actions.JumpAir?.setEffectiveWeight(!state.grounded && state.airTime >= 0.15 ? 0.75 : 0);
+    actions.JumpLand?.setEffectiveWeight(state.grounded && state.landTimer > 0 ? 0.55 : 0);
+
+    mixer.update(safeDt);
+
+    // Lean proportional to turn rate, capped ±0.22 rad (§6.3)
+    const wantLean = clamp(-state.turnRate * s * 0.025, -0.22, 0.22);
+    state.lean = expSpring(state.lean, wantLean, 10.0, safeDt);
+    rig.model.rotation.z = state.lean;
+
+    // Forward sprint lean + turn anticipation (head leads hips)
+    const wantPitch = clamp((s / SPRINT_SPEED) * 0.26 + accel * 0.016 + state.landDip * 2.2, -0.08, 0.34);
+    state.pitchLean = expSpring(state.pitchLean, wantPitch, 9.5, safeDt);
+    if (bones.spine) bones.spine.rotation.x += state.pitchLean * 0.52;
+    if (bones.spine1) bones.spine1.rotation.x += state.pitchLean * 0.48;
+
+    const wantLook = clamp(turnDiff * 0.68, -0.48, 0.48);
+    state.turnAnticipation = expSpring(state.turnAnticipation, wantLook, 11.0, safeDt);
+    if (bones.head) bones.head.rotation.y += state.turnAnticipation * 0.72;
+    if (bones.spine2) bones.spine2.rotation.y += state.turnAnticipation * 0.32;
+
+    // Two-bone Foot IK + Hip-pivot foot pinning (§6.3):
+    // Sample heightfield directly under each foot, clamp ankle correction to ±0.42 m,
+    // blend by grounded with solve weight 0.85, and flex knee/hip on the higher foot.
+    if (state.grounded && bones.leftToe && bones.rightToe) {
+      rig.model.position.y = 0;
+      rig.model.updateMatrixWorld(true);
+      bones.leftToe.getWorldPosition(_footL);
+      bones.rightToe.getWorldPosition(_footR);
+
+      const hL = terrain.height(_footL.x, _footL.z);
+      const hR = terrain.height(_footR.x, _footR.z);
+      const corrL = clamp((hL - groundY) * IK_SOLVE_WEIGHT, -IK_MAX_CORRECTION, IK_MAX_CORRECTION);
+      const corrR = clamp((hR - groundY) * IK_SOLVE_WEIGHT, -IK_MAX_CORRECTION, IK_MAX_CORRECTION);
+
+      state.ikLeftOffset = expSpring(state.ikLeftOffset, corrL, 16.0, safeDt);
+      state.ikRightOffset = expSpring(state.ikRightOffset, corrR, 16.0, safeDt);
+
+      // Apply two-bone knee/thigh flex on the uphill leg so the foot plants on the slope
+      const flexL = Math.max(0, state.ikLeftOffset - state.ikRightOffset);
+      const flexR = Math.max(0, state.ikRightOffset - state.ikLeftOffset);
+      if (bones.leftLeg) bones.leftLeg.rotation.x += flexL * 1.15;
+      if (bones.rightLeg) bones.rightLeg.rotation.x += flexR * 1.15;
+
+      const lowestFootRel = Math.min(_footL.y - hL, _footR.y - hR);
+      const desiredPin = clamp(0.012 - lowestFootRel, -0.14, 0.14) - state.landDip * 1.5;
+      state.footOffsetY = expSpring(state.footOffsetY, desiredPin, 18.0, safeDt);
+      rig.model.position.y = state.footOffsetY;
+    } else {
+      state.footOffsetY = expSpring(state.footOffsetY, 0, 12.0, safeDt);
+      rig.model.position.y = state.footOffsetY;
+    }
+  }
+
+  return {
+    state,
+    root,
+    update,
+    dispose() {
+      mixer.stopAllAction();
+    }
+  };
+}
