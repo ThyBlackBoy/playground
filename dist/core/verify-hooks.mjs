@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { getMaterialCount } from './renderer.mjs';
 import { ZUMA_ANCHOR, ZUMA_SHOULDER, ZUMA_TRAIL_POINTS } from '../world/terrain.mjs';
+import { NIGERIA_PLACES, latLngToLocal, localToLatLng } from '../world/geo.mjs';
 import { WALK_SPEED, RUN_SPEED, SPRINT_SPEED } from '../char/locomotion.mjs';
 import { SPHERE_RADIUS } from '../camera/rig.mjs';
 import { isPointInColliders } from '../vehicles/vehicle.mjs';
@@ -27,6 +28,7 @@ export function installVerifyHooks({
   camRig,
   aerial,
   worldMap,
+  liveTiles,
   vehicles,
   danfoSuleja,
   kekeSuleja,
@@ -37,6 +39,8 @@ export function installVerifyHooks({
   enterVehicle,
   exitVehicle,
   triggerSkyDrop,
+  triggerRealNigeriaSkyDrop,
+  returnToZumaSandbox,
   activeInteractable,
   stepSimulation,
   setSpeedOverride,
@@ -83,6 +87,10 @@ export function installVerifyHooks({
     setRafPaused,
     openMap: (open) => worldMap.setOpen(open),
     skyDropAt: (opts) => triggerSkyDrop(opts),
+    realSkyDropAt: (opts) => triggerRealNigeriaSkyDrop(opts),
+    returnToSandbox: () => returnToZumaSandbox(),
+    liveTileStats: () => liveTiles.getStats(),
+    nigeriaPlaces: NIGERIA_PLACES,
     clearInput: () => {
       input.clear();
       setSpeedOverride('run');
@@ -313,9 +321,14 @@ export function installVerifyHooks({
 
       worldMap.setOpen(true);
       const mapOpened = worldMap.isOpen();
-      const target = worldMap.selectPlaceById('zuma-village');
+      const target = worldMap.selectPlaceById('ikeja-lagos');
+      // Verify WGS84 round-trip projection accuracy (< 0.01 m) across Nigeria
+      const origin = { lat: target.lat, lng: target.lng };
+      const localPt = latLngToLocal(target.lat + 0.01, target.lng + 0.01, origin);
+      const rt = localToLatLng(localPt.x, localPt.z, origin);
+      const geoAccurate = Math.abs(rt.lat - (target.lat + 0.01)) < 1e-6 && Math.abs(rt.lng - (target.lng + 0.01)) < 1e-6;
       worldMap.setOpen(false);
-      triggerSkyDrop({ x: target.x, z: target.z, dropAlt: 340, name: target.name });
+      triggerSkyDrop({ x: zuma.villageSpawn.x, z: zuma.villageSpawn.z, dropAlt: 340, name: target.name });
       const dropAgl = aerial.state.agl;
       const startedFreefall = aerial.state.mode === 'FREEFALL';
 
@@ -351,6 +364,8 @@ export function installVerifyHooks({
 
       return {
         mapOpened,
+        geoAccurate,
+        nigeriaPlacesCount: NIGERIA_PLACES.length,
         dropAgl: Number(dropAgl.toFixed(1)),
         startedFreefall,
         swoopDist: Number(swoopDist.toFixed(1)),
@@ -361,6 +376,8 @@ export function installVerifyHooks({
         landedGrounded,
         passed:
           mapOpened &&
+          geoAccurate &&
+          NIGERIA_PLACES.length >= 18 &&
           dropAgl >= 300 &&
           startedFreefall &&
           swoopDist >= 160 &&

@@ -1,11 +1,5 @@
-// Entry point for Great Wide Naija — M0–M4 + Open Map Sky-Drop & Wingsuit.
-//
-// Wires renderer, deterministic terrain (with Zuma Rock & climbable shoulder), 3-worker
-// cell streaming + 3.4 km horizon skirt, real Ikeja OSM street (224 instanced props),
-// authored Zuma Rock + Suleja village + Abuja skyline, drivable Danfo & Keke Napep,
-// Charlie-inspired Open World Map (M key) with Sky-Drop → Freefall → Wingsuit → Parachute
-// → Grounded landing, retargeted mocap rig (8 clips), Two-Bone Foot IK, and unified
-// TP / FP / Vehicle / Aerial camera rig.
+// Entry point for Great Wide Naija — Real Nigeria Overview Map, Live GPS Tile Streaming,
+// Sky-Drop Freefall / Wingsuit / Parachute, Zuma Rock, Ikeja Street & Drivable Danfo/Keke.
 
 import * as THREE from 'three';
 import { createRenderer } from './core/renderer.mjs';
@@ -13,6 +7,8 @@ import { createTime, GOLDEN_HOUR } from './core/time.mjs';
 import { createInput } from './core/input.mjs';
 import { createDebug } from './core/debug.mjs';
 import { createTerrain, SEED, ZUMA_ANCHOR } from './world/terrain.mjs';
+import { createElevationService } from './world/real-elevation.mjs';
+import { createLiveNigeriaTiles } from './world/live-tiles.mjs';
 import { createSky } from './world/sky.mjs';
 import { createWorldCells } from './world/cells.mjs';
 import { createLagosStreet } from './world/props/street.mjs';
@@ -33,7 +29,8 @@ const MAX_DT = 0.05;
 const canvas = document.getElementById('stage');
 const hudElement = document.getElementById('budgetHud');
 const mapOverlay = document.getElementById('mapOverlay');
-const mapCanvas = document.getElementById('mapCanvas');
+const mapContainer = document.getElementById('mapContainer');
+const mapFallbackCanvas = document.getElementById('mapFallbackCanvas');
 const viewBadgeBtn = document.getElementById('viewBadge');
 
 const rendererCore = createRenderer({ canvas });
@@ -41,48 +38,79 @@ const { renderer, scene, camera } = rendererCore;
 const time = createTime({ startHour: GOLDEN_HOUR, paused: true });
 const input = createInput({ target: window, canvas });
 const debug = createDebug({ renderer, hudElement });
-const terrain = createTerrain(SEED);
+
+// Wrap deterministic terrain with live AWS Terrarium elevation service
+const rawTerrain = createTerrain(SEED);
+const terrain = createElevationService(rawTerrain);
+
 const sky = createSky({ scene, renderer });
-const cells = createWorldCells({ scene, terrain, radiusCells: 2 });
+const cells = createWorldCells({ scene, terrain: rawTerrain, radiusCells: 2 });
+const liveTiles = createLiveNigeriaTiles({ scene, elevation: terrain });
 const hud = createHud();
 
-const spawnHill = terrain.findHill(520, 16);
+const spawnHill = rawTerrain.findHill(520, 16);
 
 const [rig, street] = await Promise.all([
   createCharacterRig(),
-  createLagosStreet({ scene, terrain })
+  createLagosStreet({ scene, terrain: rawTerrain })
 ]);
-const zuma = createZumaLandmark({ scene, terrain });
-const allColliders = [...street.colliders, ...zuma.colliders];
+const zuma = createZumaLandmark({ scene, terrain: rawTerrain });
+
+// Dynamic collider array updated whenever switching between Sandbox & Live Nigeria Tiles
+const activeColliders = [...street.colliders, ...zuma.colliders];
+
+function syncActiveColliders() {
+  activeColliders.length = 0;
+  if (terrain.realMode) {
+    for (let i = 0; i < liveTiles.colliders.length; i++) activeColliders.push(liveTiles.colliders[i]);
+  } else {
+    for (let i = 0; i < street.colliders.length; i++) activeColliders.push(street.colliders[i]);
+    for (let i = 0; i < zuma.colliders.length; i++) activeColliders.push(zuma.colliders[i]);
+  }
+}
 
 const danfoSuleja = createDanfo({
   id: 'danfo-suleja',
   scene,
   terrain,
-  colliders: allColliders,
+  colliders: activeColliders,
   spawn: { x: zuma.villageSpawn.x - 5.5, z: zuma.villageSpawn.z - 6.0, yaw: Math.PI }
 });
 const kekeSuleja = createKeke({
   id: 'keke-suleja',
   scene,
   terrain,
-  colliders: allColliders,
+  colliders: activeColliders,
   spawn: { x: zuma.villageSpawn.x + 5.2, z: zuma.villageSpawn.z - 5.0, yaw: Math.PI * 0.88 }
 });
 const danfoIkeja = createDanfo({
   id: 'danfo-ikeja',
   scene,
   terrain,
-  colliders: allColliders,
+  colliders: activeColliders,
   spawn: { x: street.streetSpawn.x + 4.0, z: street.streetSpawn.z - 5.0, yaw: street.streetSpawn.yaw }
 });
 const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja];
+
+// When a live Nigerian OpenFreeMap tile arrives, sync colliders & park Danfo + Keke on the real street!
+liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn }) => {
+  syncActiveColliders();
+  if (roadSpawn && terrain.realMode) {
+    danfoSuleja.root.position.set(roadSpawn.x, terrain.height(roadSpawn.x, roadSpawn.z), roadSpawn.z);
+    danfoSuleja.root.rotation.y = roadSpawn.yaw;
+    kekeSuleja.root.position.set(roadSpawn.x + 4.2, terrain.height(roadSpawn.x + 4.2, roadSpawn.z + 2.0), roadSpawn.z + 2.0);
+    kekeSuleja.root.rotation.y = roadSpawn.yaw;
+  }
+  if (terrain.realMode) {
+    hud.showToast(`Loaded live Nigeria tile: ${buildings} real buildings, ${roads} roads`);
+  }
+});
 
 const loco = createLocomotion({
   rig,
   terrain,
   spawn: zuma.villageSpawn,
-  colliders: allColliders
+  colliders: activeColliders
 });
 scene.add(loco.root);
 
@@ -92,7 +120,7 @@ const camRig = createCameraRig({
   scene,
   camera,
   terrain,
-  colliders: allColliders,
+  colliders: activeColliders,
   playerRoot: loco.root
 });
 camRig.state.yaw = zuma.villageSpawn.yaw;
@@ -143,8 +171,21 @@ function exitVehicle() {
   return { ...res, x: _exitPos.x, y: _exitPos.y, z: _exitPos.z };
 }
 
+function setSandboxVisibility(visible) {
+  cells.group.visible = visible;
+  street.group.visible = visible;
+  zuma.group.visible = visible;
+  danfoIkeja.root.visible = visible;
+}
+
+/** Local sandbox sky-drop (used by deterministic verify hooks & Zuma/Ikeja sandbox). */
 function triggerSkyDrop({ x, z, dropAlt = 340, yaw = 0, name = 'Drop Zone' }) {
   if (activeVehicle) exitVehicle();
+  terrain.setSandboxMode();
+  liveTiles.deactivate();
+  setSandboxVisibility(true);
+  syncActiveColliders();
+
   loco.root.visible = true;
   cells.primeAround(x, z);
   aerial.startSkyDrop({ x, z, altitude: dropAlt, yaw });
@@ -154,13 +195,58 @@ function triggerSkyDrop({ x, z, dropAlt = 340, yaw = 0, name = 'Drop Zone' }) {
   hud.showToast(`Sky-Drop over ${name}! Press Shift/Q for Wingsuit, Space for Parachute`);
 }
 
+/** Live Real-Nigeria GPS Sky-Drop: streams real AWS DEM + OpenFreeMap buildings/roads/water! */
+function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }) {
+  if (activeVehicle) exitVehicle();
+  setSandboxVisibility(false);
+  terrain.setRealOrigin(lat, lng, name);
+  liveTiles.activateRealNigeria(lat, lng, name);
+  syncActiveColliders();
+
+  // Park Danfo & Keke near local origin (0, 0) while live road segment streams in
+  danfoSuleja.root.position.set(-5, terrain.height(-5, 6), 6);
+  kekeSuleja.root.position.set(5, terrain.height(5, 6), 6);
+
+  loco.root.visible = true;
+  aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: 0 });
+  camRig.setMode('TP', true);
+  sky.update(0, time.state, loco.root.position);
+  camRig.snapAerialImmediate(loco.root.position, aerial.state);
+  hud.showToast(`Live Sky-Drop over ${name} (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)! Shift/Q: Wingsuit · Space: Chute`);
+}
+
+function returnToZumaSandbox() {
+  if (activeVehicle) exitVehicle();
+  if (aerial.state.active) {
+    aerial.state.active = false;
+    aerial.state.mode = 'NONE';
+    aerial.wingsuitGroup.visible = false;
+    aerial.parachuteGroup.visible = false;
+    loco.model.rotation.set(0, 0, 0);
+  }
+  terrain.setSandboxMode();
+  liveTiles.deactivate();
+  setSandboxVisibility(true);
+  syncActiveColliders();
+
+  loco.root.position.set(zuma.villageSpawn.x, zuma.villageSpawn.y, zuma.villageSpawn.z);
+  danfoSuleja.root.position.set(zuma.villageSpawn.x - 5.5, rawTerrain.height(zuma.villageSpawn.x - 5.5, zuma.villageSpawn.z - 6.0), zuma.villageSpawn.z - 6.0);
+  kekeSuleja.root.position.set(zuma.villageSpawn.x + 5.2, rawTerrain.height(zuma.villageSpawn.x + 5.2, zuma.villageSpawn.z - 5.0), zuma.villageSpawn.z - 5.0);
+  cells.primeAround(zuma.villageSpawn.x, zuma.villageSpawn.z);
+  camRig.state.yaw = zuma.villageSpawn.yaw;
+  camRig.state.pitch = -0.14;
+  camRig.snapImmediate(loco.root.position, loco.state);
+  hud.showToast('Returned to Zuma Rock & Ikeja Sandbox');
+}
+
 const worldMap = createWorldMap({
   overlayElement: mapOverlay,
-  canvasElement: mapCanvas,
-  terrain,
-  spawnHill,
+  mapContainer,
+  fallbackCanvas: mapFallbackCanvas,
+  elevation: terrain,
   time,
-  onSkyDrop: (target) => triggerSkyDrop(target),
+  onRealSkyDrop: (target) => triggerRealNigeriaSkyDrop(target),
+  onSandboxReturn: () => returnToZumaSandbox(),
   onNavigate: (wp) => hud.showToast(`Navigating to ${wp.name}`),
   onTimeChange: (delta) => {
     if (delta === 'golden') time.setHour(GOLDEN_HOUR);
@@ -195,6 +281,7 @@ function activeInteractable() {
     _vehPrompt.prompt = `Press E · Drive ${nearVeh.name}`;
     return _vehPrompt;
   }
+  if (terrain.realMode) return null;
   return zuma.findNearestInteractable(loco.root.position) || street.getActivePrompt();
 }
 
@@ -211,6 +298,7 @@ function stepSimulation(dt) {
     camRig.toggleMode();
   }
   if (input.consumeTeleport()) {
+    if (terrain.realMode) returnToZumaSandbox();
     if (activeVehicle) exitVehicle();
     if (aerial.state.active) {
       aerial.state.active = false;
@@ -236,7 +324,7 @@ function stepSimulation(dt) {
       const nearVeh = findNearestVehicle(loco.root.position);
       if (nearVeh) {
         enterVehicle(nearVeh);
-      } else {
+      } else if (!terrain.realMode) {
         const item = zuma.findNearestInteractable(loco.root.position) || street.triggerInteract(loco.root.position);
         if (item) hud.showToast(item.reply);
       }
@@ -249,6 +337,7 @@ function stepSimulation(dt) {
 
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
+    if (!v.root.visible) continue;
     v.update(dt, v === activeVehicle ? input.state : null);
   }
 
@@ -268,7 +357,7 @@ function stepSimulation(dt) {
       camRig.updateAerial(dt, loco.root.position, aerial.state, _lookDelta);
     } else {
       camRig.snapImmediate(loco.root.position, loco.state);
-      hud.showToast('Touchdown!');
+      hud.showToast(terrain.realMode ? `Touchdown in ${terrain.origin.name}!` : 'Touchdown!');
     }
   } else if (activeVehicle) {
     const v = activeVehicle;
@@ -306,9 +395,13 @@ function stepSimulation(dt) {
 
   const focusPos = activeVehicle ? activeVehicle.root.position : loco.root.position;
   time.update(dt);
-  cells.update(dt, focusPos);
-  street.update(dt, focusPos);
-  zuma.update(dt, focusPos);
+  if (terrain.realMode) {
+    liveTiles.update(dt, focusPos);
+  } else {
+    cells.update(dt, focusPos);
+    street.update(dt, focusPos);
+    zuma.update(dt, focusPos);
+  }
   sky.update(dt, time.state, focusPos);
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
@@ -316,12 +409,12 @@ function stepSimulation(dt) {
   _hudState.cameraMode = activeVehicle ? 'CHASE' : camRig.state.mode;
   _hudState.fpBlend = activeVehicle ? 0 : camRig.state.fpBlend;
   _hudState.aerialState = aerial.state;
-  _hudState.waypoint = worldMap.getWaypoint();
+  _hudState.waypoint = null;
   _hudState.playerPos = focusPos;
   hud.update(dt, _hudState);
 }
 
-// Initial frame warm-up
+// Initial warm-up
 cells.primeAround(loco.root.position.x, loco.root.position.z);
 street.update(0, loco.root.position);
 sky.update(0, time.state, loco.root.position);
@@ -353,16 +446,19 @@ installVerifyHooks({
   camRig,
   aerial,
   worldMap,
+  liveTiles,
   vehicles,
   danfoSuleja,
   kekeSuleja,
-  allColliders,
+  allColliders: activeColliders,
   spawnHill,
   canonicalViews: CANONICAL_VIEWS,
   getActiveVehicle: () => activeVehicle,
   enterVehicle,
   exitVehicle,
   triggerSkyDrop,
+  triggerRealNigeriaSkyDrop,
+  returnToZumaSandbox,
   activeInteractable,
   stepSimulation,
   setSpeedOverride: (m) => { speedOverride = m; },

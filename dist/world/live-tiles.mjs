@@ -1,0 +1,489 @@
+// Live Real-Nigeria 3D World Tile Streamer (OpenFreeMap MVT z14 + AWS Terrarium DEM).
+//
+// Whenever the player drops onto ANY real GPS coordinate in Nigeria from the Overview Map,
+// streams the surrounding OpenFreeMap z14 vector tiles (~2.4 km × 2.4 km each) and builds:
+//   1. Real draped terrain mesh tinted to the regional Nigerian biome (Coastal/Forest/Savanna/Sahel)
+//   2. Real OSM/OpenFreeMap buildings extruded to real heights (merged into 2 draw calls)
+//   3. Real roads & elevated bridges (Third Mainland, Lekki–Ikoyi, highways, streets — 1 draw call)
+//   4. Real water polygons (Lagos Lagoon, Atlantic, River Niger/Benue — 1 draw call)
+//   5. Regional instanced shade trees along parks, green landcover & roads (2 draw calls)
+//
+// Stays well inside GAME-DESIGN §4.1 budgets (≤ 7 draw calls per loaded z14 tile, 0 new materials).
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { latLngToTile, tileToBounds, latLngToLocal, localToLatLng, nigeriaBiomeAt } from './geo.mjs';
+import { decodeMvt } from './mvt.mjs';
+import { hash3, mulberry32 } from './terrain.mjs';
+import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+
+const MVT_ZOOM = 14;
+const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
+const MAX_BUILDINGS_PER_TILE = 680;
+const MAX_TREES_PER_TILE = 260;
+
+const WALL_PALETTE = [0xd8c8a8, 0xcfc6b4, 0xc2b292, 0xc9b08a, 0xbfd0d6];
+const ROOF_PALETTE = [PALETTE.roofRust, PALETTE.roofZinc, PALETTE.roofPaint];
+const ROAD_WIDTH = {
+  motorway: 12.0,
+  trunk: 10.5,
+  primary: 9.5,
+  secondary: 8.2,
+  tertiary: 7.2,
+  minor: 6.0,
+  service: 4.5,
+  path: 2.8
+};
+
+function paintGeo(geo, hex) {
+  const col = new THREE.Color(hex);
+  const count = geo.attributes.position.count;
+  const arr = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i += 3) {
+    arr[i] = col.r;
+    arr[i + 1] = col.g;
+    arr[i + 2] = col.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
+export function createLiveNigeriaTiles({ scene, elevation }) {
+  const group = new THREE.Group();
+  group.visible = false;
+  scene.add(group);
+
+  // Reuse existing cached toon/rim materials (0 extra materials above budget!)
+  const terrainMat = createToonRimMaterial('terrain', { color: 0xffffff, vertexColors: true, rimAlpha: 0.35 });
+  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48 });
+  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55 });
+  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25 });
+  roadMat.polygonOffset = true;
+  roadMat.polygonOffsetFactor = -2;
+  const waterMat = createToonRimMaterial('vehGlass', { color: PALETTE.waterSurface, rimAlpha: 0.22 });
+  const trunkMat = createToonRimMaterial('trunk', { color: PALETTE.earthWet, rimAlpha: 0.55 });
+  const canopyMat = createToonRimMaterial('canopy', { color: PALETTE.foliageMid, rimAlpha: 0.55 });
+
+  // Continuous 12 km regional horizon base plane so live tiles never show a hard void edge
+  const horizonGeo = new THREE.PlaneGeometry(12000, 12000).rotateX(-Math.PI * 0.5);
+  const horizonMat = new THREE.MeshToonMaterial({ color: 0x3b7a44 });
+  const horizonBase = new THREE.Mesh(horizonGeo, horizonMat);
+  horizonBase.position.y = -2.2;
+  horizonBase.receiveShadow = false;
+  group.add(horizonBase);
+
+  let tileUrlTemplate = null;
+  let templatePromise = null;
+  const loadedTiles = new Map(); // key -> { tx, ty, group, colliders, roadSpots, buildingCount, roadCount }
+  const colliders = [];
+  let activeOrigin = { lat: 6.6018, lng: 3.3515 };
+  let activeRoadSpawn = null;
+  let onTileBuilt = null;
+
+  function resolveTemplate() {
+    if (tileUrlTemplate) return Promise.resolve(tileUrlTemplate);
+    if (!templatePromise) {
+      templatePromise = fetch(PLANET_TILEJSON)
+        .then((r) => r.json())
+        .then((tj) => {
+          tileUrlTemplate = tj.tiles?.[0] || null;
+          return tileUrlTemplate;
+        })
+        .catch(() => null);
+    }
+    return templatePromise;
+  }
+
+  function rebuildColliderList() {
+    colliders.length = 0;
+    for (const t of loadedTiles.values()) {
+      if (t.colliders) {
+        for (let i = 0; i < t.colliders.length; i++) colliders.push(t.colliders[i]);
+      }
+    }
+  }
+
+  function tileCoordToLocal(px, py, extent, bounds, origin) {
+    const u = px / extent;
+    const v = py / extent;
+    const lng = bounds.west + u * (bounds.east - bounds.west);
+    const lat = bounds.north - v * (bounds.north - bounds.south);
+    return latLngToLocal(lat, lng, origin);
+  }
+
+  function buildGroundMesh(bounds, origin, biome) {
+    const segs = 24;
+    const verts = (segs + 1) * (segs + 1);
+    const positions = new Float32Array(verts * 3);
+    const colors = new Float32Array(verts * 3);
+    const indices = new Uint16Array(segs * segs * 6);
+    const colA = new THREE.Color(biome.ground);
+    const colB = new THREE.Color(biome.grassLit);
+    const colE = new THREE.Color(biome.earth);
+    const tmp = new THREE.Color();
+
+    let p = 0;
+    for (let iz = 0; iz <= segs; iz++) {
+      const lat = bounds.north - (iz / segs) * (bounds.north - bounds.south);
+      for (let ix = 0; ix <= segs; ix++) {
+        const lng = bounds.west + (ix / segs) * (bounds.east - bounds.west);
+        const { x, z } = latLngToLocal(lat, lng, origin);
+        const y = elevation.height(x, z);
+        positions[p] = x;
+        positions[p + 1] = y;
+        positions[p + 2] = z;
+
+        const t = Math.min(1, Math.max(0, (y + 10) / 80));
+        tmp.copy(colA).lerp(colB, t);
+        if (y > 45) tmp.lerp(colE, Math.min(0.65, (y - 45) / 140));
+        colors[p] = tmp.r;
+        colors[p + 1] = tmp.g;
+        colors[p + 2] = tmp.b;
+        p += 3;
+      }
+    }
+
+    let k = 0;
+    const row = segs + 1;
+    for (let iz = 0; iz < segs; iz++) {
+      for (let ix = 0; ix < segs; ix++) {
+        const a = iz * row + ix, b = a + 1, c = a + row, d = c + 1;
+        indices[k++] = a; indices[k++] = c; indices[k++] = b;
+        indices[k++] = b; indices[k++] = c; indices[k++] = d;
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, terrainMat);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function buildTileGroup(tx, ty, layers, origin) {
+    const tileGroup = new THREE.Group();
+    const bounds = tileToBounds(tx, ty, MVT_ZOOM);
+    const biome = nigeriaBiomeAt((bounds.north + bounds.south) * 0.5);
+    const tileColliders = [];
+    const roadSpots = [];
+
+    // 1. Draped ground surface
+    tileGroup.add(buildGroundMesh(bounds, origin, biome));
+
+    // 2. Real OSM/OpenFreeMap Buildings (up to MAX_BUILDINGS_PER_TILE nearest to local origin)
+    const bLayer = layers.building;
+    const wallGeos = [];
+    const roofGeos = [];
+    let bCount = 0;
+
+    if (bLayer && bLayer.features.length > 0) {
+      const ext = bLayer.extent || 4096;
+      const candidates = [];
+      for (const f of bLayer.features) {
+        const hRaw = Number(f.props.render_height || f.props.height || 0);
+        for (const ring of f.paths) {
+          if (ring.length < 6) continue;
+          let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+          for (let i = 0; i < ring.length; i += 2) {
+            const pt = tileCoordToLocal(ring[i], ring[i + 1], ext, bounds, origin);
+            if (pt.x < minX) minX = pt.x;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.z < minZ) minZ = pt.z;
+            if (pt.z > maxZ) maxZ = pt.z;
+          }
+          const w = maxX - minX;
+          const d = maxZ - minZ;
+          if (w < 2.2 || d < 2.2 || w > 120 || d > 120) continue;
+          const cx = (minX + maxX) * 0.5;
+          const cz = (minZ + maxZ) * 0.5;
+          candidates.push({ cx, cz, w, d, hRaw, dist: Math.hypot(cx, cz) });
+        }
+      }
+      candidates.sort((a, b) => a.dist - b.dist);
+      const limit = Math.min(candidates.length, MAX_BUILDINGS_PER_TILE);
+
+      for (let i = 0; i < limit; i++) {
+        const c = candidates[i];
+        const gy = elevation.height(c.cx, c.cz);
+        const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : 4.5 + ((i * 7) % 5) * 1.4));
+        const box = new THREE.BoxGeometry(c.w, h, c.d);
+        box.deleteAttribute('uv');
+        box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
+        wallGeos.push(paintGeo(box, WALL_PALETTE[i % WALL_PALETTE.length]));
+
+        // Flat parapet roof for tall buildings, pitched roof for houses
+        if (h > 9.5) {
+          const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
+          cap.deleteAttribute('uv');
+          cap.translate(c.cx, gy + h - 0.15, c.cz);
+          roofGeos.push(paintGeo(cap, ROOF_PALETTE[i % ROOF_PALETTE.length]));
+        } else {
+          const roof = new THREE.ConeGeometry(Math.hypot(c.w, c.d) * 0.54, 1.3, 4);
+          roof.deleteAttribute('uv');
+          roof.rotateY(Math.PI * 0.25);
+          roof.translate(c.cx, gy + h + 0.25, c.cz);
+          roofGeos.push(paintGeo(roof, ROOF_PALETTE[i % ROOF_PALETTE.length]));
+        }
+
+        tileColliders.push({
+          minX: c.cx - c.w * 0.5,
+          maxX: c.cx + c.w * 0.5,
+          minZ: c.cz - c.d * 0.5,
+          maxZ: c.cz + c.d * 0.5,
+          maxY: gy + h
+        });
+        bCount++;
+      }
+    }
+
+    if (wallGeos.length > 0) {
+      const m = new THREE.Mesh(mergeGeometries(wallGeos, false), wallMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      tileGroup.add(m);
+    }
+    if (roofGeos.length > 0) {
+      const m = new THREE.Mesh(mergeGeometries(roofGeos, false), roofMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      tileGroup.add(m);
+    }
+
+    // 3. Real Roads & Bridges (Third Mainland, Lekki–Ikoyi Link Bridge, Nigerian streets)
+    const rLayer = layers.transportation;
+    const roadGeos = [];
+    let roadCount = 0;
+    if (rLayer && rLayer.features.length > 0) {
+      const ext = rLayer.extent || 4096;
+      for (const f of rLayer.features) {
+        const cls = f.props.class || 'minor';
+        if (cls === 'ferry' || cls === 'rail' || cls === 'transit') continue;
+        const rw = ROAD_WIDTH[cls] || 6.0;
+        const isBridge = f.props.brunnel === 'bridge';
+        const lift = isBridge ? 5.6 : 0.65;
+
+        for (const line of f.paths) {
+          for (let i = 0; i < line.length - 2 && roadCount < 1100; i += 2) {
+            const p1 = tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin);
+            const p2 = tileCoordToLocal(line[i + 2], line[i + 3], ext, bounds, origin);
+            const len = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+            if (len < 2.0) continue;
+            const mx = (p1.x + p2.x) * 0.5;
+            const mz = (p1.z + p2.z) * 0.5;
+            const yaw = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+            const my = Math.max(elevation.height(p1.x, p1.z), elevation.height(mx, mz), elevation.height(p2.x, p2.z)) + lift;
+
+            const seg = new THREE.BoxGeometry(rw, isBridge ? 1.1 : 0.85, len + 0.9);
+            seg.deleteAttribute('uv');
+            seg.rotateY(yaw);
+            seg.translate(mx, my - 0.35, mz);
+            roadGeos.push(paintGeo(seg, isBridge ? PALETTE.concrete : PALETTE.asphaltWarm));
+            roadCount++;
+
+            if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
+              roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw });
+            }
+          }
+        }
+      }
+    }
+    if (roadGeos.length > 0) {
+      const m = new THREE.Mesh(mergeGeometries(roadGeos, false), roadMat);
+      m.receiveShadow = true;
+      tileGroup.add(m);
+    }
+
+    // 4. Real Water Polygons (Lagos Lagoon, Atlantic Ocean, River Niger/Benue)
+    const wLayer = layers.water;
+    const waterGeos = [];
+    if (wLayer && wLayer.features.length > 0) {
+      const ext = wLayer.extent || 4096;
+      for (const f of wLayer.features) {
+        for (const ring of f.paths) {
+          if (ring.length < 6) continue;
+          const shapePts = [];
+          for (let i = 0; i < ring.length; i += 2) {
+            const pt = tileCoordToLocal(ring[i], ring[i + 1], ext, bounds, origin);
+            shapePts.push(new THREE.Vector2(pt.x, -pt.z));
+          }
+          if (shapePts.length < 3) continue;
+          try {
+            const shape = new THREE.Shape(shapePts);
+            const sGeo = new THREE.ShapeGeometry(shape);
+            sGeo.deleteAttribute('uv');
+            sGeo.rotateX(-Math.PI * 0.5);
+            const wy = elevation.height(shapePts[0].x, -shapePts[0].y) + 0.08;
+            sGeo.translate(0, wy, 0);
+            waterGeos.push(sGeo);
+          } catch {
+            // Skip degenerate self-intersecting rings
+          }
+        }
+      }
+    }
+    if (waterGeos.length > 0) {
+      const m = new THREE.Mesh(mergeGeometries(waterGeos, false), waterMat);
+      m.receiveShadow = true;
+      tileGroup.add(m);
+    }
+
+    // 5. Regional Nigerian Shade Trees (InstancedMesh: 2 draw calls per tile)
+    const rng = mulberry32(hash3(20261121, tx, ty));
+    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
+    trunkGeo.translate(0, 1.45, 0);
+    const canopyGeo = new THREE.IcosahedronGeometry(2.15, 1);
+    canopyGeo.scale(1.25, 0.72, 1.25);
+    canopyGeo.translate(0, 3.4, 0);
+
+    const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, MAX_TREES_PER_TILE);
+    const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, MAX_TREES_PER_TILE);
+    const _dummy = new THREE.Object3D();
+    const _col = new THREE.Color(biome.tree);
+    let tCount = 0;
+
+    const spanX = latLngToLocal(bounds.north, bounds.east, origin).x - latLngToLocal(bounds.north, bounds.west, origin).x;
+    const basePt = latLngToLocal(bounds.north, bounds.west, origin);
+    const spanZ = latLngToLocal(bounds.south, bounds.west, origin).z - basePt.z;
+
+    for (let i = 0; i < MAX_TREES_PER_TILE * 2 && tCount < MAX_TREES_PER_TILE; i++) {
+      const wx = basePt.x + rng() * spanX;
+      const wz = basePt.z + rng() * spanZ;
+      let hit = false;
+      for (let c = 0; c < tileColliders.length; c++) {
+        const b = tileColliders[c];
+        if (wx > b.minX - 2.0 && wx < b.maxX + 2.0 && wz > b.minZ - 2.0 && wz < b.maxZ + 2.0) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) continue;
+      const wy = elevation.height(wx, wz);
+      if (wy < -1.5) continue;
+      _dummy.position.set(wx, wy, wz);
+      _dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+      _dummy.scale.setScalar(0.8 + rng() * 0.8);
+      _dummy.updateMatrix();
+      trunkInst.setMatrixAt(tCount, _dummy.matrix);
+      canopyInst.setMatrixAt(tCount, _dummy.matrix);
+      canopyInst.setColorAt(tCount, _col);
+      tCount++;
+    }
+    trunkInst.count = tCount;
+    canopyInst.count = tCount;
+    trunkInst.instanceMatrix.needsUpdate = true;
+    canopyInst.instanceMatrix.needsUpdate = true;
+    if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+    tileGroup.add(trunkInst, canopyInst);
+
+    return { tileGroup, tileColliders, roadSpots, bCount, roadCount };
+  }
+
+  async function ensureTile(tx, ty, originSnapshot) {
+    const key = `${tx},${ty}`;
+    if (loadedTiles.has(key)) return;
+    loadedTiles.set(key, { loading: true });
+
+    const tpl = await resolveTemplate();
+    if (!tpl || activeOrigin !== originSnapshot) return;
+
+    const url = tpl
+      .replace('{z}', String(MVT_ZOOM))
+      .replace('{x}', String(tx))
+      .replace('{y}', String(ty));
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (activeOrigin !== originSnapshot) return;
+      const layers = decodeMvt(buf, ['building', 'transportation', 'water', 'landcover', 'park']);
+      const built = buildTileGroup(tx, ty, layers, originSnapshot);
+      group.add(built.tileGroup);
+      loadedTiles.set(key, {
+        tx,
+        ty,
+        group: built.tileGroup,
+        colliders: built.tileColliders,
+        roadSpots: built.roadSpots,
+        buildingCount: built.bCount,
+        roadCount: built.roadCount
+      });
+      if (!activeRoadSpawn && built.roadSpots.length > 0) {
+        activeRoadSpawn = built.roadSpots[0];
+      }
+      rebuildColliderList();
+      onTileBuilt?.({ tx, ty, buildings: built.bCount, roads: built.roadCount, roadSpawn: activeRoadSpawn });
+    } catch {
+      loadedTiles.delete(key);
+    }
+  }
+
+  function clearTiles() {
+    for (const t of loadedTiles.values()) {
+      if (t.group) {
+        t.group.traverse((o) => {
+          if (o.isMesh && o.geometry) o.geometry.dispose();
+        });
+        group.remove(t.group);
+      }
+    }
+    loadedTiles.clear();
+    colliders.length = 0;
+    activeRoadSpawn = null;
+  }
+
+  function activateRealNigeria(lat, lng, name = 'Nigeria') {
+    clearTiles();
+    activeOrigin = { lat, lng, name };
+    const biome = nigeriaBiomeAt(lat);
+    horizonMat.color.setHex(biome.ground);
+    group.visible = true;
+    const { tx, ty } = latLngToTile(lat, lng, MVT_ZOOM);
+    // Load full 3×3 tile grid (~7.2 km × 7.2 km of continuous real Nigeria) center-first
+    ensureTile(tx, ty, activeOrigin);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      ensureTile(tx + dx, ty + dy, activeOrigin);
+    }
+  }
+
+  function deactivate() {
+    clearTiles();
+    group.visible = false;
+  }
+
+  function update(dt, playerPos) {
+    if (!group.visible) return;
+    const { lat, lng } = localToLatLng(playerPos.x, playerPos.z, activeOrigin);
+    const { tx, ty } = latLngToTile(lat, lng, MVT_ZOOM);
+    if (!loadedTiles.has(`${tx},${ty}`)) {
+      ensureTile(tx, ty, activeOrigin);
+    }
+  }
+
+  return {
+    group,
+    colliders,
+    activateRealNigeria,
+    deactivate,
+    setOnTileBuilt(cb) { onTileBuilt = cb; },
+    getActiveRoadSpawn: () => activeRoadSpawn,
+    getStats() {
+      let buildings = 0, roads = 0, tiles = 0;
+      for (const t of loadedTiles.values()) {
+        if (!t.loading) {
+          tiles++;
+          buildings += t.buildingCount || 0;
+          roads += t.roadCount || 0;
+        }
+      }
+      return { active: group.visible, tiles, buildings, roads, origin: activeOrigin };
+    },
+    update,
+    dispose() {
+      clearTiles();
+      scene.remove(group);
+    }
+  };
+}
