@@ -98,6 +98,8 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
 
   let lastCenterCx = null;
   let lastCenterCz = null;
+  let lastSkirtCx = null;
+  let lastSkirtCz = null;
   let neededKeys = new Set();
   let propsDirty = false;
   const skirtState = createIncrementalSkirtUpdater(skirtGeo, terrain);
@@ -182,6 +184,8 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
       }
     }
     rebuildInstancedProps();
+    lastSkirtCx = cx;
+    lastSkirtCz = cz;
     skirtState.setTarget(cx * CELL_SIZE + CELL_SIZE * 0.5, cz * CELL_SIZE + CELL_SIZE * 0.5, true);
   }
 
@@ -228,7 +232,11 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
           propsDirty = true;
         }
       }
-      skirtState.setTarget(cx * CELL_SIZE + CELL_SIZE * 0.5, cz * CELL_SIZE + CELL_SIZE * 0.5, false);
+      if (lastSkirtCx === null || Math.abs(cx - lastSkirtCx) >= 2 || Math.abs(cz - lastSkirtCz) >= 2) {
+        lastSkirtCx = cx;
+        lastSkirtCz = cz;
+        skirtState.setTarget(cx * CELL_SIZE + CELL_SIZE * 0.5, cz * CELL_SIZE + CELL_SIZE * 0.5, false);
+      }
     }
 
     // Time-slice main-thread work: either advance 2 rings of the horizon skirt,
@@ -367,9 +375,7 @@ function createIncrementalSkirtUpdater(geo, terrain) {
     },
     stepRing() {
       if (ringCursor > radialSegs) return false;
-      for (let s = 0; s < 3 && ringCursor <= radialSegs; s++) {
-        computeRing(ringCursor++);
-      }
+      computeRing(ringCursor++);
       if (ringCursor > radialSegs) {
         geo.attributes.position.needsUpdate = true;
         geo.attributes.normal.needsUpdate = true;

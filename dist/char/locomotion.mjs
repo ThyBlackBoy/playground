@@ -51,6 +51,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
 
   const { bones } = rig;
   const PLAYER_RADIUS = 0.36;
+  const _colOut = { x: 0, z: 0 };
   function resolveHorizontalColliders(nx, nz) {
     let x = nx;
     let z = nz;
@@ -73,7 +74,9 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
       x += dx * push;
       z += dz * push;
     }
-    return [x, z];
+    _colOut.x = x;
+    _colOut.z = z;
+    return _colOut;
   }
   const state = {
     root,
@@ -123,6 +126,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
 
   function update(dt, inputState, cameraYaw = 0) {
     const safeDt = clamp(dt, 0.0005, 0.05);
+    if (bones.leftUpLeg) bones.leftUpLeg.scale.setScalar(1);
+    if (bones.rightUpLeg) bones.rightUpLeg.scale.setScalar(1);
     const { forward = 0, right = 0, run = false, sprint = false, jump = false } = inputState || {};
 
     if (jump) state.jumpBufferTimer = JUMP_BUFFER;
@@ -172,17 +177,17 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
       const slopeScale = slopeAngleDeg > 56 ? 0 : slopeAngleDeg > 42 ? 0.45 : 1.0;
 
       const step = state.speed * slopeScale * safeDt;
-      const [cx, cz] = resolveHorizontalColliders(prevX + ux * step, prevZ + uz * step);
-      root.position.x = cx;
-      root.position.z = cz;
+      const res = resolveHorizontalColliders(prevX + ux * step, prevZ + uz * step);
+      root.position.x = res.x;
+      root.position.z = res.z;
     } else if (state.speed > 0.01) {
       const step = state.speed * safeDt;
-      const [cx, cz] = resolveHorizontalColliders(
+      const res = resolveHorizontalColliders(
         prevX + Math.sin(root.rotation.y) * step,
         prevZ + Math.cos(root.rotation.y) * step
       );
-      root.position.x = cx;
-      root.position.z = cz;
+      root.position.x = res.x;
+      root.position.z = res.z;
     }
 
     // Jump + gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)
@@ -321,10 +326,26 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
     }
   }
 
+  /** Procedural seated driving pose for open-cabin vehicles like Keke Napep (§9.2). */
+  function updateSeated(dt, steer = 0) {
+    const safeDt = clamp(dt, 0.0005, 0.05);
+    actions.Idle?.setEffectiveWeight(1);
+    actions.Walk?.setEffectiveWeight(0);
+    actions.Run?.setEffectiveWeight(0);
+    mixer.update(safeDt * 0.45);
+    rig.model.position.y = -0.34;
+    rig.model.rotation.z = clamp(steer * 0.09, -0.12, 0.12);
+    if (bones.leftUpLeg) bones.leftUpLeg.scale.setScalar(0.001);
+    if (bones.rightUpLeg) bones.rightUpLeg.scale.setScalar(0.001);
+    if (bones.spine) bones.spine.rotation.x += 0.14;
+    if (bones.head) bones.head.rotation.y += steer * 0.28;
+  }
+
   return {
     state,
     root,
     update,
+    updateSeated,
     dispose() {
       mixer.stopAllAction();
     }

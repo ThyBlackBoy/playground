@@ -1,0 +1,281 @@
+// Shared arcade Vehicle base with raycast suspension & surface grip (GAME-DESIGN §9.1, §9.3).
+//
+// No external physics engine: 4-point (or 3-point) terrain raycast suspension computes
+// height, roll, and pitch from wheel compression, while lateral velocity is damped by
+// surface grip (asphalt 0.95, laterite 0.72, grass 0.55, sand 0.40).
+
+import * as THREE from 'three';
+import { sampleZumaTrail } from '../world/terrain.mjs';
+import { STREET_ANCHOR } from '../world/cell-builder.mjs';
+
+export const SURFACE_GRIP = Object.freeze({
+  asphalt: 0.95,
+  laterite: 0.72,
+  grass: 0.55,
+  sand: 0.40
+});
+
+export const INTERACT_VEHICLE_RADIUS = 2.4;
+const EXIT_CLEAR_RADIUS = 0.48;
+const _fwd = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _wheelWorld = new THREE.Vector3();
+const _normalScratch = [0, 1, 0];
+
+const clamp = THREE.MathUtils.clamp;
+const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
+
+/** Determines ground surface type at (x, z) for §9.1 surface grip. */
+export function sampleSurface(terrain, x, z) {
+  if (Math.hypot(x - STREET_ANCHOR.x, z - STREET_ANCHOR.z) < 95) return 'asphalt';
+  if (sampleZumaTrail(x, z).dist < 11.5) return 'laterite';
+  const roadWave = Math.sin(x * 0.0085 + terrain.noise(x / 180, z / 180) * 2.2) * 55;
+  const roadDist = Math.abs((z - roadWave) % 260);
+  if (roadDist < 5.5) return 'laterite';
+  return 'grass';
+}
+
+export function isPointInColliders(x, z, radius, colliders) {
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    if (
+      x + radius > c.minX &&
+      x - radius < c.maxX &&
+      z + radius > c.minZ &&
+      z - radius < c.maxZ
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function createVehicle({
+  id,
+  name,
+  kind,
+  mesh,
+  bodyPivot,
+  wheelMeshes = [],
+  wheels = [],
+  terrain,
+  colliders = [],
+  spawn = { x: 0, z: 0, yaw: 0 },
+  maxSpeed = 16.0,
+  reverseSpeed = 5.5,
+  accelForce = 12.5,
+  brakeForce = 20.0,
+  turnRate = 1.65,
+  rollGain = 0.08,
+  leanIntoTurn = false,
+  rattleAmp = 0,
+  collisionRadius = 1.25,
+  exitOffset = 2.15,
+  seatOffset = null,
+  camBaseDistance = 7.4
+}) {
+  const root = mesh;
+  const startY = terrain.height(spawn.x, spawn.z);
+  root.position.set(spawn.x, startY, spawn.z);
+  root.rotation.y = spawn.yaw || 0;
+
+  const state = {
+    id,
+    name,
+    kind,
+    occupied: false,
+    speed: 0,
+    vx: 0,
+    vz: 0,
+    steer: 0,
+    bodyRoll: 0,
+    bodyPitch: 0,
+    suspBounce: 0,
+    suspVel: 0,
+    surface: 'grass',
+    grip: SURFACE_GRIP.grass,
+    slopePitch: 0,
+    camBaseDistance,
+    seatOffset,
+    rattleClock: 0
+  };
+
+  /**
+   * Safe-door exit spherecast (§9.3): tests driver's side first, then passenger side,
+   * rear, and front so exiting a vehicle NEVER puts the player inside a wall/building.
+   */
+  function findSafeExitPosition(out) {
+    const yaw = root.rotation.y;
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+
+    const candidates = [
+      [root.position.x + rx * exitOffset, root.position.z + rz * exitOffset],       // Driver door
+      [root.position.x - rx * exitOffset, root.position.z - rz * exitOffset],       // Passenger door
+      [root.position.x - fx * (exitOffset + 1.2), root.position.z - fz * (exitOffset + 1.2)], // Rear
+      [root.position.x + fx * (exitOffset + 1.2), root.position.z + fz * (exitOffset + 1.2)]  // Front
+    ];
+
+    for (let i = 0; i < candidates.length; i++) {
+      const [cx, cz] = candidates[i];
+      if (!isPointInColliders(cx, cz, EXIT_CLEAR_RADIUS, colliders)) {
+        out.set(cx, terrain.height(cx, cz), cz);
+        return { safe: true, sideIndex: i };
+      }
+    }
+    // Fallback: step straight up onto vehicle roof clearing if completely boxed in
+    out.set(root.position.x, root.position.y + 2.2, root.position.z);
+    return { safe: false, sideIndex: -1 };
+  }
+
+  function update(dt, driverInput = null) {
+    const safeDt = clamp(dt, 0.0005, 0.05);
+    if (!state.occupied && Math.abs(state.speed) < 0.01 && Math.abs(state.suspVel) < 0.01 && Math.abs(state.vx) < 0.01 && Math.abs(state.vz) < 0.01) {
+      return;
+    }
+    state.rattleClock += safeDt;
+
+    const throttle = state.occupied && driverInput ? (driverInput.forward || 0) : 0;
+    const steerIn = state.occupied && driverInput ? -(driverInput.right || 0) : 0;
+    const braking = state.occupied && driverInput ? Boolean(driverInput.jump) : false;
+
+    state.steer = expSpring(state.steer, steerIn, 9.0, safeDt);
+
+    // Surface grip lookup (§9.1)
+    state.surface = sampleSurface(terrain, root.position.x, root.position.z);
+    state.grip = SURFACE_GRIP[state.surface] || SURFACE_GRIP.grass;
+
+    const yaw = root.rotation.y;
+    _fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+    _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+
+    // Decompose current world velocity into forward & lateral components
+    let fwdVel = state.vx * _fwd.x + state.vz * _fwd.z;
+    let latVel = state.vx * _right.x + state.vz * _right.z;
+
+    const prevFwdVel = fwdVel;
+
+    if (braking) {
+      fwdVel = expSpring(fwdVel, 0, 8.5, safeDt);
+    } else if (throttle > 0.05) {
+      fwdVel = Math.min(maxSpeed, fwdVel + accelForce * throttle * state.grip * safeDt);
+    } else if (throttle < -0.05) {
+      if (fwdVel > 0.4) {
+        fwdVel = Math.max(0, fwdVel - brakeForce * (-throttle) * safeDt);
+      } else {
+        fwdVel = Math.max(-reverseSpeed, fwdVel + accelForce * 0.65 * throttle * safeDt);
+      }
+    } else {
+      // Natural rolling drag
+      fwdVel = expSpring(fwdVel, 0, state.occupied ? 1.8 : 4.5, safeDt);
+      if (Math.abs(fwdVel) < 0.03) fwdVel = 0;
+    }
+
+    // Kill lateral slip proportionally to surface grip (§9.1)
+    latVel = expSpring(latVel, 0, 12.0 * state.grip, safeDt);
+
+    // Steering turns heading proportional to forward speed
+    const speedFactor = clamp(Math.abs(fwdVel) / 3.8, 0, 1);
+    if (speedFactor > 0.02) {
+      const dirSign = fwdVel >= 0 ? 1 : -1;
+      root.rotation.y += state.steer * dirSign * turnRate * speedFactor * safeDt;
+    }
+
+    const newYaw = root.rotation.y;
+    _fwd.set(Math.sin(newYaw), 0, Math.cos(newYaw));
+    _right.set(Math.cos(newYaw), 0, -Math.sin(newYaw));
+
+    state.vx = _fwd.x * fwdVel + _right.x * latVel;
+    state.vz = _fwd.z * fwdVel + _right.z * latVel;
+    state.speed = fwdVel;
+
+    // Horizontal collider check with clean deflection
+    const nextX = root.position.x + state.vx * safeDt;
+    const nextZ = root.position.z + state.vz * safeDt;
+    if (!isPointInColliders(nextX, nextZ, collisionRadius, colliders)) {
+      root.position.x = nextX;
+      root.position.z = nextZ;
+    } else {
+      state.vx *= -0.2;
+      state.vz *= -0.2;
+      state.speed *= -0.2;
+    }
+
+    // Raycast suspension across wheels (§9.1: compression, spring stiffness, damping)
+    let sumY = 0;
+    let frontY = 0, frontN = 0;
+    let rearY = 0, rearN = 0;
+    let leftY = 0, leftN = 0;
+    let rightY = 0, rightN = 0;
+    const cosY = Math.cos(newYaw);
+    const sinY = Math.sin(newYaw);
+
+    for (let i = 0; i < wheels.length; i++) {
+      const w = wheels[i];
+      const wx = root.position.x + w.x * cosY + w.z * sinY;
+      const wz = root.position.z - w.x * sinY + w.z * cosY;
+      const hitY = terrain.height(wx, wz);
+      sumY += hitY;
+      if (w.z >= 0) { frontY += hitY; frontN++; } else { rearY += hitY; rearN++; }
+      if (w.x < 0) { leftY += hitY; leftN++; } else if (w.x > 0) { rightY += hitY; rightN++; }
+    }
+
+    const targetGroundY = wheels.length ? sumY / wheels.length : terrain.height(root.position.x, root.position.z);
+    // Spring-damper vertical bounce
+    const stiffnessK = 48.0;
+    const dampingK = 9.5;
+    const disp = targetGroundY - root.position.y;
+    state.suspVel += (disp * stiffnessK - state.suspVel * dampingK) * safeDt;
+    root.position.y += state.suspVel * safeDt;
+    if (root.position.y < targetGroundY - 0.18) {
+      root.position.y = targetGroundY - 0.18;
+      state.suspVel = Math.max(0, state.suspVel);
+    }
+
+    // Terrain slope pitch & roll from wheel contact plane
+    const slopePitch = frontN && rearN ? clamp(Math.atan2((rearY / rearN) - (frontY / frontN), 2.6), -0.45, 0.45) : 0;
+    const slopeRoll = leftN && rightN ? clamp(Math.atan2((leftY / leftN) - (rightY / rightN), 1.5), -0.35, 0.35) : 0;
+    state.slopePitch = expSpring(state.slopePitch, slopePitch, 10.0, safeDt);
+
+    const fwdAccel = (fwdVel - prevFwdVel) / safeDt;
+    const accelPitch = clamp(-fwdAccel * 0.008, -0.08, 0.08);
+    // Keke leans into turns; Danfo rolls outward like a tall bouncy bus (§9.2)
+    const turnSign = leanIntoTurn ? -1 : 1;
+    const turnRoll = clamp(state.steer * (fwdVel / maxSpeed) * rollGain * turnSign, -0.18, 0.18);
+
+    state.bodyPitch = expSpring(state.bodyPitch, state.slopePitch + accelPitch, 9.0, safeDt);
+    state.bodyRoll = expSpring(state.bodyRoll, slopeRoll + turnRoll, 9.0, safeDt);
+
+    if (bodyPivot) {
+      const rattle = rattleAmp > 0 && state.occupied ? Math.sin(state.rattleClock * 42) * rattleAmp : 0;
+      bodyPivot.rotation.x = state.bodyPitch + rattle;
+      bodyPivot.rotation.z = state.bodyRoll + rattle * 0.7;
+    }
+
+    // Spin & steer 3D wheel hubs
+    for (let i = 0; i < wheelMeshes.length; i++) {
+      const wm = wheelMeshes[i];
+      const spec = wheels[i];
+      if (!wm || !spec) continue;
+      wm.rotation.x += (fwdVel * safeDt) / (spec.radius || 0.32);
+      if (spec.steer) {
+        wm.rotation.y = state.steer * 0.42;
+      }
+    }
+  }
+
+  return {
+    id,
+    name,
+    kind,
+    root,
+    state,
+    findSafeExitPosition,
+    update,
+    dispose() {
+      root.parent?.remove(root);
+    }
+  };
+}

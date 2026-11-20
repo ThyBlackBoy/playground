@@ -158,6 +158,8 @@ try {
 
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => Boolean(window.__gw), { timeout: 15000 });
+  // Pause the background requestAnimationFrame software-WebGL loop during deterministic simulation checks
+  await page.evaluate(() => window.__gw.setRafPaused(true));
 
   // Check #1: No console errors on boot and after 60 s of simulated input
   const simCheck1 = await page.evaluate(() => {
@@ -264,7 +266,7 @@ try {
     }
   }
 
-  // Check #4: Streaming 400 m walk ≤ 1 long task > 50 ms + M2 FP street + M3 Zuma Rock climb & 3 km visibility
+  // Check #4: Streaming 400 m walk + M2 FP street + M3 Zuma climb + M4 Danfo/Keke driving & safe exit
   const hasWorkers = await page.evaluate(() => Boolean(window.__gw.hasStreamingWorkerPool));
   if (!hasWorkers) {
     recordCheck(
@@ -275,23 +277,25 @@ try {
       false
     );
   } else {
-    const streamRes = await page.evaluate(() => ({
-      stream: window.__gw.verifyStreamingWalk(400),
-      zuma: window.__gw.hasZumaLandmark ? window.__gw.verifyZumaLandmark() : { passed: true }
+    const streamRes = await page.evaluate(async () => ({
+      stream: await window.__gw.verifyStreamingWalk(400),
+      zuma: window.__gw.hasZumaLandmark ? window.__gw.verifyZumaLandmark() : { passed: true },
+      vehicles: window.__gw.hasVehicles ? window.__gw.verifyVehicles() : { passed: true }
     }));
-    if (streamRes.stream.passed && streamRes.zuma.passed) {
+    if (streamRes.stream.passed && streamRes.zuma.passed && streamRes.vehicles.passed) {
       const z = streamRes.zuma;
+      const v = streamRes.vehicles;
       recordCheck(
         4,
-        'Streaming 3-worker pool, M2 FP street & M3 Zuma Rock climb (400m ≤ 1 task > 50ms)',
+        'Streaming, M2 street, M3 Zuma climb & M4 Danfo/Keke driving',
         'PASS',
-        `travelled=${streamRes.stream.travelled}m, longTasks=${streamRes.stream.longTasksOver50ms}, props=${streamRes.stream.instancedProps}, zuma3km=${z.visibleFrom3km}, climbGain=+${z.elevationGain}m, shoulder=${z.shoulderInteractable}`,
+        `walk=${streamRes.stream.travelled}m (longTasks=${streamRes.stream.longTasksOver50ms}), zuma3km=${z.visibleFrom3km} (+${z.elevationGain}m), danfo=${v.danfoDriven}m (safeExitSide=${v.exitSafeSide}, inWall=${v.exitInsideWall}), kekeLean=${v.maxKekeLean}rad`,
         true
       );
     } else {
       recordCheck(
         4,
-        'Streaming 3-worker pool, M2 FP street & M3 Zuma Rock climb (400m ≤ 1 task > 50ms)',
+        'Streaming, M2 street, M3 Zuma climb & M4 Danfo/Keke driving',
         'FAIL',
         JSON.stringify(streamRes),
         true

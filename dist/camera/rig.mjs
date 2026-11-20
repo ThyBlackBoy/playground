@@ -330,12 +330,81 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     camera.lookAt(_blendLook);
   }
 
+  /**
+   * Vehicle chase cam on the same single camera object (§7.3):
+   * - distance = base + speed * 0.35 (clamped)
+   * - yaw lag 1 - exp(-4 * dt) so vehicle leads through corners
+   * - pitch follows terrain slope at 40%, roll follows 30% of body roll.
+   */
+  function updateVehicle(dt, vehicle, lookDelta = { x: 0, y: 0 }) {
+    const safeDt = clamp(dt, 0.0005, 0.05);
+    const vPos = vehicle.root.position;
+    const vState = vehicle.state;
+    const spd = Math.abs(vState.speed);
+
+    // Ensure third-person full body visibility when switching to vehicle chase cam
+    setBodyShadowOnly(false);
+    fpLimbs.setOpacity(0);
+
+    // Yaw lag behind vehicle heading (§7.3: 1 - exp(-4 * dt))
+    const targetYaw = vehicle.root.rotation.y + Math.PI;
+    let diff = targetYaw - state.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(lookDelta.x || 0) > 0.5) {
+      state.yaw -= lookDelta.x * 0.0045;
+    } else {
+      state.yaw += diff * (1 - Math.exp(-4.0 * safeDt));
+    }
+
+    // Pitch follows terrain slope at 40%
+    const targetPitch = clamp(0.18 + vState.slopePitch * 0.40, -0.25, 0.55);
+    state.pitch = expSpring(state.pitch, targetPitch, 5.0, safeDt);
+
+    // Distance by speed: base + speed * 0.35, clamped (§7.3)
+    const wantDist = clamp(vState.camBaseDistance + spd * 0.35, vState.camBaseDistance, vState.camBaseDistance + 5.0);
+    const wantFov = clamp(FOV_BASE + (spd / 16.5) * 9.0, FOV_BASE, 70);
+    camera.fov = expSpring(camera.fov, wantFov, FOV_SPRING_K, safeDt);
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
+
+    _pivot.set(vPos.x, vPos.y + 1.55, vPos.z);
+    const cosP = Math.cos(state.pitch);
+    _tpDesiredPos.set(
+      _pivot.x + Math.sin(state.yaw) * cosP * wantDist,
+      _pivot.y + 1.15 + Math.sin(state.pitch) * wantDist,
+      _pivot.z + Math.cos(state.yaw) * cosP * wantDist
+    );
+
+    const clearDist = spherecastDistance(_pivot, _tpDesiredPos, wantDist);
+    state.currentDistance = clearDist < state.currentDistance
+      ? clearDist
+      : Math.min(clearDist, state.currentDistance + WIDEN_SPEED * safeDt);
+
+    const ratio = state.currentDistance / wantDist;
+    _tpDesiredPos.lerpVectors(_pivot, _tpDesiredPos, ratio);
+    const floorY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.15;
+    if (_tpDesiredPos.y < floorY) _tpDesiredPos.y = floorY;
+
+    state.currentPos.lerp(_tpDesiredPos, 1 - Math.exp(-9.0 * safeDt));
+    state.currentLook.lerp(_pivot, 1 - Math.exp(-14.0 * safeDt));
+
+    const postGroundY = terrain.height(state.currentPos.x, state.currentPos.z) + SPHERE_RADIUS;
+    if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
+
+    camera.position.copy(state.currentPos);
+    camera.lookAt(state.currentLook);
+    // Roll follows 30% of body roll on corners (§7.3)
+    camera.rotateZ(vState.bodyRoll * 0.30);
+  }
+
   return {
     state,
     setMode,
     toggleMode,
     snapImmediate,
     update,
+    updateVehicle,
     dispose() {
       fpLimbs.dispose();
     }
