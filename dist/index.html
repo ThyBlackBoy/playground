@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Great Wide Naija — M0 Golden Hour Hill</title>
+  <title>Great Wide Naija — M2 First Person &amp; Lagos Street</title>
   <script type="importmap">
     {
       "imports": {
@@ -19,6 +19,7 @@
       --gold: #f2b705;
       --text: #f6e7c8;
       --muted: #b9cfe0;
+      --emerald: #2f7a6a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -49,6 +50,49 @@
       pointer-events: none;
       backdrop-filter: blur(6px);
     }
+    #viewBadge {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      padding: 8px 12px;
+      background: rgba(20, 24, 27, 0.78);
+      border: 1px solid rgba(47, 122, 106, 0.65);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--gold);
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+    #interactPrompt {
+      position: fixed;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      background: rgba(20, 24, 27, 0.88);
+      border: 1px solid var(--gold);
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gold);
+      pointer-events: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+    #interactToast {
+      position: fixed;
+      bottom: 102px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 18px;
+      background: rgba(28, 35, 38, 0.92);
+      border: 1px solid var(--emerald);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+      pointer-events: none;
+      max-width: 520px;
+      text-align: center;
+    }
     #controlsHint {
       position: fixed;
       bottom: 12px;
@@ -64,8 +108,11 @@
 </head>
 <body>
   <canvas id="stage"></canvas>
-  <div id="budgetHud">Booting Great Wide Naija M0…</div>
-  <div id="controlsHint">WASD / Arrows: Walk · Shift: Run · Space: Jump · Drag: Orbit Camera</div>
+  <div id="budgetHud">Booting Great Wide Naija M2…</div>
+  <div id="viewBadge">VIEW: THIRD PERSON (V)</div>
+  <div id="interactPrompt" hidden>Press E · Interact</div>
+  <div id="interactToast" hidden></div>
+  <div id="controlsHint">WASD / Arrows: Walk · Shift: Run · Space: Jump · V: Toggle TP/FP View · E: Interact · Drag: Look</div>
   <script type="module" src="./main.mjs"></script>
 </body>
 </html>

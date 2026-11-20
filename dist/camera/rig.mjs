@@ -1,15 +1,21 @@
-// Third-person camera rig with spherecast collision and all five feel feedbacks (GAME-DESIGN §7.1):
-//   - pivot = player + (0, 1.42, 0), distance 6.2 m, height offset 1.15 m
-//   - pitch range -0.95 .. +0.62 rad
-//   - springs: pos 1 - exp(-9.0 * dt), look 1 - exp(-14.0 * dt)
-//   - spherecast collision radius 0.34 m against terrain & obstacles, widen on release at 3 m/s
-//   - 5 feedbacks: speed FOV (60° → 66°, spring 6/s), turn sway (-turnRate * 0.09),
-//     landing dip (0.06 m), idle drift (0.012 m at 0.15 Hz), shoulder offset (0.55, 0, 0).
+// First-person & Third-person camera rig on a SINGLE camera object (GAME-DESIGN §7.1–7.2, §17).
+//
+// Never creates two cameras:
+// - Third-person: pivot = player + (0, 1.42, 0), distance 6.2 m, height 1.15 m,
+//   pos spring 1-exp(-9*dt), look spring 1-exp(-14*dt), spherecast radius 0.34 m,
+//   widen 3 m/s, plus all 5 feel feedbacks (speed FOV 60°→66°, turn sway, landing dip,
+//   idle drift, shoulder offset).
+// - First-person: eye at player + (0, 1.64, 0), FOV 72°, near plane 0.05, hides main
+//   character body from main view while keeping its shadow, renders readable first-person
+//   arms/legs rig in camera local space, and yaws character root with the view.
+// - Smooth TP↔FP blend over 0.35 s interpolating position, FOV, near plane, and limb opacity.
 
 import * as THREE from 'three';
 import { SPRINT_SPEED } from '../char/locomotion.mjs';
+import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 
 export const PIVOT_OFFSET_Y = 1.42;
+export const FP_EYE_OFFSET_Y = 1.64;
 export const BASE_DISTANCE = 6.2;
 export const HEIGHT_OFFSET = 1.15;
 export const PITCH_MIN = -0.95;
@@ -18,24 +24,118 @@ export const POS_SPRING_K = 9.0;
 export const LOOK_SPRING_K = 14.0;
 export const FOV_BASE = 60;
 export const FOV_SPRINT = 66;
+export const FOV_FP = 72;
 export const FOV_SPRING_K = 6.0;
 export const SPHERE_RADIUS = 0.34;
 export const WIDEN_SPEED = 3.0;
+export const BLEND_DURATION = 0.35;
 
 const _pivot = new THREE.Vector3();
-const _desiredPos = new THREE.Vector3();
-const _lookTarget = new THREE.Vector3();
+const _tpDesiredPos = new THREE.Vector3();
+const _fpEyePos = new THREE.Vector3();
+const _fpLookPos = new THREE.Vector3();
 const _probe = new THREE.Vector3();
 const _rightVec = new THREE.Vector3();
+const _blendPos = new THREE.Vector3();
+const _blendLook = new THREE.Vector3();
 
 const clamp = THREE.MathUtils.clamp;
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 
-export function createCameraRig({ camera, terrain, colliders = [] }) {
+/** Builds the lightweight first-person arms & legs rig parented to the camera (§7.2). */
+function createFirstPersonLimbs(camera) {
+  const group = new THREE.Group();
+  group.visible = false;
+
+  const skinMat = new THREE.MeshToonMaterial({
+    color: 0x84502f,
+    transparent: true,
+    opacity: 0,
+    depthTest: false
+  });
+  const sleeveMat = new THREE.MeshToonMaterial({
+    color: 0xe8b93a,
+    transparent: true,
+    opacity: 0,
+    depthTest: false
+  });
+  const trouserMat = createToonRimMaterial('fpTrouser', {
+    color: 0x3d4f60,
+    rimAlpha: 0.35
+  });
+
+  const forearmGeo = new THREE.CapsuleGeometry(0.042, 0.24, 5, 8);
+  const handGeo = new THREE.SphereGeometry(0.048, 8, 6);
+  const legGeo = new THREE.CapsuleGeometry(0.068, 0.45, 5, 8);
+
+  const leftArm = new THREE.Group();
+  const lSleeve = new THREE.Mesh(forearmGeo, sleeveMat);
+  lSleeve.position.set(-0.24, -0.22, -0.34);
+  lSleeve.rotation.set(0.85, 0.22, -0.18);
+  const lHand = new THREE.Mesh(handGeo, skinMat);
+  lHand.position.set(-0.21, -0.14, -0.46);
+  leftArm.add(lSleeve, lHand);
+
+  const rightArm = new THREE.Group();
+  const rSleeve = new THREE.Mesh(forearmGeo, sleeveMat);
+  rSleeve.position.set(0.24, -0.22, -0.34);
+  rSleeve.rotation.set(0.85, -0.22, 0.18);
+  const rHand = new THREE.Mesh(handGeo, skinMat);
+  rHand.position.set(0.21, -0.14, -0.46);
+  rightArm.add(rSleeve, rHand);
+
+  const leftLeg = new THREE.Mesh(legGeo, trouserMat);
+  leftLeg.position.set(-0.12, -0.78, -0.14);
+  leftLeg.rotation.x = 0.18;
+  const rightLeg = new THREE.Mesh(legGeo, trouserMat);
+  rightLeg.position.set(0.12, -0.78, -0.14);
+  rightLeg.rotation.x = 0.18;
+
+  group.add(leftArm, rightArm, leftLeg, rightLeg);
+  camera.add(group);
+
+  let walkPhase = 0;
+  return {
+    group,
+    setOpacity(alpha) {
+      group.visible = alpha > 0.02;
+      skinMat.opacity = alpha;
+      sleeveMat.opacity = alpha;
+    },
+    animateSwing(dt, speed) {
+      if (!group.visible) return;
+      walkPhase += dt * (2.5 + speed * 1.45);
+      const amp = clamp(speed / 4.4, 0, 1) * 0.045;
+      const s = Math.sin(walkPhase);
+      leftArm.position.z = s * amp;
+      leftArm.position.y = Math.abs(s) * amp * 0.45;
+      rightArm.position.z = -s * amp;
+      rightArm.position.y = Math.abs(s) * amp * 0.45;
+      leftLeg.position.z = -0.14 - s * amp * 1.2;
+      rightLeg.position.z = -0.14 + s * amp * 1.2;
+    },
+    dispose() {
+      forearmGeo.dispose();
+      handGeo.dispose();
+      legGeo.dispose();
+      skinMat.dispose();
+      sleeveMat.dispose();
+      camera.remove(group);
+    }
+  };
+}
+
+export function createCameraRig({ scene, camera, terrain, colliders = [], playerRoot = null }) {
   camera.fov = FOV_BASE;
+  camera.near = 0.1;
   camera.updateProjectionMatrix();
+  if (scene && !camera.parent) scene.add(camera);
+
+  const fpLimbs = createFirstPersonLimbs(camera);
 
   const state = {
+    mode: 'TP', // 'TP' | 'FP'
+    fpBlend: 0, // 0 = pure TP, 1 = pure FP (blends over 0.35 s per §7.2)
     yaw: 0.45,
     pitch: 0.16,
     currentDistance: BASE_DISTANCE,
@@ -48,7 +148,24 @@ export function createCameraRig({ camera, terrain, colliders = [] }) {
     minClearanceObserved: Infinity
   };
 
-  /** Spherecast of radius 0.34 m from pivot to desired camera position against terrain + boxes. */
+  function setBodyShadowOnly(shadowOnly) {
+    if (!playerRoot) return;
+    playerRoot.traverse((o) => {
+      if (!o.isMesh && !o.isSkinnedMesh) return;
+      // Keep shadow casting active in first person while hiding the body mesh from main camera
+      if (shadowOnly) {
+        if (!o.userData._origColorWrite) {
+          o.userData._origColorWrite = true;
+        }
+        o.material.colorWrite = false;
+        o.material.depthWrite = false;
+      } else if (o.userData._origColorWrite) {
+        o.material.colorWrite = true;
+        o.material.depthWrite = true;
+      }
+    });
+  }
+
   function spherecastDistance(pivot, desired, maxDist) {
     const steps = 18;
     for (let i = 1; i <= steps; i++) {
@@ -56,7 +173,6 @@ export function createCameraRig({ camera, terrain, colliders = [] }) {
       _probe.lerpVectors(pivot, desired, t);
       const groundH = terrain.height(_probe.x, _probe.z) + SPHERE_RADIUS;
       if (_probe.y < groundH) {
-        // Pull distance in so the sphere stays above groundH
         return Math.max(1.1, maxDist * ((i - 1) / steps));
       }
       for (let c = 0; c < colliders.length; c++) {
@@ -75,12 +191,11 @@ export function createCameraRig({ camera, terrain, colliders = [] }) {
     return maxDist;
   }
 
-  function computeRigTargets(playerPos, locoState) {
+  function computeTpTargets(playerPos, locoState) {
     const shoulderX = state.aiming ? 0.55 : 0;
     const sway = clamp(-(locoState?.turnRate || 0) * 0.09, -0.28, 0.28);
     const dip = locoState?.landDip || 0;
 
-    // Idle drift: 0.012 m noise at 0.15 Hz when standing still (§7.1)
     const isIdle = (locoState?.actualSpeed || 0) < 0.08;
     const phase = state.idleTime * Math.PI * 2 * 0.15;
     const driftX = isIdle ? Math.sin(phase) * 0.012 : 0;
@@ -94,26 +209,62 @@ export function createCameraRig({ camera, terrain, colliders = [] }) {
     );
 
     const cosP = Math.cos(state.pitch);
-    _desiredPos.set(
+    _tpDesiredPos.set(
       _pivot.x + Math.sin(state.yaw) * cosP * BASE_DISTANCE,
       _pivot.y + HEIGHT_OFFSET * 0.45 + Math.sin(state.pitch) * BASE_DISTANCE,
       _pivot.z + Math.cos(state.yaw) * cosP * BASE_DISTANCE
     );
   }
 
+  function computeFpTargets(playerPos, locoState) {
+    const dip = locoState?.landDip || 0;
+    _fpEyePos.set(playerPos.x, playerPos.y + FP_EYE_OFFSET_Y - dip, playerPos.z);
+    const cosP = Math.cos(state.pitch);
+    // In first person, look along (-sin(yaw), -sin(pitch), -cos(yaw)) matching W movement direction
+    _fpLookPos.set(
+      _fpEyePos.x - Math.sin(state.yaw) * cosP * 8.0,
+      _fpEyePos.y - Math.sin(state.pitch) * 8.0,
+      _fpEyePos.z - Math.cos(state.yaw) * cosP * 8.0
+    );
+  }
+
+  function setMode(nextMode, instant = false) {
+    state.mode = nextMode === 'FP' ? 'FP' : 'TP';
+    if (instant) {
+      state.fpBlend = state.mode === 'FP' ? 1 : 0;
+      setBodyShadowOnly(state.fpBlend > 0.72);
+      fpLimbs.setOpacity(state.fpBlend);
+    }
+  }
+
+  function toggleMode() {
+    setMode(state.mode === 'TP' ? 'FP' : 'TP', false);
+    return state.mode;
+  }
+
   function snapImmediate(playerPos, locoState) {
-    computeRigTargets(playerPos, locoState);
-    const hitDist = spherecastDistance(_pivot, _desiredPos, BASE_DISTANCE);
+    computeTpTargets(playerPos, locoState);
+    const hitDist = spherecastDistance(_pivot, _tpDesiredPos, BASE_DISTANCE);
     state.currentDistance = hitDist;
     const ratio = hitDist / BASE_DISTANCE;
-    _desiredPos.lerpVectors(_pivot, _desiredPos, ratio);
-    const floorY = terrain.height(_desiredPos.x, _desiredPos.z) + SPHERE_RADIUS + 0.05;
-    if (_desiredPos.y < floorY) _desiredPos.y = floorY;
+    _tpDesiredPos.lerpVectors(_pivot, _tpDesiredPos, ratio);
+    const floorY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.05;
+    if (_tpDesiredPos.y < floorY) _tpDesiredPos.y = floorY;
 
-    state.currentPos.copy(_desiredPos);
+    state.currentPos.copy(_tpDesiredPos);
     state.currentLook.copy(_pivot);
-    camera.position.copy(state.currentPos);
-    camera.lookAt(state.currentLook);
+
+    computeFpTargets(playerPos, locoState);
+    const b = state.fpBlend;
+    _blendPos.lerpVectors(state.currentPos, _fpEyePos, b);
+    _blendLook.lerpVectors(state.currentLook, _fpLookPos, b);
+    camera.position.copy(_blendPos);
+    camera.lookAt(_blendLook);
+    camera.fov = FOV_BASE + (FOV_FP - FOV_BASE) * b;
+    camera.near = 0.1 - 0.05 * b;
+    camera.updateProjectionMatrix();
+    setBodyShadowOnly(b > 0.72);
+    fpLimbs.setOpacity(b);
   }
 
   function update(dt, playerPos, locoState, lookDelta = { x: 0, y: 0 }) {
@@ -123,49 +274,70 @@ export function createCameraRig({ camera, terrain, colliders = [] }) {
     state.yaw -= (lookDelta.x || 0) * 0.0045;
     state.pitch = clamp(state.pitch + (lookDelta.y || 0) * 0.0035, PITCH_MIN, PITCH_MAX);
 
-    // 1. Speed FOV feedback: 60° at rest → 66° at sprint, spring 6/s (§7.1)
+    // Linear 0.35 s TP↔FP blend (§7.2)
+    const targetBlend = state.mode === 'FP' ? 1 : 0;
+    if (state.fpBlend !== targetBlend) {
+      const step = safeDt / BLEND_DURATION;
+      if (state.fpBlend < targetBlend) state.fpBlend = Math.min(1, state.fpBlend + step);
+      else state.fpBlend = Math.max(0, state.fpBlend - step);
+    }
+    const b = state.fpBlend;
+
+    // In first person, yaw is applied to the character root so the body turns with the view (§7.2)
+    if (b > 0.5 && playerRoot) {
+      playerRoot.rotation.y = state.yaw + Math.PI;
+    }
+
     const spd = locoState?.actualSpeed || 0;
     const spdFrac = clamp(spd / SPRINT_SPEED, 0, 1);
-    const wantFov = FOV_BASE + (FOV_SPRINT - FOV_BASE) * spdFrac;
-    camera.fov = expSpring(camera.fov, wantFov, FOV_SPRING_K, safeDt);
+    const tpWantFov = FOV_BASE + (FOV_SPRINT - FOV_BASE) * spdFrac;
+    const tpFov = expSpring(camera.fov, tpWantFov, FOV_SPRING_K, safeDt);
+    camera.fov = tpFov * (1 - b) + FOV_FP * b;
+    camera.near = 0.1 * (1 - b) + 0.05 * b;
     camera.updateProjectionMatrix();
 
-    computeRigTargets(playerPos, locoState);
-
-    // Spherecast pull-in on hit, widen on release at 3 m/s (§7.1)
-    const clearDist = spherecastDistance(_pivot, _desiredPos, BASE_DISTANCE);
+    computeTpTargets(playerPos, locoState);
+    const clearDist = spherecastDistance(_pivot, _tpDesiredPos, BASE_DISTANCE);
     if (clearDist < state.currentDistance) {
       state.currentDistance = clearDist;
     } else {
       state.currentDistance = Math.min(clearDist, state.currentDistance + WIDEN_SPEED * safeDt);
     }
-
     const ratio = state.currentDistance / BASE_DISTANCE;
-    _desiredPos.lerpVectors(_pivot, _desiredPos, ratio);
-    const minGroundY = terrain.height(_desiredPos.x, _desiredPos.z) + SPHERE_RADIUS + 0.04;
-    if (_desiredPos.y < minGroundY) _desiredPos.y = minGroundY;
+    _tpDesiredPos.lerpVectors(_pivot, _tpDesiredPos, ratio);
+    const minGroundY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.04;
+    if (_tpDesiredPos.y < minGroundY) _tpDesiredPos.y = minGroundY;
 
-    // Frame-rate independent springs (§7.1): pos 1 - exp(-9.0 * dt), look 1 - exp(-14.0 * dt)
     const posAlpha = 1 - Math.exp(-POS_SPRING_K * safeDt);
     const lookAlpha = 1 - Math.exp(-LOOK_SPRING_K * safeDt);
-    state.currentPos.lerp(_desiredPos, posAlpha);
+    state.currentPos.lerp(_tpDesiredPos, posAlpha);
     state.currentLook.lerp(_pivot, lookAlpha);
 
-    // Hard sphere floor guard after lerp so camera never clips inside a steep hill
     const postGroundY = terrain.height(state.currentPos.x, state.currentPos.z) + SPHERE_RADIUS;
     if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
 
     const clearance = state.currentPos.y - terrain.height(state.currentPos.x, state.currentPos.z);
     if (clearance < state.minClearanceObserved) state.minClearanceObserved = clearance;
 
-    camera.position.copy(state.currentPos);
-    camera.lookAt(state.currentLook);
+    computeFpTargets(playerPos, locoState);
+    setBodyShadowOnly(b > 0.72);
+    fpLimbs.setOpacity(b);
+    fpLimbs.animateSwing(safeDt, spd);
+
+    _blendPos.lerpVectors(state.currentPos, _fpEyePos, b);
+    _blendLook.lerpVectors(state.currentLook, _fpLookPos, b);
+    camera.position.copy(_blendPos);
+    camera.lookAt(_blendLook);
   }
 
   return {
     state,
+    setMode,
+    toggleMode,
     snapImmediate,
     update,
-    dispose() {}
+    dispose() {
+      fpLimbs.dispose();
+    }
   };
 }

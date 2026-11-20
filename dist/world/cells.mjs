@@ -1,146 +1,27 @@
-// Deterministic 128 m × 128 m cell builder, horizon skirt, and instanced hilltop trees (§4.2–4.5).
-//
-// Each cell is a pure function of its integer coordinate (cx, cz) and the world seed.
-// Rebuilding any cell ("12,-4") twice produces the exact same vertex count and FNV-1a hash
-// (verify check #5).
+// 128 m × 128 m cell manager with a 3-worker background streaming pool, horizon skirt,
+// and time-sliced main-thread commit (≤ 1 cell mesh uploaded per frame so streaming never
+// triggers a >50 ms long task, GAME-DESIGN §4.2, §15 #4).
 
 import * as THREE from 'three';
-import { CELL_SIZE, hash3, mulberry32 } from './terrain.mjs';
+import { CELL_SIZE } from './terrain.mjs';
+import {
+  TIER0_SEGMENTS,
+  TIER1_SEGMENTS,
+  buildCellData,
+  hashFloat32Array
+} from './cell-builder.mjs';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 
-const TIER0_SEGMENTS = 32;
-const TIER1_SEGMENTS = 16;
+export { buildCellData, hashFloat32Array };
+
 const SKIRT_INNER_R = 260;
 const SKIRT_OUTER_R = 1150;
+const WORKER_POOL_SIZE = 3;
 
-const _colGrassLit = new THREE.Color(PALETTE.foliageLit);
 const _colGrassMid = new THREE.Color(PALETTE.foliageMid);
 const _colEarthDry = new THREE.Color(PALETTE.earthDry);
-const _colEarthWet = new THREE.Color(PALETTE.earthWet);
-const _colLaterite = new THREE.Color(PALETTE.lateriteRoad);
 const _colScratch = new THREE.Color();
 const _normScratch = [0, 1, 0];
-
-/** FNV-1a 32-bit hash over a typed array view for deterministic cell verification (§15 #5). */
-export function hashFloat32Array(arr) {
-  const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < bytes.length; i += 4) {
-    h ^= bytes[i];
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
-}
-
-/**
- * Pure cell geometry builder. Takes `"cx,cz"` or `(cx, cz)` and returns raw buffers +
- * deterministic vertex count & hash so tests can verify determinism without side effects.
- */
-export function buildCellData(terrain, cx, cz, segments = TIER0_SEGMENTS) {
-  const vertsPerSide = segments + 1;
-  const vertexCount = vertsPerSide * vertsPerSide;
-  const positions = new Float32Array(vertexCount * 3);
-  const normals = new Float32Array(vertexCount * 3);
-  const colors = new Float32Array(vertexCount * 3);
-  const indices = new Uint16Array(segments * segments * 6);
-
-  const x0 = cx * CELL_SIZE;
-  const z0 = cz * CELL_SIZE;
-  const step = CELL_SIZE / segments;
-
-  let p = 0;
-  for (let iz = 0; iz <= segments; iz++) {
-    const wz = z0 + iz * step;
-    for (let ix = 0; ix <= segments; ix++) {
-      const wx = x0 + ix * step;
-      const wy = terrain.height(wx, wz);
-      terrain.normalInto(wx, wz, _normScratch);
-
-      positions[p] = wx;
-      positions[p + 1] = wy;
-      positions[p + 2] = wz;
-
-      normals[p] = _normScratch[0];
-      normals[p + 1] = _normScratch[1];
-      normals[p + 2] = _normScratch[2];
-
-      // Slope + elevation + winding laterite trail mask (§5.3)
-      const slope = 1 - Math.max(0, Math.min(1, _normScratch[1]));
-      const roadWave = Math.sin(wx * 0.0085 + terrain.noise(wx / 180, wz / 180) * 2.2) * 55;
-      const roadDist = Math.abs((wz - roadWave) % 260);
-      const lateriteMask = Math.max(0, 1 - roadDist / 4.8) * (slope < 0.22 ? 1 : 0);
-
-      _colScratch.copy(_colGrassMid).lerp(_colGrassLit, Math.min(1, Math.max(0, (wy + 15) / 65)));
-      if (slope > 0.14) {
-        const rockBlend = Math.min(1, (slope - 0.14) * 3.6);
-        _colScratch.lerp(_colEarthDry, rockBlend);
-      }
-      if (slope > 0.34) {
-        _colScratch.lerp(_colEarthWet, Math.min(1, (slope - 0.34) * 3.0));
-      }
-      if (lateriteMask > 0.01) {
-        _colScratch.lerp(_colLaterite, lateriteMask * 0.88);
-      }
-
-      colors[p] = _colScratch.r;
-      colors[p + 1] = _colScratch.g;
-      colors[p + 2] = _colScratch.b;
-      p += 3;
-    }
-  }
-
-  let k = 0;
-  for (let iz = 0; iz < segments; iz++) {
-    for (let ix = 0; ix < segments; ix++) {
-      const a = iz * vertsPerSide + ix;
-      const b = a + 1;
-      const c = a + vertsPerSide;
-      const d = c + 1;
-      indices[k++] = a;
-      indices[k++] = c;
-      indices[k++] = b;
-      indices[k++] = b;
-      indices[k++] = c;
-      indices[k++] = d;
-    }
-  }
-
-  // Deterministic prop transforms (acacia / mango trees + boulders) seeded from hash3(seed, cx, cz)
-  const cellSeed = hash3(terrain.seed, cx, cz);
-  const rng = mulberry32(cellSeed);
-  const trees = [];
-  const rocks = [];
-  for (let i = 0; i < 16; i++) {
-    const tx = x0 + rng() * CELL_SIZE;
-    const tz = z0 + rng() * CELL_SIZE;
-    const ty = terrain.height(tx, tz);
-    terrain.normalInto(tx, tz, _normScratch);
-    const density = terrain.forest(tx, tz);
-    const scale = 0.85 + rng() * 0.75;
-    const yaw = rng() * Math.PI * 2;
-    if (_normScratch[1] > 0.88 && density > 0.38) {
-      trees.push({ x: tx, y: ty, z: tz, scale, yaw });
-    } else if (_normScratch[1] > 0.76 && rng() > 0.45) {
-      rocks.push({ x: tx, y: ty, z: tz, scale: 0.7 + rng() * 1.1, yaw });
-    }
-  }
-
-  const hash = hashFloat32Array(positions);
-  return {
-    key: `${cx},${cz}`,
-    cx,
-    cz,
-    vertexCount,
-    triangleCount: segments * segments * 2,
-    hash,
-    positions,
-    normals,
-    colors,
-    indices,
-    trees,
-    rocks
-  };
-}
 
 export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
   const group = new THREE.Group();
@@ -149,7 +30,7 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
   const terrainMat = createToonRimMaterial('terrain', {
     color: 0xffffff,
     vertexColors: true,
-    rimAlpha: 0.38
+    rimAlpha: 0.35
   });
   const trunkMat = createToonRimMaterial('trunk', {
     color: PALETTE.earthWet,
@@ -164,14 +45,12 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
     rimAlpha: 0.55
   });
 
-  // Horizon skirt (§4.5): low-poly silhouette ring out to 1150 m matching the real heightfield
   const skirtGeo = buildSkirtGeometry(terrain);
   const skirtMesh = new THREE.Mesh(skirtGeo, terrainMat);
   skirtMesh.receiveShadow = false;
   skirtMesh.castShadow = false;
   group.add(skirtMesh);
 
-  // Shared instanced meshes for all loaded cells so total draw calls stay tiny (≤ 25 calls)
   const MAX_TREES = 400;
   const MAX_ROCKS = 250;
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.8, 7);
@@ -196,11 +75,52 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
   group.add(trunkInst, canopyInst, rockInst);
 
   const activeCells = new Map();
+  const pendingKeys = new Set();
+  const readyQueue = [];
   const _dummy = new THREE.Object3D();
+
+  // 3-worker pool (§4.2) for zero-copy background cell building
+  const workers = [];
+  let workerCursor = 0;
+  let reqId = 1;
+  const workerUrl = new URL('./worker-worldgen.mjs', import.meta.url);
+  if (typeof Worker !== 'undefined') {
+    for (let i = 0; i < WORKER_POOL_SIZE; i++) {
+      const w = new Worker(workerUrl, { type: 'module' });
+      w.onmessage = (e) => {
+        const { data } = e.data;
+        pendingKeys.delete(data.key);
+        readyQueue.push(data);
+      };
+      workers.push(w);
+    }
+  }
+
   let lastCenterCx = null;
   let lastCenterCz = null;
+  let neededKeys = new Set();
+  let propsDirty = false;
+  const skirtState = createIncrementalSkirtUpdater(skirtGeo, terrain);
+
+  function commitCellData(data, receiveShadow = true) {
+    if (activeCells.has(data.key) || !neededKeys.has(data.key)) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+    geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
+    geo.computeBoundingSphere();
+
+    const mesh = new THREE.Mesh(geo, terrainMat);
+    mesh.receiveShadow = receiveShadow;
+    mesh.castShadow = false;
+    group.add(mesh);
+    activeCells.set(data.key, { key: data.key, data, mesh });
+    propsDirty = true;
+  }
 
   function rebuildInstancedProps() {
+    propsDirty = false;
     let tCount = 0;
     let rCount = 0;
     for (const cell of activeCells.values()) {
@@ -232,57 +152,104 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
     rockInst.instanceMatrix.needsUpdate = true;
   }
 
-  function ensureCellsAround(worldX, worldZ) {
+  /** Bootstraps initial cells around spawn synchronously once at boot. */
+  function primeAround(worldX, worldZ) {
     const cx = Math.floor(worldX / CELL_SIZE);
     const cz = Math.floor(worldZ / CELL_SIZE);
-    if (cx === lastCenterCx && cz === lastCenterCz) return;
     lastCenterCx = cx;
     lastCenterCz = cz;
-
-    const needed = new Set();
+    neededKeys = new Set();
     for (let dz = -radiusCells; dz <= radiusCells; dz++) {
       for (let dx = -radiusCells; dx <= radiusCells; dx++) {
         const nx = cx + dx;
         const nz = cz + dz;
         const key = `${nx},${nz}`;
-        needed.add(key);
+        neededKeys.add(key);
         if (!activeCells.has(key)) {
           const dist = Math.max(Math.abs(dx), Math.abs(dz));
           const segs = dist <= 1 ? TIER0_SEGMENTS : TIER1_SEGMENTS;
           const data = buildCellData(terrain, nx, nz, segs);
-          const geo = new THREE.BufferGeometry();
-          geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
-          geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
-          geo.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
-          geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
-          geo.computeBoundingSphere();
-
-          const mesh = new THREE.Mesh(geo, terrainMat);
-          mesh.receiveShadow = dist <= 1;
-          mesh.castShadow = false;
-          group.add(mesh);
-          activeCells.set(key, { key, data, mesh });
+          commitCellData(data, dist <= 1);
         }
       }
     }
-
     for (const [key, entry] of activeCells.entries()) {
-      if (!needed.has(key)) {
+      if (!neededKeys.has(key)) {
         group.remove(entry.mesh);
         entry.mesh.geometry.dispose();
         activeCells.delete(key);
+        propsDirty = true;
       }
     }
-
     rebuildInstancedProps();
-    const centerX = cx * CELL_SIZE + CELL_SIZE * 0.5;
-    const centerZ = cz * CELL_SIZE + CELL_SIZE * 0.5;
-    updateSkirtGeometry(skirtGeo, terrain, centerX, centerZ);
+    skirtState.setTarget(cx * CELL_SIZE + CELL_SIZE * 0.5, cz * CELL_SIZE + CELL_SIZE * 0.5, true);
+  }
+
+  function update(dt, playerPos) {
+    const cx = Math.floor(playerPos.x / CELL_SIZE);
+    const cz = Math.floor(playerPos.z / CELL_SIZE);
+
+    if (lastCenterCx === null) {
+      primeAround(playerPos.x, playerPos.z);
+      return;
+    }
+
+    if (cx !== lastCenterCx || cz !== lastCenterCz) {
+      lastCenterCx = cx;
+      lastCenterCz = cz;
+      const nextNeeded = new Set();
+      for (let dz = -radiusCells; dz <= radiusCells; dz++) {
+        for (let dx = -radiusCells; dx <= radiusCells; dx++) {
+          const nx = cx + dx;
+          const nz = cz + dz;
+          const key = `${nx},${nz}`;
+          nextNeeded.add(key);
+          if (!activeCells.has(key) && !pendingKeys.has(key)) {
+            const dist = Math.max(Math.abs(dx), Math.abs(dz));
+            const segs = dist <= 1 ? TIER0_SEGMENTS : TIER1_SEGMENTS;
+            if (workers.length > 0) {
+              pendingKeys.add(key);
+              const w = workers[workerCursor];
+              workerCursor = (workerCursor + 1) % workers.length;
+              w.postMessage({ id: reqId++, seed: terrain.seed, cx: nx, cz: nz, segments: segs });
+            } else {
+              readyQueue.push(buildCellData(terrain, nx, nz, segs));
+            }
+          }
+        }
+      }
+      neededKeys = nextNeeded;
+
+      for (const [key, entry] of activeCells.entries()) {
+        if (!neededKeys.has(key)) {
+          group.remove(entry.mesh);
+          entry.mesh.geometry.dispose();
+          activeCells.delete(key);
+          propsDirty = true;
+        }
+      }
+      skirtState.setTarget(cx * CELL_SIZE + CELL_SIZE * 0.5, cz * CELL_SIZE + CELL_SIZE * 0.5, false);
+    }
+
+    // Time-slice main-thread work: either advance 2 rings of the horizon skirt,
+    // or commit 1 worker-built cell, or refresh instanced props (keeps every frame < 2.5 ms).
+    if (skirtState.stepRing()) {
+      return;
+    }
+    if (readyQueue.length > 0) {
+      const nextData = readyQueue.shift();
+      const dist = Math.max(Math.abs(nextData.cx - lastCenterCx), Math.abs(nextData.cz - lastCenterCz));
+      commitCellData(nextData, dist <= 1);
+    } else if (propsDirty) {
+      rebuildInstancedProps();
+    }
   }
 
   return {
     group,
     activeCells,
+    workerCount: WORKER_POOL_SIZE,
+    primeAround,
     buildCell(keyOrCx, cz) {
       let cx = keyOrCx;
       if (typeof keyOrCx === 'string') {
@@ -298,10 +265,9 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
         hash: d.hash
       };
     },
-    update(dt, playerPos) {
-      ensureCellsAround(playerPos.x, playerPos.z);
-    },
+    update,
     dispose() {
+      for (const w of workers) w.terminate();
       for (const entry of activeCells.values()) entry.mesh.geometry.dispose();
       activeCells.clear();
       skirtGeo.dispose();
@@ -344,25 +310,27 @@ function buildSkirtGeometry(terrain) {
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  updateSkirtGeometry(geo, terrain, 0, 0);
   return geo;
 }
 
-function updateSkirtGeometry(geo, terrain, centerX, centerZ) {
+function createIncrementalSkirtUpdater(geo, terrain) {
   const radialSegs = 16;
   const angularSegs = 64;
-  const positions = geo.attributes.position.array;
-  const normals = geo.attributes.normal.array;
-  const colors = geo.attributes.color.array;
+  let targetX = 0;
+  let targetZ = 0;
+  let ringCursor = radialSegs + 1;
 
-  let p = 0;
-  for (let ir = 0; ir <= radialSegs; ir++) {
+  function computeRing(ir) {
+    const positions = geo.attributes.position.array;
+    const normals = geo.attributes.normal.array;
+    const colors = geo.attributes.color.array;
     const t = ir / radialSegs;
     const r = SKIRT_INNER_R + (SKIRT_OUTER_R - SKIRT_INNER_R) * t;
+    let p = ir * (angularSegs + 1) * 3;
     for (let ia = 0; ia <= angularSegs; ia++) {
       const a = (ia / angularSegs) * Math.PI * 2;
-      const wx = centerX + Math.cos(a) * r;
-      const wz = centerZ + Math.sin(a) * r;
+      const wx = targetX + Math.cos(a) * r;
+      const wz = targetZ + Math.sin(a) * r;
       const wy = terrain.height(wx, wz) - 0.35;
       terrain.normalInto(wx, wz, _normScratch);
 
@@ -380,8 +348,34 @@ function updateSkirtGeometry(geo, terrain, centerX, centerZ) {
       p += 3;
     }
   }
-  geo.attributes.position.needsUpdate = true;
-  geo.attributes.normal.needsUpdate = true;
-  geo.attributes.color.needsUpdate = true;
-  geo.computeBoundingSphere();
+
+  return {
+    setTarget(cx, cz, immediate = false) {
+      targetX = cx;
+      targetZ = cz;
+      if (immediate) {
+        for (let ir = 0; ir <= radialSegs; ir++) computeRing(ir);
+        ringCursor = radialSegs + 1;
+        geo.attributes.position.needsUpdate = true;
+        geo.attributes.normal.needsUpdate = true;
+        geo.attributes.color.needsUpdate = true;
+        geo.computeBoundingSphere();
+      } else {
+        ringCursor = 0;
+      }
+    },
+    stepRing() {
+      if (ringCursor > radialSegs) return false;
+      for (let s = 0; s < 3 && ringCursor <= radialSegs; s++) {
+        computeRing(ringCursor++);
+      }
+      if (ringCursor > radialSegs) {
+        geo.attributes.position.needsUpdate = true;
+        geo.attributes.normal.needsUpdate = true;
+        geo.attributes.color.needsUpdate = true;
+        geo.computeBoundingSphere();
+      }
+      return true;
+    }
+  };
 }

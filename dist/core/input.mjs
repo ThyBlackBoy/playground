@@ -6,7 +6,7 @@
 const MOVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ShiftRight', 'Space'
+  'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE'
 ]);
 
 export function createInput({ target = window, canvas = null } = {}) {
@@ -16,6 +16,8 @@ export function createInput({ target = window, canvas = null } = {}) {
     right: 0,
     run: false,
     jump: false,
+    toggleViewPending: false,
+    interactPending: false,
     lookDeltaX: 0,
     lookDeltaY: 0
   };
@@ -37,6 +39,10 @@ export function createInput({ target = window, canvas = null } = {}) {
 
   function onKeyDown(e) {
     if (MOVE_KEYS.has(e.code)) e.preventDefault();
+    if (!e.repeat) {
+      if (e.code === 'KeyV') state.toggleViewPending = true;
+      if (e.code === 'KeyE') state.interactPending = true;
+    }
     pressed.add(e.code);
     recomputeAxes();
   }
@@ -87,9 +93,26 @@ export function createInput({ target = window, canvas = null } = {}) {
   return {
     state,
     setKey(code, isDown) {
-      if (isDown) pressed.add(code);
-      else pressed.delete(code);
+      if (isDown) {
+        if (!pressed.has(code)) {
+          if (code === 'KeyV') state.toggleViewPending = true;
+          if (code === 'KeyE') state.interactPending = true;
+        }
+        pressed.add(code);
+      } else {
+        pressed.delete(code);
+      }
       recomputeAxes();
+    },
+    consumeToggleView() {
+      const v = state.toggleViewPending;
+      state.toggleViewPending = false;
+      return v;
+    },
+    consumeInteract() {
+      const v = state.interactPending;
+      state.interactPending = false;
+      return v;
     },
     clear() {
       pressed.clear();

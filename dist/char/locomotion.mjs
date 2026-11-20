@@ -31,7 +31,7 @@ const smoothstep = (e0, e1, x) => {
   return t * t * (3 - 2 * t);
 };
 
-export function createLocomotion({ rig, terrain, spawn }) {
+export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
   const root = new THREE.Group();
   root.position.set(spawn.x, spawn.y, spawn.z);
   root.add(rig.model);
@@ -50,6 +50,31 @@ export function createLocomotion({ rig, terrain, spawn }) {
   }
 
   const { bones } = rig;
+  const PLAYER_RADIUS = 0.36;
+  function resolveHorizontalColliders(nx, nz) {
+    let x = nx;
+    let z = nz;
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (
+        x + PLAYER_RADIUS < c.minX ||
+        x - PLAYER_RADIUS > c.maxX ||
+        z + PLAYER_RADIUS < c.minZ ||
+        z - PLAYER_RADIUS > c.maxZ
+      ) continue;
+      const cx = Math.max(c.minX, Math.min(x, c.maxX));
+      const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
+      const dx = x - cx;
+      const dz = z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= PLAYER_RADIUS * PLAYER_RADIUS) continue;
+      const d = Math.sqrt(d2) || 0.0001;
+      const push = (PLAYER_RADIUS - d) / d;
+      x += dx * push;
+      z += dz * push;
+    }
+    return [x, z];
+  }
   const state = {
     root,
     model: rig.model,
@@ -147,12 +172,17 @@ export function createLocomotion({ rig, terrain, spawn }) {
       const slopeScale = slopeAngleDeg > 56 ? 0 : slopeAngleDeg > 42 ? 0.45 : 1.0;
 
       const step = state.speed * slopeScale * safeDt;
-      root.position.x = prevX + ux * step;
-      root.position.z = prevZ + uz * step;
+      const [cx, cz] = resolveHorizontalColliders(prevX + ux * step, prevZ + uz * step);
+      root.position.x = cx;
+      root.position.z = cz;
     } else if (state.speed > 0.01) {
       const step = state.speed * safeDt;
-      root.position.x = prevX + Math.sin(root.rotation.y) * step;
-      root.position.z = prevZ + Math.cos(root.rotation.y) * step;
+      const [cx, cz] = resolveHorizontalColliders(
+        prevX + Math.sin(root.rotation.y) * step,
+        prevZ + Math.cos(root.rotation.y) * step
+      );
+      root.position.x = cx;
+      root.position.z = cz;
     }
 
     // Jump + gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)

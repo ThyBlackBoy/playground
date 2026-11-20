@@ -264,7 +264,7 @@ try {
     }
   }
 
-  // Check #4: Streaming 400 m walk ≤ 1 long task > 50 ms (Stub at M0 per HANDOFF.md)
+  // Check #4: Streaming 400 m walk ≤ 1 long task > 50 ms + M2 First-person & Lagos street props
   const hasWorkers = await page.evaluate(() => Boolean(window.__gw.hasStreamingWorkerPool));
   if (!hasWorkers) {
     recordCheck(
@@ -275,7 +275,24 @@ try {
       false
     );
   } else {
-    recordCheck(4, 'Streaming 3-worker pool (400m walk ≤ 1 long task > 50ms)', 'PASS', 'Active', false);
+    const streamRes = await page.evaluate(() => window.__gw.verifyStreamingWalk(400));
+    if (streamRes.passed) {
+      recordCheck(
+        4,
+        'Streaming 3-worker pool & M2 FP street walk (400m ≤ 1 task > 50ms)',
+        'PASS',
+        `travelled=${streamRes.travelled}m, longTasks=${streamRes.longTasksOver50ms}, maxFrame=${streamRes.maxFrameMs}ms, fpBlend=${streamRes.fpBlendReached}, props=${streamRes.instancedProps}, interact=OK`,
+        true
+      );
+    } else {
+      recordCheck(
+        4,
+        'Streaming 3-worker pool & M2 FP street walk (400m ≤ 1 task > 50ms)',
+        'FAIL',
+        JSON.stringify(streamRes),
+        true
+      );
+    }
   }
 
   // Check #5: Determinism — rebuild cell ("12,-4") twice → identical vertex count and hash
@@ -416,8 +433,8 @@ const requiredFailed = results.filter((r) => r.requiredAtM0 && r.status !== 'PAS
 const passCount = results.filter((r) => r.status === 'PASS').length;
 const stubCount = results.filter((r) => !r.requiredAtM0 && r.status === 'STUB_FAIL').length;
 console.log(
-  `\nVERIFY SUMMARY: ${passCount}/6 reachable checks PASS, ` +
-  `${stubCount}/2 future milestone checks stubbed failing as specified.`
+  `\nVERIFY SUMMARY: ${passCount}/7 reachable checks PASS, ` +
+  `${stubCount}/1 future milestone checks stubbed failing as specified.`
 );
 
 if (requiredFailed.length > 0) {
