@@ -121,7 +121,7 @@ export function createRenderer({ canvas }) {
   scene.background = new THREE.Color(PALETTE.skyHorizon);
   scene.fog = new THREE.FogExp2(PALETTE.skyHazeBand, 0.00115);
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 4200);
 
   function resize() {
     const w = Math.max(1, canvas.clientWidth || window.innerWidth || 1280);

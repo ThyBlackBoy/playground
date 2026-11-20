@@ -4,7 +4,14 @@
 // start instantaneously and transfer flat Float32Array / Uint16Array buffers zero-copy
 // back to the main thread (GAME-DESIGN §4.2, §5.3).
 
-import { CELL_SIZE, hash3, mulberry32 } from './terrain.mjs';
+import {
+  CELL_SIZE,
+  ZUMA_ANCHOR,
+  ZUMA_VILLAGE,
+  sampleZumaTrail,
+  hash3,
+  mulberry32
+} from './terrain.mjs';
 
 export const TIER0_SEGMENTS = 32;
 export const TIER1_SEGMENTS = 16;
@@ -32,6 +39,8 @@ const COL_GRASS_MID = srgbToLinear(0x2f6b42);
 const COL_EARTH_DRY = srgbToLinear(0xb99a63);
 const COL_EARTH_WET = srgbToLinear(0x6b5334);
 const COL_LATERITE = srgbToLinear(0xc0764a);
+const COL_GRANITE = srgbToLinear(0x635c55);
+const COL_GRANITE_DARK = srgbToLinear(0x3a3634);
 
 function mix3(out, a, b, t) {
   const u = 1 - t;
@@ -92,8 +101,11 @@ export function buildCellData(terrain, cx, cz, segments = TIER0_SEGMENTS) {
       const dzStreet = wz - STREET_ANCHOR.z;
       const streetRadial = Math.hypot(dxStreet, dzStreet);
       const streetMask = streetRadial < 95 ? Math.max(0, 1 - Math.abs(dzStreet) / 6.5) : 0;
+      const zumaTrailDist = Math.hypot(wx - 565, wz - -585) < 185 ? sampleZumaTrail(wx, wz).dist : 999;
+      const zumaTrailMask = zumaTrailDist < 9.5 ? Math.max(0, 1 - zumaTrailDist / 9.5) : 0;
       const lateriteMask = Math.max(
         streetMask,
+        zumaTrailMask,
         Math.max(0, 1 - roadDist / 4.8) * (slope < 0.22 ? 1 : 0)
       );
 
@@ -108,6 +120,14 @@ export function buildCellData(terrain, cx, cz, segments = TIER0_SEGMENTS) {
         const wetBlend = Math.min(1, (slope - 0.34) * 3.0);
         mix3(colB, colA, COL_EARTH_WET, wetBlend);
         colA[0] = colB[0]; colA[1] = colB[1]; colA[2] = colB[2];
+      }
+      // Zuma Rock weathered granite face + vertical rain streaks
+      const zumaR = Math.hypot((wx - ZUMA_ANCHOR.x) / 170, (wz - ZUMA_ANCHOR.z) / 130);
+      if (zumaR < 1.35 && wy > (terrain.villageBaseY || 0) + 18) {
+        const graniteW = Math.min(1, Math.max(0, (1.35 - zumaR) * 1.4));
+        const streak = 0.5 + 0.5 * Math.sin(wx * 0.24 + terrain.noise(wx / 22, wz / 22) * 3.0);
+        mix3(colB, COL_GRANITE, COL_GRANITE_DARK, streak * 0.55);
+        mix3(colA, colA, colB, graniteW * 0.92);
       }
       if (lateriteMask > 0.01) {
         mix3(colB, colA, COL_LATERITE, lateriteMask * 0.88);
@@ -144,8 +164,10 @@ export function buildCellData(terrain, cx, cz, segments = TIER0_SEGMENTS) {
   for (let i = 0; i < 16; i++) {
     const tx = x0 + rng() * CELL_SIZE;
     const tz = z0 + rng() * CELL_SIZE;
-    // Keep dense trees off the paved center of the Ikeja street corridor
+    // Keep dense trees off the Ikeja street, Suleja village clearing, and Zuma Rock monolith
     if (Math.hypot(tx - STREET_ANCHOR.x, tz - STREET_ANCHOR.z) < 55) continue;
+    if (Math.hypot(tx - ZUMA_VILLAGE.x, tz - ZUMA_VILLAGE.z) < 70) continue;
+    if (Math.hypot(tx - ZUMA_ANCHOR.x, tz - ZUMA_ANCHOR.z) < 190) continue;
     const ty = terrain.height(tx, tz);
     terrain.normalInto(tx, tz, normScratch);
     const density = terrain.forest(tx, tz);

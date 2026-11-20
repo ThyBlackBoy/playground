@@ -10,7 +10,7 @@ export const SHADOW_BOX_HALF = 42;
 export const SHADOW_MAP_SIZE = 2048;
 export const SHADOW_TEXEL_SIZE = (SHADOW_BOX_HALF * 2) / SHADOW_MAP_SIZE;
 const SUN_DISTANCE = 88;
-const SKY_RADIUS = 1500;
+const SKY_RADIUS = 3800;
 
 const _sunDir = new THREE.Vector3();
 const _lightSpacePos = new THREE.Vector3();

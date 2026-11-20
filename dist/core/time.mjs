@@ -35,7 +35,7 @@ const KEYFRAMES = [
     skyZenith: 0x3f8fd0,
     skyHorizon: 0xd8ecf4,
     fogColor: 0xf6e7c8,
-    fogDensity: 0.00095,
+    fogDensity: 0.00038,
     hemiIntensity: 0.55,
     exposure: 1.05
   },
@@ -49,7 +49,7 @@ const KEYFRAMES = [
     skyZenith: 0x3f8fd0,
     skyHorizon: 0xd8ecf4,
     fogColor: 0xf6e7c8,
-    fogDensity: 0.00085,
+    fogDensity: 0.00034,
     hemiIntensity: 0.55,
     exposure: 1.05
   },
@@ -63,7 +63,7 @@ const KEYFRAMES = [
     skyZenith: 0x3a6ea8,
     skyHorizon: 0xf6d3a4,
     fogColor: 0xf4cfa0,
-    fogDensity: 0.00115,
+    fogDensity: 0.00044,
     hemiIntensity: 0.54,
     exposure: 1.14
   },

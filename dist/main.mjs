@@ -1,19 +1,21 @@
-// Entry point for Great Wide Naija — M2 "First person + one street" (§4.2, §6, §7.1–7.2, §10.2, §17).
+// Entry point for Great Wide Naija — M3 "Landmark 1: Zuma Rock" (§4.5, §10.1, §17).
 //
-// Wires renderer, deterministic heightfield terrain, 3-worker streaming 128 m cell manager,
-// real Ikeja OSM Lagos street (~224 instanced props, buildings, laterite road splat, interactables),
-// Ghibli sky + texel-snapped shadow sun rig, retargeted mocap character rig (8 clips), locomotion
-// blend tree with Two-Bone Foot IK, unified TP/FP camera rig with 0.35 s blend and first-person
-// arms/legs rig, DOM interact prompt HUD, and window.__gw inspection hooks for `npm run verify`.
+// Wires renderer, deterministic heightfield terrain (with Zuma Rock inselberg & climbable
+// shoulder ramp), 3-worker streaming 128 m cell manager + 3.4 km horizon skirt, real Ikeja
+// OSM street (~224 instanced props), authored Zuma Rock monolith + Suleja village + distant
+// Abuja skyline, Ghibli sky + texel-snapped sun rig, retargeted mocap rig (8 clips), Two-Bone
+// Foot IK locomotion, unified TP/FP camera rig, and window.__gw verification hooks.
 
+import * as THREE from 'three';
 import { getMaterialCount, createRenderer } from './core/renderer.mjs';
 import { createTime, GOLDEN_HOUR } from './core/time.mjs';
 import { createInput } from './core/input.mjs';
 import { createDebug } from './core/debug.mjs';
-import { createTerrain, SEED } from './world/terrain.mjs';
+import { createTerrain, SEED, ZUMA_ANCHOR, ZUMA_SHOULDER, ZUMA_TRAIL_POINTS } from './world/terrain.mjs';
 import { createSky } from './world/sky.mjs';
 import { createWorldCells } from './world/cells.mjs';
 import { createLagosStreet } from './world/props/street.mjs';
+import { createZumaLandmark } from './world/landmarks/zuma.mjs';
 import { createCharacterRig } from './char/rig.mjs';
 import { createLocomotion, WALK_SPEED, RUN_SPEED, SPRINT_SPEED } from './char/locomotion.mjs';
 import { createCameraRig, SPHERE_RADIUS } from './camera/rig.mjs';
@@ -40,12 +42,15 @@ const [rig, street] = await Promise.all([
   createCharacterRig(),
   createLagosStreet({ scene, terrain })
 ]);
+const zuma = createZumaLandmark({ scene, terrain });
+const allColliders = [...street.colliders, ...zuma.colliders];
 
+// M3 default spawn: Suleja Village at the foot of Zuma Rock looking north up at the monolith!
 const loco = createLocomotion({
   rig,
   terrain,
-  spawn: street.streetSpawn,
-  colliders: street.colliders
+  spawn: zuma.villageSpawn,
+  colliders: allColliders
 });
 scene.add(loco.root);
 
@@ -53,11 +58,13 @@ const camRig = createCameraRig({
   scene,
   camera,
   terrain,
-  colliders: street.colliders,
+  colliders: allColliders,
   playerRoot: loco.root
 });
-camRig.state.yaw = street.streetSpawn.yaw;
+camRig.state.yaw = zuma.villageSpawn.yaw;
+camRig.state.pitch = -0.14; // Tilt slightly upward to frame Zuma Rock's 240 m crown
 const _lookDelta = { x: 0, y: 0 };
+const _projVec = new THREE.Vector3();
 
 cells.primeAround(loco.root.position.x, loco.root.position.z);
 street.update(0, loco.root.position);
@@ -66,13 +73,34 @@ loco.update(1 / 60, { forward: 0, right: 0, run: false, jump: false }, camRig.st
 camRig.snapImmediate(loco.root.position, loco.state);
 
 let speedOverride = 'run';
+const TELEPORT_STOPS = [
+  { label: 'Zuma Village (Suleja)', pos: zuma.villageSpawn, pitch: -0.14 },
+  { label: 'Zuma Rock Shoulder Overlook', pos: zuma.shoulderSpawn, pitch: 0.08 },
+  { label: 'Ikeja Street (Unity Road)', pos: street.streetSpawn, pitch: 0.12 }
+];
+let teleportIdx = 0;
+
+function activeInteractable() {
+  return zuma.findNearestInteractable(loco.root.position) || street.getActivePrompt();
+}
 
 function stepSimulation(dt) {
   if (input.consumeToggleView()) {
     camRig.toggleMode();
   }
+  if (input.consumeTeleport()) {
+    teleportIdx = (teleportIdx + 1) % TELEPORT_STOPS.length;
+    const stop = TELEPORT_STOPS[teleportIdx];
+    const py = terrain.height(stop.pos.x, stop.pos.z);
+    loco.root.position.set(stop.pos.x, py, stop.pos.z);
+    camRig.state.yaw = stop.pos.yaw;
+    camRig.state.pitch = stop.pitch;
+    cells.primeAround(stop.pos.x, stop.pos.z);
+    camRig.snapImmediate(loco.root.position, loco.state);
+    hud.showToast(`Arrived: ${stop.label}`);
+  }
   if (input.consumeInteract()) {
-    const item = street.triggerInteract(loco.root.position);
+    const item = zuma.findNearestInteractable(loco.root.position) || street.triggerInteract(loco.root.position);
     if (item) hud.showToast(item.reply);
   }
 
@@ -99,31 +127,39 @@ function stepSimulation(dt) {
   time.update(dt);
   cells.update(dt, loco.root.position);
   street.update(dt, loco.root.position);
+  zuma.update(dt, loco.root.position);
   sky.update(dt, time.state, loco.root.position);
   hud.update(dt, {
-    activePrompt: street.getActivePrompt(),
+    activePrompt: activeInteractable(),
     cameraMode: camRig.state.mode,
     fpBlend: camRig.state.fpBlend
   });
 }
 
 const CANONICAL_VIEWS = [
-  { name: 'summit-golden-hour', pos: spawnHill, yaw: 0.45, pitch: 0.16, hour: 17.5, harmattan: false, mode: 'TP' },
+  { name: 'zuma-from-village', pos: zuma.villageSpawn, yaw: 0, pitch: -0.14, hour: 17.5, harmattan: false, mode: 'TP' },
+  { name: 'zuma-shoulder-view', pos: zuma.shoulderSpawn, yaw: Math.PI * 0.82, pitch: 0.08, hour: 17.5, harmattan: false, mode: 'TP' },
+  { name: 'zuma-from-3km', pos: { x: ZUMA_ANCHOR.x, z: ZUMA_ANCHOR.z + 2950 }, yaw: 0, pitch: 0.04, hour: 17.5, harmattan: false, mode: 'TP' },
   { name: 'lagos-street-tp', pos: street.streetSpawn, yaw: street.streetSpawn.yaw, pitch: 0.12, hour: 17.5, harmattan: false, mode: 'TP' },
   { name: 'lagos-street-fp', pos: street.streetSpawn, yaw: street.streetSpawn.yaw, pitch: 0.08, hour: 17.5, harmattan: false, mode: 'FP' },
-  { name: 'laterite-trail-morning', pos: { x: spawnHill.x + 24, z: spawnHill.z + 64 }, yaw: 2.35, pitch: 0.14, hour: 9.25, harmattan: false, mode: 'TP' },
-  { name: 'high-noon-hills', pos: { x: spawnHill.x - 30, z: spawnHill.z - 52 }, yaw: 0.15, pitch: 0.20, hour: 13.0, harmattan: false, mode: 'TP' },
-  { name: 'harmattan-dusk', pos: { x: street.anchor.x + 18, z: street.anchor.z - 14 }, yaw: 0.72, pitch: 0.10, hour: 17.85, harmattan: true, mode: 'TP' }
+  { name: 'harmattan-zuma-dusk', pos: zuma.villageSpawn, yaw: 0.12, pitch: -0.12, hour: 17.85, harmattan: true, mode: 'TP' }
 ];
 
 window.__gw = {
-  milestone: 'M2',
+  milestone: 'M3',
   hasLocomotionRig: true,
   hasStreamingWorkerPool: true,
   hasCameraCollisionRig: true,
   hasFirstPersonStreet: true,
+  hasZumaLandmark: true,
   hasPersistenceDB: false,
   spawnHill,
+  zumaInfo: {
+    anchor: ZUMA_ANCHOR,
+    village: zuma.villageSpawn,
+    shoulder: zuma.shoulderSpawn,
+    peakHeight: Number(zuma.peakHeight.toFixed(1))
+  },
   streetInfo: {
     anchor: street.anchor,
     buildings: street.buildingCount,
@@ -187,7 +223,6 @@ window.__gw = {
       return { mode, actual: moved, expected: 0, ratio: moved < 0.02 ? 1 : 0 };
     }
 
-    // Run stride test on the open golden-hour summit plateau away from street building colliders
     loco.root.position.set(spawnHill.x, terrain.height(spawnHill.x, spawnHill.z), spawnHill.z);
     loco.root.rotation.y = Math.PI;
     camRig.state.yaw = 0;
@@ -219,20 +254,15 @@ window.__gw = {
       timeScaleRun: Number((loco.state.actions.Run?.getEffectiveTimeScale() || 0).toFixed(3))
     };
   },
-  /**
-   * Streaming verification helper (§15 #4):
-   * Walks 400 m across cell boundaries while measuring per-frame JS duration so we assert
-   * ≤ 1 long task over 50 ms and verify TP↔FP blend + street interaction along the way.
-   */
   verifyStreamingWalk: (targetMeters = 400) => {
     const fixedDt = 1 / 60;
     input.clear();
     loco.root.position.set(street.streetSpawn.x, street.streetSpawn.y, street.streetSpawn.z);
+    cells.primeAround(street.streetSpawn.x, street.streetSpawn.z);
     street.update(fixedDt, loco.root.position);
     const promptBefore = street.getActivePrompt();
     const interacted = street.triggerInteract(loco.root.position);
 
-    // Blend TP -> FP over 0.35 s and walk in FP, then blend back
     camRig.setMode('FP', false);
     for (let i = 0; i < 24; i++) stepSimulation(fixedDt);
     const fpBlendReached = camRig.state.fpBlend;
@@ -253,10 +283,7 @@ window.__gw = {
       if (ms > maxFrameMs) maxFrameMs = ms;
       const stepMoved = Math.hypot(loco.root.position.x - px, loco.root.position.z - pz);
       travelled += stepMoved;
-      // Steer smoothly around any street building collider if horizontal step was blocked
-      if (stepMoved < fixedDt * 2.0) {
-        camRig.state.yaw += 0.35;
-      }
+      if (stepMoved < fixedDt * 2.0) camRig.state.yaw += 0.35;
       frames++;
       if (frames === 120) camRig.setMode('TP', false);
     }
@@ -276,6 +303,74 @@ window.__gw = {
         fpBlendReached >= 0.95 &&
         street.propCount >= 200 &&
         Boolean(interacted)
+    };
+  },
+  /**
+   * M3 Landmark verification (§17):
+   * 1. Projects Zuma Rock's peak from 3 km away and confirms it is inside the camera frustum.
+   * 2. Walks continuously from Suleja village at the foot up ZUMA_TRAIL_POINTS onto ZUMA_SHOULDER.
+   * 3. Verifies elevation gain > 55 m and shoulder overlook interactable works.
+   */
+  verifyZumaLandmark: () => {
+    const fixedDt = 1 / 60;
+    input.clear();
+    camRig.setMode('TP', true);
+
+    // 1. Check 3 km visibility
+    const farZ = ZUMA_ANCHOR.z + 2950;
+    const farY = terrain.height(ZUMA_ANCHOR.x, farZ);
+    loco.root.position.set(ZUMA_ANCHOR.x, farY, farZ);
+    camRig.state.yaw = 0;
+    camRig.state.pitch = 0.04;
+    camRig.snapImmediate(loco.root.position, loco.state);
+    camera.updateMatrixWorld();
+    _projVec.set(ZUMA_ANCHOR.x, zuma.peakHeight, ZUMA_ANCHOR.z).project(camera);
+    const visibleFrom3km =
+      Math.abs(_projVec.x) < 0.8 && _projVec.y > -0.5 && _projVec.y < 0.95 && _projVec.z < 1.0;
+
+    // 2. Walk from Suleja Village at the foot up the climbable trail to Zuma Shoulder
+    const startY = zuma.villageSpawn.y;
+    loco.root.position.set(zuma.villageSpawn.x, startY, zuma.villageSpawn.z);
+    cells.primeAround(zuma.villageSpawn.x, zuma.villageSpawn.z);
+    speedOverride = 'sprint';
+    input.setKey('KeyW', true);
+
+    let wpIdx = 0;
+    let frames = 0;
+    while (wpIdx < ZUMA_TRAIL_POINTS.length && frames < 4200) {
+      const [tx, tz] = ZUMA_TRAIL_POINTS[wpIdx];
+      const dx = tx - loco.root.position.x;
+      const dz = tz - loco.root.position.z;
+      const arrivalTol = wpIdx === ZUMA_TRAIL_POINTS.length - 1 ? 2.0 : 3.5;
+      if (Math.hypot(dx, dz) < arrivalTol) {
+        wpIdx++;
+        continue;
+      }
+      // Aim camera-forward (-sin(yaw), -cos(yaw)) directly at the next trail waypoint
+      camRig.state.yaw = Math.atan2(-dx, -dz);
+      stepSimulation(fixedDt);
+      frames++;
+    }
+    input.clear();
+    speedOverride = 'run';
+
+    const endDistToShoulder = Math.hypot(
+      loco.root.position.x - ZUMA_SHOULDER.x,
+      loco.root.position.z - ZUMA_SHOULDER.z
+    );
+    const elevationGain = loco.root.position.y - startY;
+    const shoulderPrompt = zuma.findNearestInteractable(loco.root.position);
+    return {
+      visibleFrom3km,
+      projectedPeakNdcY: Number(_projVec.y.toFixed(3)),
+      elevationGain: Number(elevationGain.toFixed(1)),
+      endDistToShoulder: Number(endDistToShoulder.toFixed(2)),
+      shoulderInteractable: Boolean(shoulderPrompt),
+      passed:
+        visibleFrom3km &&
+        elevationGain > 55 &&
+        endDistToShoulder < 6.0 &&
+        Boolean(shoulderPrompt)
     };
   },
   verifyCameraPath: (targetMeters = 300) => {
@@ -341,7 +436,7 @@ window.__gw = {
     pitch: Number(camRig.state.pitch.toFixed(4)),
     speed: Number(loco.state.actualSpeed.toFixed(3)),
     mode: loco.state.mode,
-    activePrompt: street.getActivePrompt()?.prompt || null,
+    activePrompt: activeInteractable()?.prompt || null,
     hour: Number(time.getHour().toFixed(3)),
     harmattan: time.state.harmattan
   })

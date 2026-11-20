@@ -6,7 +6,7 @@
 const MOVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE'
+  'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT'
 ]);
 
 export function createInput({ target = window, canvas = null } = {}) {
@@ -18,6 +18,7 @@ export function createInput({ target = window, canvas = null } = {}) {
     jump: false,
     toggleViewPending: false,
     interactPending: false,
+    teleportPending: false,
     lookDeltaX: 0,
     lookDeltaY: 0
   };
@@ -42,6 +43,7 @@ export function createInput({ target = window, canvas = null } = {}) {
     if (!e.repeat) {
       if (e.code === 'KeyV') state.toggleViewPending = true;
       if (e.code === 'KeyE') state.interactPending = true;
+      if (e.code === 'KeyT') state.teleportPending = true;
     }
     pressed.add(e.code);
     recomputeAxes();
@@ -112,6 +114,11 @@ export function createInput({ target = window, canvas = null } = {}) {
     consumeInteract() {
       const v = state.interactPending;
       state.interactPending = false;
+      return v;
+    },
+    consumeTeleport() {
+      const v = state.teleportPending;
+      state.teleportPending = false;
       return v;
     },
     clear() {

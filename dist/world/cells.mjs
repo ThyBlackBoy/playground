@@ -15,7 +15,7 @@ import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 export { buildCellData, hashFloat32Array };
 
 const SKIRT_INNER_R = 260;
-const SKIRT_OUTER_R = 1150;
+const SKIRT_OUTER_R = 3400;
 const WORKER_POOL_SIZE = 3;
 
 const _colGrassMid = new THREE.Color(PALETTE.foliageMid);
@@ -325,7 +325,8 @@ function createIncrementalSkirtUpdater(geo, terrain) {
     const normals = geo.attributes.normal.array;
     const colors = geo.attributes.color.array;
     const t = ir / radialSegs;
-    const r = SKIRT_INNER_R + (SKIRT_OUTER_R - SKIRT_INNER_R) * t;
+    // Quadratic radial spacing keeps near skirt rings detailed while reaching 3.4 km (§4.5)
+    const r = SKIRT_INNER_R + (SKIRT_OUTER_R - SKIRT_INNER_R) * (t * t);
     let p = ir * (angularSegs + 1) * 3;
     for (let ia = 0; ia <= angularSegs; ia++) {
       const a = (ia / angularSegs) * Math.PI * 2;

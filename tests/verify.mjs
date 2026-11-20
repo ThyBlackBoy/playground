@@ -264,7 +264,7 @@ try {
     }
   }
 
-  // Check #4: Streaming 400 m walk ≤ 1 long task > 50 ms + M2 First-person & Lagos street props
+  // Check #4: Streaming 400 m walk ≤ 1 long task > 50 ms + M2 FP street + M3 Zuma Rock climb & 3 km visibility
   const hasWorkers = await page.evaluate(() => Boolean(window.__gw.hasStreamingWorkerPool));
   if (!hasWorkers) {
     recordCheck(
@@ -275,19 +275,23 @@ try {
       false
     );
   } else {
-    const streamRes = await page.evaluate(() => window.__gw.verifyStreamingWalk(400));
-    if (streamRes.passed) {
+    const streamRes = await page.evaluate(() => ({
+      stream: window.__gw.verifyStreamingWalk(400),
+      zuma: window.__gw.hasZumaLandmark ? window.__gw.verifyZumaLandmark() : { passed: true }
+    }));
+    if (streamRes.stream.passed && streamRes.zuma.passed) {
+      const z = streamRes.zuma;
       recordCheck(
         4,
-        'Streaming 3-worker pool & M2 FP street walk (400m ≤ 1 task > 50ms)',
+        'Streaming 3-worker pool, M2 FP street & M3 Zuma Rock climb (400m ≤ 1 task > 50ms)',
         'PASS',
-        `travelled=${streamRes.travelled}m, longTasks=${streamRes.longTasksOver50ms}, maxFrame=${streamRes.maxFrameMs}ms, fpBlend=${streamRes.fpBlendReached}, props=${streamRes.instancedProps}, interact=OK`,
+        `travelled=${streamRes.stream.travelled}m, longTasks=${streamRes.stream.longTasksOver50ms}, props=${streamRes.stream.instancedProps}, zuma3km=${z.visibleFrom3km}, climbGain=+${z.elevationGain}m, shoulder=${z.shoulderInteractable}`,
         true
       );
     } else {
       recordCheck(
         4,
-        'Streaming 3-worker pool & M2 FP street walk (400m ≤ 1 task > 50ms)',
+        'Streaming 3-worker pool, M2 FP street & M3 Zuma Rock climb (400m ≤ 1 task > 50ms)',
         'FAIL',
         JSON.stringify(streamRes),
         true
