@@ -1,12 +1,17 @@
-// Lightweight DOM HUD controller for interact prompts, interaction toasts, and camera view pill (§3, §14, §17 M2).
+// Lightweight DOM HUD controller for interact prompts, aerial flight telemetry,
+// navigation waypoint readout, and camera view pill (§3, §14).
 
 export function createHud({
   promptElement = document.getElementById('interactPrompt'),
   toastElement = document.getElementById('interactToast'),
-  viewBadgeElement = document.getElementById('viewBadge')
+  viewBadgeElement = document.getElementById('viewBadge'),
+  aerialElement = document.getElementById('aerialHud'),
+  waypointElement = document.getElementById('waypointHud')
 } = {}) {
   let toastTimer = 0;
   let lastPromptId = null;
+  let lastAerialText = '';
+  let lastWaypointText = '';
 
   function showToast(text, duration = 3.5) {
     if (!toastElement || !text) return;
@@ -15,18 +20,54 @@ export function createHud({
     toastTimer = duration;
   }
 
-  function update(dt, { activePrompt = null, cameraMode = 'TP', fpBlend = 0 } = {}) {
+  function update(dt, {
+    activePrompt = null,
+    cameraMode = 'TP',
+    fpBlend = 0,
+    aerialState = null,
+    waypoint = null,
+    playerPos = null
+  } = {}) {
     if (viewBadgeElement) {
-      const label = fpBlend > 0.02 && fpBlend < 0.98
-        ? `VIEW: BLENDING (${Math.round(fpBlend * 100)}%)`
-        : `VIEW: ${cameraMode === 'FP' ? 'FIRST PERSON (V)' : 'THIRD PERSON (V)'}`;
+      const label = aerialState?.active
+        ? `SKY: ${aerialState.mode} · MAP (M)`
+        : fpBlend > 0.02 && fpBlend < 0.98
+          ? `VIEW: BLENDING (${Math.round(fpBlend * 100)}%)`
+          : `VIEW: ${cameraMode === 'FP' ? 'FIRST PERSON (V)' : cameraMode === 'CHASE' ? 'CHASE CAM' : 'THIRD PERSON (V)'} · MAP (M)`;
       if (viewBadgeElement.textContent !== label) {
         viewBadgeElement.textContent = label;
       }
     }
 
+    if (aerialElement) {
+      if (aerialState && aerialState.active) {
+        const text = `ALT ${Math.round(aerialState.agl)} m · ${aerialState.mode} · ${Math.round(aerialState.airspeed)} m/s  |  [Shift/Q] Wingsuit · [Space] Parachute`;
+        if (text !== lastAerialText) {
+          aerialElement.textContent = text;
+          lastAerialText = text;
+        }
+        aerialElement.hidden = false;
+      } else {
+        aerialElement.hidden = true;
+      }
+    }
+
+    if (waypointElement) {
+      if (waypoint && playerPos) {
+        const dist = Math.round(Math.hypot(waypoint.x - playerPos.x, waypoint.z - playerPos.z));
+        const text = `🧭 ${waypoint.name} · ${dist} m`;
+        if (text !== lastWaypointText) {
+          waypointElement.textContent = text;
+          lastWaypointText = text;
+        }
+        waypointElement.hidden = false;
+      } else {
+        waypointElement.hidden = true;
+      }
+    }
+
     if (promptElement) {
-      if (activePrompt) {
+      if (activePrompt && !aerialState?.active) {
         if (lastPromptId !== activePrompt.id) {
           promptElement.textContent = activePrompt.prompt;
           lastPromptId = activePrompt.id;

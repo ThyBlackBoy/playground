@@ -344,6 +344,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
   return {
     state,
     root,
+    model: rig.model,
     update,
     updateSeated,
     dispose() {

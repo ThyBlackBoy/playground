@@ -398,13 +398,97 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     camera.rotateZ(vState.bodyRoll * 0.30);
   }
 
+  /**
+   * Aerial chase camera for Sky-Drop Freefall, Wingsuit swooping & Parachute glide.
+   * Runs on the same single camera object; pulls back & widens FOV with airspeed and
+   * banks at 28% of wingsuit roll.
+   */
+  function updateAerial(dt, playerPos, aerialState, lookDelta = { x: 0, y: 0 }) {
+    const safeDt = clamp(dt, 0.0005, 0.05);
+    setBodyShadowOnly(false);
+    fpLimbs.setOpacity(0);
+
+    const targetYaw = aerialState.yaw + Math.PI;
+    let diff = targetYaw - state.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(lookDelta.x || 0) > 0.5) {
+      state.yaw -= lookDelta.x * 0.0045;
+    } else {
+      state.yaw += diff * (1 - Math.exp(-4.5 * safeDt));
+    }
+
+    const mode = aerialState.mode;
+    const spdFrac = clamp((aerialState.airspeed - 12) / 34, 0, 1);
+    const wantPitch = mode === 'FREEFALL' ? 0.56 : mode === 'CHUTE' ? 0.18 : 0.16;
+    const wantDist = mode === 'CHUTE' ? 9.6 : mode === 'FREEFALL' ? 7.8 + spdFrac * 1.4 : 6.8 + spdFrac * 2.4;
+    const wantFov = mode === 'CHUTE' ? 64 : 66 + spdFrac * 12;
+
+    state.pitch = expSpring(state.pitch, wantPitch, 4.5, safeDt);
+    state.currentDistance = expSpring(state.currentDistance, wantDist, 5.0, safeDt);
+    camera.fov = expSpring(camera.fov, wantFov, 5.5, safeDt);
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
+
+    const pivotY = mode === 'CHUTE' ? playerPos.y + 2.3 : playerPos.y + 1.0;
+    _pivot.set(playerPos.x, pivotY, playerPos.z);
+
+    const cosP = Math.cos(state.pitch);
+    _tpDesiredPos.set(
+      _pivot.x + Math.sin(state.yaw) * cosP * state.currentDistance,
+      _pivot.y + Math.sin(state.pitch) * state.currentDistance + 0.85,
+      _pivot.z + Math.cos(state.yaw) * cosP * state.currentDistance
+    );
+
+    const minGroundY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.35;
+    if (_tpDesiredPos.y < minGroundY) _tpDesiredPos.y = minGroundY;
+
+    state.currentPos.lerp(_tpDesiredPos, 1 - Math.exp(-10.0 * safeDt));
+    state.currentLook.lerp(_pivot, 1 - Math.exp(-14.0 * safeDt));
+
+    const postGroundY = terrain.height(state.currentPos.x, state.currentPos.z) + SPHERE_RADIUS;
+    if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
+
+    camera.position.copy(state.currentPos);
+    camera.lookAt(state.currentLook);
+    camera.rotateZ(aerialState.bank * 0.28);
+  }
+
+  /** Instantly snaps the aerial chase camera behind the player at Sky-Drop spawn (no ground-to-sky lerp lag). */
+  function snapAerialImmediate(playerPos, aerialState) {
+    setBodyShadowOnly(false);
+    fpLimbs.setOpacity(0);
+    const mode = aerialState.mode;
+    state.yaw = aerialState.yaw + Math.PI;
+    state.pitch = mode === 'FREEFALL' ? 0.56 : mode === 'CHUTE' ? 0.22 : 0.20;
+    state.currentDistance = mode === 'CHUTE' ? 9.6 : mode === 'FREEFALL' ? 8.2 : 7.6;
+    camera.fov = mode === 'CHUTE' ? 64 : 72;
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
+
+    const pivotY = mode === 'CHUTE' ? playerPos.y + 2.3 : playerPos.y + 1.0;
+    _pivot.set(playerPos.x, pivotY, playerPos.z);
+    const cosP = Math.cos(state.pitch);
+    state.currentPos.set(
+      _pivot.x + Math.sin(state.yaw) * cosP * state.currentDistance,
+      _pivot.y + Math.sin(state.pitch) * state.currentDistance + 0.85,
+      _pivot.z + Math.cos(state.yaw) * cosP * state.currentDistance
+    );
+    state.currentLook.copy(_pivot);
+    camera.position.copy(state.currentPos);
+    camera.lookAt(state.currentLook);
+    camera.rotateZ(aerialState.bank * 0.28);
+  }
+
   return {
     state,
     setMode,
     toggleMode,
     snapImmediate,
+    snapAerialImmediate,
     update,
     updateVehicle,
+    updateAerial,
     dispose() {
       fpLimbs.dispose();
     }

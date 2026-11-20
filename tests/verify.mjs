@@ -280,22 +280,24 @@ try {
     const streamRes = await page.evaluate(async () => ({
       stream: await window.__gw.verifyStreamingWalk(400),
       zuma: window.__gw.hasZumaLandmark ? window.__gw.verifyZumaLandmark() : { passed: true },
-      vehicles: window.__gw.hasVehicles ? window.__gw.verifyVehicles() : { passed: true }
+      vehicles: window.__gw.hasVehicles ? window.__gw.verifyVehicles() : { passed: true },
+      skyDrop: window.__gw.hasOpenMapSkyDrop ? window.__gw.verifySkyDrop() : { passed: true }
     }));
-    if (streamRes.stream.passed && streamRes.zuma.passed && streamRes.vehicles.passed) {
+    if (streamRes.stream.passed && streamRes.zuma.passed && streamRes.vehicles.passed && streamRes.skyDrop.passed) {
       const z = streamRes.zuma;
       const v = streamRes.vehicles;
+      const s = streamRes.skyDrop;
       recordCheck(
         4,
-        'Streaming, M2 street, M3 Zuma climb & M4 Danfo/Keke driving',
+        'Streaming, M2 street, M3 Zuma, M4 wheels & Open Map Sky-Drop/Wingsuit',
         'PASS',
-        `walk=${streamRes.stream.travelled}m (longTasks=${streamRes.stream.longTasksOver50ms}), zuma3km=${z.visibleFrom3km} (+${z.elevationGain}m), danfo=${v.danfoDriven}m (safeExitSide=${v.exitSafeSide}, inWall=${v.exitInsideWall}), kekeLean=${v.maxKekeLean}rad`,
+        `walk=${streamRes.stream.travelled}m (longTasks=${streamRes.stream.longTasksOver50ms}), zuma3km=${z.visibleFrom3km} (+${z.elevationGain}m), danfo=${v.danfoDriven}m (safeExit=${v.exitSafeSide}), skyDrop=${s.dropAgl}m→swoop=${s.swoopDist}m (bank=${s.maxBank}rad, chute=${s.chuteSinkRate}m/s, landed=${s.landedGrounded})`,
         true
       );
     } else {
       recordCheck(
         4,
-        'Streaming, M2 street, M3 Zuma climb & M4 Danfo/Keke driving',
+        'Streaming, M2 street, M3 Zuma, M4 wheels & Open Map Sky-Drop/Wingsuit',
         'FAIL',
         JSON.stringify(streamRes),
         true

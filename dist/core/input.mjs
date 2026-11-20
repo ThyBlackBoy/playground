@@ -6,7 +6,7 @@
 const MOVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT'
+  'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT', 'KeyM', 'KeyQ'
 ]);
 
 export function createInput({ target = window, canvas = null } = {}) {
@@ -19,6 +19,9 @@ export function createInput({ target = window, canvas = null } = {}) {
     toggleViewPending: false,
     interactPending: false,
     teleportPending: false,
+    mapTogglePending: false,
+    wingsuitTogglePending: false,
+    chuteTogglePending: false,
     lookDeltaX: 0,
     lookDeltaY: 0
   };
@@ -44,6 +47,9 @@ export function createInput({ target = window, canvas = null } = {}) {
       if (e.code === 'KeyV') state.toggleViewPending = true;
       if (e.code === 'KeyE') state.interactPending = true;
       if (e.code === 'KeyT') state.teleportPending = true;
+      if (e.code === 'KeyM' || e.code === 'Escape') state.mapTogglePending = e.code === 'KeyM' ? true : state.mapTogglePending;
+      if (e.code === 'KeyQ' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.wingsuitTogglePending = true;
+      if (e.code === 'Space') state.chuteTogglePending = true;
     }
     pressed.add(e.code);
     recomputeAxes();
@@ -99,12 +105,30 @@ export function createInput({ target = window, canvas = null } = {}) {
         if (!pressed.has(code)) {
           if (code === 'KeyV') state.toggleViewPending = true;
           if (code === 'KeyE') state.interactPending = true;
+          if (code === 'KeyM') state.mapTogglePending = true;
+          if (code === 'KeyQ' || code === 'ShiftLeft' || code === 'ShiftRight') state.wingsuitTogglePending = true;
+          if (code === 'Space') state.chuteTogglePending = true;
         }
         pressed.add(code);
       } else {
         pressed.delete(code);
       }
       recomputeAxes();
+    },
+    consumeMapToggle() {
+      const v = state.mapTogglePending;
+      state.mapTogglePending = false;
+      return v;
+    },
+    consumeWingsuitToggle() {
+      const v = state.wingsuitTogglePending;
+      state.wingsuitTogglePending = false;
+      return v;
+    },
+    consumeChuteToggle() {
+      const v = state.chuteTogglePending;
+      state.chuteTogglePending = false;
+      return v;
     },
     consumeToggleView() {
       const v = state.toggleViewPending;

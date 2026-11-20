@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Great Wide Naija — M4 Wheels (Danfo &amp; Keke)</title>
+  <title>Great Wide Naija — Open Map, Sky-Drop &amp; Wingsuit</title>
   <script type="importmap">
     {
       "imports": {
@@ -17,6 +17,9 @@
       color-scheme: dark;
       --bg: #14181b;
       --gold: #f2b705;
+      --orange: #d96a2b;
+      --parchment: #f4ebd9;
+      --ink: #1c1f22;
       --text: #f6e7c8;
       --muted: #b9cfe0;
       --emerald: #2f7a6a;
@@ -31,88 +34,128 @@
       color: var(--text);
       user-select: none;
     }
-    #stage {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
+    #stage { display: block; width: 100vw; height: 100vh; }
     #budgetHud {
-      position: fixed;
-      top: 12px;
-      left: 12px;
-      padding: 8px 12px;
-      background: rgba(20, 24, 27, 0.78);
-      border: 1px solid rgba(242, 183, 5, 0.42);
-      border-radius: 6px;
-      font-size: 12px;
-      line-height: 1.4;
-      letter-spacing: 0.02em;
-      pointer-events: none;
-      backdrop-filter: blur(6px);
+      position: fixed; top: 12px; left: 12px; padding: 8px 12px;
+      background: rgba(20, 24, 27, 0.78); border: 1px solid rgba(242, 183, 5, 0.42);
+      border-radius: 6px; font-size: 12px; line-height: 1.4; pointer-events: none;
+      backdrop-filter: blur(6px); z-index: 5;
     }
     #viewBadge {
-      position: fixed;
-      top: 12px;
-      right: 12px;
-      padding: 8px 12px;
-      background: rgba(20, 24, 27, 0.78);
-      border: 1px solid rgba(47, 122, 106, 0.65);
-      border-radius: 6px;
-      font-size: 12px;
-      color: var(--gold);
-      pointer-events: none;
-      backdrop-filter: blur(6px);
+      position: fixed; top: 12px; right: 12px; padding: 8px 12px;
+      background: rgba(20, 24, 27, 0.78); border: 1px solid rgba(47, 122, 106, 0.65);
+      border-radius: 6px; font-size: 12px; color: var(--gold); cursor: pointer;
+      backdrop-filter: blur(6px); z-index: 5;
+    }
+    #aerialHud {
+      position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+      padding: 8px 16px; background: rgba(20, 24, 27, 0.84);
+      border: 1px solid var(--gold); border-radius: 999px;
+      font-size: 13px; font-weight: 700; color: var(--gold);
+      pointer-events: none; z-index: 6;
+    }
+    #waypointHud {
+      position: fixed; top: 54px; right: 12px; padding: 6px 12px;
+      background: rgba(20, 24, 27, 0.82); border: 1px solid var(--orange);
+      border-radius: 6px; font-size: 12px; color: var(--text); pointer-events: none; z-index: 5;
     }
     #interactPrompt {
-      position: fixed;
-      bottom: 58px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 8px 16px;
-      background: rgba(20, 24, 27, 0.88);
-      border: 1px solid var(--gold);
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--gold);
-      pointer-events: none;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+      position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
+      padding: 8px 16px; background: rgba(20, 24, 27, 0.88);
+      border: 1px solid var(--gold); border-radius: 999px;
+      font-size: 13px; font-weight: 600; color: var(--gold);
+      pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); z-index: 5;
     }
     #interactToast {
-      position: fixed;
-      bottom: 102px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 10px 18px;
-      background: rgba(28, 35, 38, 0.92);
-      border: 1px solid var(--emerald);
-      border-radius: 8px;
-      font-size: 13px;
-      color: var(--text);
-      pointer-events: none;
-      max-width: 520px;
-      text-align: center;
+      position: fixed; bottom: 102px; left: 50%; transform: translateX(-50%);
+      padding: 10px 18px; background: rgba(28, 35, 38, 0.92);
+      border: 1px solid var(--emerald); border-radius: 8px; font-size: 13px;
+      color: var(--text); pointer-events: none; max-width: 520px; text-align: center; z-index: 6;
     }
     #controlsHint {
-      position: fixed;
-      bottom: 12px;
-      left: 12px;
-      padding: 6px 10px;
-      background: rgba(20, 24, 27, 0.68);
-      border-radius: 6px;
-      font-size: 11px;
-      color: var(--muted);
-      pointer-events: none;
+      position: fixed; bottom: 12px; left: 12px; padding: 6px 10px;
+      background: rgba(20, 24, 27, 0.68); border-radius: 6px;
+      font-size: 11px; color: var(--muted); pointer-events: none; z-index: 5;
     }
+    /* Charlie-style Warm Tactile Open World Map Overlay */
+    #mapOverlay {
+      position: fixed; inset: 0; z-index: 20; display: block;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    #mapOverlay[hidden] { display: none; }
+    #mapCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    #mapCanvas:active { cursor: grabbing; }
+    .map-top-bar {
+      position: fixed; top: 18px; left: 22px; right: 22px;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: var(--parchment); color: var(--ink);
+      border: 2.5px solid var(--ink); border-radius: 999px;
+      padding: 8px 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    }
+    .map-brand {
+      background: var(--ink); color: var(--parchment); font-weight: 800;
+      padding: 5px 14px; border-radius: 999px; font-size: 13px; letter-spacing: 0.03em;
+    }
+    #mapPlacesBar { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+    .map-chip {
+      border: none; background: transparent; color: var(--ink);
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: background 0.12s;
+    }
+    .map-chip:hover { background: rgba(28, 31, 34, 0.12); }
+    .map-bottom-card {
+      position: fixed; bottom: 22px; left: 22px; max-width: 720px;
+      background: var(--parchment); color: var(--ink);
+      border: 2.5px solid var(--ink); border-radius: 18px;
+      padding: 14px 18px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .map-card-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #mapPlaceTitle { font-size: 17px; font-weight: 800; color: var(--ink); }
+    #mapPlaceMeta { font-size: 12px; color: #474d52; font-weight: 600; }
+    .map-pill {
+      border: 2px solid var(--ink); background: var(--ink); color: var(--parchment);
+      padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      cursor: pointer;
+    }
+    .map-pill.drop { background: var(--orange); color: #fff; border-color: var(--ink); }
+    .map-pill.drop:hover { filter: brightness(1.08); }
+    .map-pill.subtle { background: #e6dac4; color: var(--ink); }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
-  <div id="budgetHud">Booting Great Wide Naija M4…</div>
-  <div id="viewBadge">VIEW: THIRD PERSON (V)</div>
+  <div id="budgetHud">Booting Great Wide Naija…</div>
+  <button id="viewBadge" type="button" title="Click or press M to open World Map">VIEW: THIRD PERSON (V) · MAP (M)</button>
+  <div id="aerialHud" hidden>ALT 340 m · FREEFALL</div>
+  <div id="waypointHud" hidden></div>
   <div id="interactPrompt" hidden>Press E · Interact</div>
   <div id="interactToast" hidden></div>
-  <div id="controlsHint">WASD: Move/Drive · Shift: Run · Space: Jump/Brake · E: Enter/Exit Vehicle or Interact · V: TP/FP · T: Cycle Zuma/Street</div>
+  <div id="controlsHint">WASD: Move/Steer · Shift/Q: Run / Wingsuit · Space: Jump / Brake / Parachute · M: Open Map &amp; Sky-Drop · E: Vehicle/Interact · V: TP/FP</div>
+
+  <div id="mapOverlay" hidden>
+    <canvas id="mapCanvas"></canvas>
+    <div class="map-top-bar">
+      <span class="map-brand">GREAT WIDE NAIJA · MAP</span>
+      <div id="mapPlacesBar"></div>
+      <button id="mapCloseBtn" class="map-pill subtle" type="button">Close (M)</button>
+    </div>
+    <div class="map-bottom-card">
+      <div>
+        <div id="mapPlaceTitle">Zuma Rock Summit</div>
+        <div id="mapPlaceMeta">Click anywhere on the map to move the drop reticle · Scroll to zoom · Drag to pan</div>
+      </div>
+      <div class="map-card-row">
+        <button id="mapDropBtn" class="map-pill drop" type="button">🪂 Drop here</button>
+        <button id="mapNavBtn" class="map-pill" type="button">🧭 Navigate here</button>
+        <button id="mapCenterBtn" class="map-pill subtle" type="button">Back to you</button>
+        <button id="mapEarlierBtn" class="map-pill subtle" type="button">Earlier</button>
+        <button id="mapGoldenBtn" class="map-pill subtle" type="button">Golden Hour</button>
+        <button id="mapLaterBtn" class="map-pill subtle" type="button">Later</button>
+        <button id="mapWeatherBtn" class="map-pill subtle" type="button">Weather: Clear</button>
+      </div>
+    </div>
+  </div>
   <script type="module" src="./main.mjs"></script>
 </body>
 </html>
