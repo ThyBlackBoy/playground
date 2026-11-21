@@ -1,8 +1,7 @@
 // Lightweight DOM HUD controller for interact prompts, aerial flight telemetry,
 // navigation waypoint readout, and camera view pill (§3, §14).
 
-import { getLagosDistrictAt } from '../world/lagos-districts.mjs';
-import { detectPortHarcourtDistrict } from '../world/city-life-venues.mjs';
+import { detectNigerianLocation } from '../world/state-identity.mjs';
 
 // 16-point compass so a bearing reads instantly at a glance mid-flight.
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -34,6 +33,7 @@ export function createHud({
 } = {}) {
   let toastTimer = 0;
   let lastPromptId = null;
+  let lastStateIso = '';
   let lastAerialText = '';
   let lastWaypointText = '';
 
@@ -84,13 +84,14 @@ export function createHud({
     }
 
     if (waypointElement) {
-      const lagosDist = playerGps ? getLagosDistrictAt(playerGps.lat, playerGps.lng) : null;
-      const phDist = !lagosDist && playerGps ? detectPortHarcourtDistrict(playerGps.lat, playerGps.lng) : null;
-      const districtLabel = lagosDist
-        ? `${lagosDist.name} · ${lagosDist.zone} Lagos`
-        : phDist
-          ? phDist.name
-          : null;
+      const loc = playerGps ? detectNigerianLocation(playerGps.lat, playerGps.lng) : null;
+      if (loc && loc.stateIso !== lastStateIso && !aerialState?.active) {
+        lastStateIso = loc.stateIso;
+        showToast(loc.welcome, 4.2);
+      } else if (!loc) {
+        lastStateIso = '';
+      }
+      const districtLabel = loc ? loc.label : null;
       if (waypoint && waypoint.active) {
         const text = districtLabel
           ? `📍 ${districtLabel}  |  ${waypointText(waypoint)}`

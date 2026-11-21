@@ -1,16 +1,8 @@
-// Great Wide Naija — Full-Nigeria Overview Map & Sky-Drop Picker.
-//
-// Powered by MapLibre GL JS (vendored locally in dist/assets/map/) + OpenFreeMap Liberty
-// vector tiles + real GRID3/geoBoundaries ADM1 state boundaries for all 36 states & FCT,
-// wrapped in a clean warm parchment-and-ink UI inspired by Great Big World.
-//
-// Zoom from all of Nigeria right down to individual streets & 3D buildings anywhere in
-// the country, click any spot, and hit "Drop here" to Sky-Drop onto real elevation,
-// real roads, real water, and real buildings at that exact GPS coordinate.
-
+// Great Wide Naija — Full-World 3D Globe & Nigeria 36-State Sky-Drop Map.
 import { NIGERIA_BOUNDS, NIGERIA_PLACES, NIGERIA_STATES, haversineMeters, localToLatLng } from '../world/geo.mjs';
 import { ensureGazetteer } from './gazetteer.mjs';
 import { createMapSearch } from './map-search.mjs';
+import { mountWorldGlobeLabels } from './world-globe.mjs';
 
 const PLANET_SOURCE_URL = 'https://tiles.openfreemap.org/planet';
 const FIT_PADDING = { top: 96, bottom: 162, left: 48, right: 48 };
@@ -48,8 +40,8 @@ function buildNigeriaMapStyle(statesData, worldData) {
         type: 'fill',
         source: 'world-land',
         paint: {
-          'fill-color': ['match', ['get', 'cont'], 'Africa', '#f0efe7', '#dfe4e8'],
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 1.5, 1.0, 9.5, 0.95]
+          'fill-color': ['match', ['get', 'cont'], 'Africa', '#e7ece1', 'Europe', '#e2e9e4', 'Asia', '#e9ebe2', 'North America', '#e4eadf', 'South America', '#dfe9df', 'Oceania', '#ebe8dd', '#e4e8e4'],
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 1.5, 1.0, 9.5, 0.96]
         }
       },
       {
@@ -262,6 +254,8 @@ export function createWorldMap({
 
   function updateCardText() {
     if (!titleEl || !metaEl) return;
+    const dBtn = overlayElement.querySelector('#mapDropBtn');
+    if (dBtn) { dBtn.disabled = false; dBtn.style.opacity = '1'; }
     const distKm = haversineMeters(playerGps.lat, playerGps.lng, selected.lat, selected.lng) / 1000;
     const distLabel = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`;
     const hh = Math.floor(time.state.hour);
@@ -471,8 +465,17 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
           .setLngLat([p.lng, p.lat])
           .addTo(map);
       }
+      let worldLabels = null;
+      const dropBtn = overlayElement.querySelector('#mapDropBtn');
+      const showLockedRegion = (countryName, continentName, lat, lng) => {
+        if (titleEl) titleEl.textContent = `🔒 ${countryName} (${continentName}) — Locked`;
+        if (metaEl) metaEl.textContent = 'Coming in future global expansions · Nigeria is currently unlocked for full 3D exploration!';
+        if (dropBtn) { dropBtn.disabled = true; dropBtn.style.opacity = '0.45'; }
+        if (map && mapLoaded) map.flyTo({ center: [lng, lat], zoom: Math.min(map.getZoom(), 4.2), duration: 700 });
+      };
+      worldLabels = mountWorldGlobeLabels(map, showLockedRegion);
       syncPinVisibility();
-      map.on('zoom', syncPinVisibility);
+      map.on('zoom', () => { syncPinVisibility(); worldLabels?.syncVisibility(); });
 
       // Golden drop reticle marker
       const dropEl = document.createElement('div');
@@ -502,6 +505,18 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
           const feats = map.queryRenderedFeatures(e.point, { layers: ['ng-state-fill'] });
           if (feats && feats.length > 0) hitIso = feats[0].properties?.shapeISO || null;
         } catch {}
+        if (!hitIso) {
+          let worldHit = null;
+          try {
+            const wf = map.queryRenderedFeatures(e.point, { layers: ['world-fill'] });
+            if (wf && wf.length > 0) worldHit = wf[0].properties;
+          } catch {}
+          if (worldHit && worldHit.name && worldHit.name !== 'Nigeria') {
+            showLockedRegion(worldHit.name, worldHit.cont || 'World', lat, lng);
+            return;
+          }
+        }
+        if (dropBtn) { dropBtn.disabled = false; dropBtn.style.opacity = '1'; }
         const st = (hitIso && NIGERIA_STATES.find((s) => s.iso === hitIso)) || findNearestState(lat, lng);
         selectTarget({
           id: 'custom',
