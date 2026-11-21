@@ -52,7 +52,15 @@ const rawTerrain = createTerrain(SEED);
 const terrain = createElevationService(rawTerrain);
 
 const sky = createSky({ scene, renderer });
-const cells = createWorldCells({ scene, terrain: rawTerrain, radiusCells: 2 });
+// Camera-only occluders (tree canopies) shared by the world builder and the chase rig, so
+// the third-person camera pulls in through foliage instead of burrowing inside it.
+const activeOccluders = [];
+const cells = createWorldCells({
+  scene,
+  terrain: rawTerrain,
+  radiusCells: 2,
+  occluders: activeOccluders
+});
 const liveTiles = createLiveNigeriaTiles({ scene, elevation: terrain });
 const hud = createHud();
 
@@ -136,6 +144,7 @@ const camRig = createCameraRig({
   camera,
   terrain,
   colliders: activeColliders,
+  occluders: activeOccluders,
   playerRoot: loco.root
 });
 camRig.state.yaw = zuma.villageSpawn.yaw;

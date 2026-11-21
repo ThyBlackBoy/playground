@@ -18,12 +18,19 @@ const SKIRT_INNER_R = 260;
 const SKIRT_OUTER_R = 3400;
 const WORKER_POOL_SIZE = 3;
 
+// Tree canopy bounds in local units: IcosahedronGeometry(2.1) scaled 1.25 × 0.72 and lifted
+// 3.3 m. Deliberately a little tighter than the visual mesh so the chase camera can slide
+// under a canopy's outer edge without snapping in.
+const CANOPY_HALF_XZ = 2.1;
+const CANOPY_MIN_Y = 1.7;
+const CANOPY_MAX_Y = 4.8;
+
 const _colGrassMid = new THREE.Color(PALETTE.foliageMid);
 const _colEarthDry = new THREE.Color(PALETTE.earthDry);
 const _colScratch = new THREE.Color();
 const _normScratch = [0, 1, 0];
 
-export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
+export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = null }) {
   const group = new THREE.Group();
   scene.add(group);
 
@@ -102,6 +109,7 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
   let lastSkirtCz = null;
   let neededKeys = new Set();
   let propsDirty = false;
+  const _occPool = [];
   const skirtState = createIncrementalSkirtUpdater(skirtGeo, terrain);
 
   function commitCellData(data, receiveShadow = true) {
@@ -134,6 +142,21 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
         _dummy.updateMatrix();
         trunkInst.setMatrixAt(tCount, _dummy.matrix);
         canopyInst.setMatrixAt(tCount, _dummy.matrix);
+        if (occluders) {
+          let box = _occPool[tCount];
+          if (!box) {
+            box = { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 };
+            _occPool[tCount] = box;
+          }
+          const halfXZ = CANOPY_HALF_XZ * t.scale;
+          box.minX = t.x - halfXZ;
+          box.maxX = t.x + halfXZ;
+          box.minZ = t.z - halfXZ;
+          box.maxZ = t.z + halfXZ;
+          box.minY = t.y + CANOPY_MIN_Y * t.scale;
+          box.maxY = t.y + CANOPY_MAX_Y * t.scale;
+          occluders[tCount] = box;
+        }
         tCount++;
       }
       for (let i = 0; i < cell.data.rocks.length && rCount < MAX_ROCKS; i++) {
@@ -149,6 +172,7 @@ export function createWorldCells({ scene, terrain, radiusCells = 2 }) {
     trunkInst.count = tCount;
     canopyInst.count = tCount;
     rockInst.count = rCount;
+    if (occluders) occluders.length = tCount;
     trunkInst.instanceMatrix.needsUpdate = true;
     canopyInst.instanceMatrix.needsUpdate = true;
     rockInst.instanceMatrix.needsUpdate = true;

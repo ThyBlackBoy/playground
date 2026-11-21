@@ -137,7 +137,14 @@ function createFirstPersonLimbs(camera) {
   };
 }
 
-export function createCameraRig({ scene, camera, terrain, colliders = [], playerRoot = null }) {
+export function createCameraRig({
+ scene,
+ camera,
+ terrain,
+ colliders = [],
+ occluders = [],
+ playerRoot = null
+}) {
   camera.fov = FOV_BASE;
   camera.near = 0.1;
   camera.updateProjectionMatrix();
@@ -196,6 +203,21 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
           _probe.z > box.minZ - SPHERE_RADIUS &&
           _probe.z < box.maxZ + SPHERE_RADIUS &&
           _probe.y < box.maxY + SPHERE_RADIUS
+        ) {
+          return Math.max(1.1, maxDist * ((i - 1) / steps));
+        }
+      }
+      // Camera-only occluders (tree canopies) carry a real vertical band, so the camera
+      // can sit underneath one but can never end up buried inside it.
+      for (let o = 0; o < occluders.length; o++) {
+        const occ = occluders[o];
+        if (
+          _probe.x > occ.minX - SPHERE_RADIUS &&
+          _probe.x < occ.maxX + SPHERE_RADIUS &&
+          _probe.z > occ.minZ - SPHERE_RADIUS &&
+          _probe.z < occ.maxZ + SPHERE_RADIUS &&
+          _probe.y > occ.minY - SPHERE_RADIUS &&
+          _probe.y < occ.maxY + SPHERE_RADIUS
         ) {
           return Math.max(1.1, maxDist * ((i - 1) / steps));
         }
