@@ -7,7 +7,7 @@ const MOVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT', 'KeyM', 'KeyQ',
-  'KeyF', 'KeyC', 'ControlLeft', 'ControlRight', 'KeyG', 'KeyH', 'BracketLeft', 'BracketRight'
+  'KeyF', 'KeyC', 'ControlLeft', 'ControlRight', 'KeyG', 'KeyH', 'BracketLeft', 'BracketRight', 'KeyP'
 ]);
 
 export function createInput({ target = window, canvas = null } = {}) {
@@ -27,6 +27,7 @@ export function createInput({ target = window, canvas = null } = {}) {
     flyTogglePending: false,
     weatherPanelPending: false,
     weatherCyclePending: false,
+    photoModePending: false,
     timeScrubDir: 0,
     lookDeltaX: 0,
     lookDeltaY: 0
@@ -65,6 +66,7 @@ export function createInput({ target = window, canvas = null } = {}) {
       if (e.code === 'KeyF') state.flyTogglePending = true;
       if (e.code === 'KeyG') state.weatherPanelPending = true;
       if (e.code === 'KeyH') state.weatherCyclePending = true;
+      if (e.code === 'KeyP') state.photoModePending = true;
     }
     pressed.add(e.code);
     recomputeAxes();
@@ -147,6 +149,11 @@ export function createInput({ target = window, canvas = null } = {}) {
     consumeWeatherCycle() {
       const v = state.weatherCyclePending;
       state.weatherCyclePending = false;
+      return v;
+    },
+    consumePhotoModeToggle() {
+      const v = state.photoModePending;
+      state.photoModePending = false;
       return v;
     },
     consumeMapToggle() {

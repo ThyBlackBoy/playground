@@ -477,7 +477,7 @@ export function createCameraRig({
     const wantFov = mode === 'CHUTE'
       ? 64
       : mode === 'FLIGHT'
-        ? (aerialState.boosting ? 76 : 63 + spdFrac * 10)
+        ? (aerialState.boosting ? 79 : 63 + spdFrac * 11)
         : 66 + spdFrac * 12;
 
     state.pitch = mode === 'FLIGHT' && Math.abs(lookDelta.y || 0) > 0.2
@@ -510,9 +510,34 @@ export function createCameraRig({
     if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
 
     camera.position.copy(state.currentPos);
+    // Subtle G-force & stall turbulence micro-shake during high-G turns, Sonic Boost, or storms
+    const turb = aerialState.turbulence || 0;
+    if (turb > 0.04 && mode !== 'CHUTE') {
+      const t = state.idleTime * 28.0;
+      const amp = turb * 0.08;
+      camera.position.x += Math.sin(t) * amp;
+      camera.position.y += Math.cos(t * 1.37) * amp;
+    }
     camera.lookAt(state.currentLook);
     // The extra roll unwinds as intro decays, so the swoop settles level.
-    camera.rotateZ(aerialState.bank * 0.28 + state.intro * 0.38);
+    camera.rotateZ(aerialState.bank * 0.28 + state.intro * 0.38 + (turb > 0.05 ? Math.sin(state.idleTime * 23) * turb * 0.012 : 0));
+  }
+
+  /** Free-orbit Photo Mode camera around the frozen character (drag mouse to orbit, W/S to dolly). */
+  function updatePhotoOrbit(dt, focusPos, lookDelta = { x: 0, y: 0 }, inputState = null) {
+    const safeDt = clamp(dt, 0.0005, 0.05);
+    state.yaw -= (lookDelta.x || 0) * 0.005;
+    state.pitch = clamp(state.pitch + (lookDelta.y || 0) * 0.004, -0.85, 0.85);
+    const fwd = inputState?.forward || 0;
+    state.currentDistance = clamp(state.currentDistance - fwd * safeDt * 12.0, 2.2, 28.0);
+    _pivot.set(focusPos.x, focusPos.y + 1.2, focusPos.z);
+    const cosP = Math.cos(state.pitch);
+    camera.position.set(
+      _pivot.x + Math.sin(state.yaw) * cosP * state.currentDistance,
+      _pivot.y + Math.sin(state.pitch) * state.currentDistance,
+      _pivot.z + Math.cos(state.yaw) * cosP * state.currentDistance
+    );
+    camera.lookAt(_pivot);
   }
 
   /** Drops the camera high on the orbital axis and hands the pose to updateAerial to swoop down from. */
@@ -579,6 +604,7 @@ export function createCameraRig({
     update,
     updateVehicle,
     updateAerial,
+    updatePhotoOrbit,
     dispose() {
       fpLimbs.dispose();
     }

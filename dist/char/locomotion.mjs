@@ -151,11 +151,38 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
   const { bones } = rig;
   const PLAYER_RADIUS = 0.36;
   const _colOut = { x: 0, z: 0 };
+  function findSupportY(x, z, curY) {
+    let bestY = terrain.height(x, z);
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (x >= c.minX - 0.15 && x <= c.maxX + 0.15 && z >= c.minZ - 0.15 && z <= c.maxZ + 0.15) {
+        if (curY >= c.maxY - 0.45 && c.maxY > bestY) {
+          bestY = c.maxY;
+        }
+      }
+    }
+    return bestY;
+  }
+
+  function hasVaultableLedgeAhead(x, z, yaw, curY) {
+    const px = x + Math.sin(yaw) * 0.85;
+    const pz = z + Math.cos(yaw) * 0.85;
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (px >= c.minX - 0.25 && px <= c.maxX + 0.25 && pz >= c.minZ - 0.25 && pz <= c.maxZ + 0.25) {
+        const delta = c.maxY - curY;
+        if (delta > 0.5 && delta <= 2.65) return true;
+      }
+    }
+    return false;
+  }
+
   function resolveHorizontalColliders(nx, nz) {
     let x = nx;
     let z = nz;
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
+      if (root.position.y >= c.maxY - 0.35) continue;
       if (
         x + PLAYER_RADIUS < c.minX ||
         x - PLAYER_RADIUS > c.maxX ||
@@ -289,13 +316,14 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       root.position.z = res.z;
     }
 
-    // Jump + gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)
-    const groundY = terrain.height(root.position.x, root.position.z);
+    // Jump, ledge vaulting & gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)
+    const groundY = findSupportY(root.position.x, root.position.z, root.position.y);
     if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
       state.grounded = false;
       state.coyoteTimer = 0;
       state.jumpBufferTimer = 0;
-      state.vel.y = JUMP_VEL;
+      const isVault = hasVaultableLedgeAhead(root.position.x, root.position.z, root.rotation.y, root.position.y);
+      state.vel.y = isVault ? JUMP_VEL * 1.24 : JUMP_VEL;
       state.airTime = 0;
       state.mode = 'JUMP';
       actions.JumpStart?.reset().play();

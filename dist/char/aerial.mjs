@@ -144,13 +144,41 @@ function buildPowerBoostMesh() {
   corePlume.scale.set(1.3, 1.15, 1.3);
   corePlume.rotation.x = Math.PI;
 
-  group.add(ring, leftPlume, rightPlume, corePlume);
+  // Flowing 4-segment Nigerian emerald-and-gold hero flight cape attached to shoulders
+  const capePivot = new THREE.Group();
+  capePivot.position.set(0, 1.38, -0.14);
+  const segGeo = new THREE.BoxGeometry(0.56, 0.36, 0.025);
+  const trimGeo = new THREE.BoxGeometry(0.60, 0.06, 0.032);
+  const capeSegs = [];
+  let parentNode = capePivot;
+  for (let i = 0; i < 4; i++) {
+    const joint = new THREE.Group();
+    joint.position.set(0, i === 0 ? 0 : -0.34, 0);
+    const panel = new THREE.Mesh(segGeo, i === 3 ? goldMat : greenMat);
+    panel.position.set(0, -0.17, 0);
+    panel.scale.set(1 + i * 0.12, 1, 1);
+    joint.add(panel);
+    if (i === 0) {
+      const collar = new THREE.Mesh(trimGeo, goldMat);
+      collar.position.set(0, 0.0, 0.01);
+      joint.add(collar);
+    }
+    parentNode.add(joint);
+    capeSegs.push(joint);
+    parentNode = joint;
+  }
+
+  group.add(ring, leftPlume, rightPlume, corePlume, capePivot);
   return {
     group,
     ring,
+    plumes: [leftPlume, rightPlume, corePlume],
+    capeSegs,
     dispose() {
       ringGeo.dispose();
       plumeGeo.dispose();
+      segGeo.dispose();
+      trimGeo.dispose();
     }
   };
 }
@@ -242,6 +270,10 @@ export function createAerialController({ scene, loco, terrain }) {
     mistDepth: 0,
     chuteScale: 0,
     chuteSway: 0,
+    diveMomentum: 0,
+    turbulence: 0,
+    gForce: 1.0,
+    stalling: false,
     horizontalCovered: 0,
     maxBankObserved: 0
   };
@@ -269,6 +301,10 @@ export function createAerialController({ scene, loco, terrain }) {
     state.vy = onGround ? 15.0 : Math.max(4.0, state.vy);
     state.vz = Math.cos(yaw) * 14;
     state.airspeed = Math.hypot(state.vx, state.vy, state.vz);
+    // Opening state: clean 1G, no turbulence. update() springs these toward live
+    // values from bank/airspeed/weather on the very next frame.
+    state.gForce = 1.0;
+    state.turbulence = 0;
     state.agl = Math.max(1.8, pos.y - groundY);
 
     loco.state.grounded = false;
@@ -295,6 +331,10 @@ export function createAerialController({ scene, loco, terrain }) {
     state.vy = -12;
     state.vz = Math.cos(yaw) * 10;
     state.airspeed = Math.hypot(state.vx, state.vy, state.vz);
+    // Opening state: clean 1G, no turbulence. update() springs these toward live
+    // values from bank/airspeed/weather on the very next frame.
+    state.gForce = 1.0;
+    state.turbulence = 0;
     state.agl = altitude;
     state.chuteScale = 0;
     state.horizontalCovered = 0;
@@ -347,7 +387,7 @@ export function createAerialController({ scene, loco, terrain }) {
 
   let airClock = 0;
 
-  function update(dt, inputState, cameraPitch = 0) {
+  function update(dt, inputState, cameraPitch = 0, windStrength = 0.24) {
     if (!state.active) return false;
     const safeDt = clamp(dt, 0.0005, 0.05);
     airClock += safeDt;
@@ -358,14 +398,21 @@ export function createAerialController({ scene, loco, terrain }) {
     const prevZ = pos.z;
 
     if (state.mode === 'FLIGHT') {
-      // Charlie-style Power-Boost Flight: hover in mid-air, steer in 3D, hold Shift for Sonic Power Boost!
+      // Charlie-style Power-Boost Flight with dive-to-speed energy exchange & stall buffet
       const isMoving = Math.abs(forward) > 0.05 || Math.abs(right) > 0.05 || jump || descend;
       state.boosting = Boolean(run && (forward >= 0 || jump));
       const wantBank = clamp(-right * 0.76, -0.76, 0.76);
       state.bank = expSpring(state.bank, wantBank, 7.0, safeDt);
       state.yaw += (state.bank * 1.85 - right * 0.65) * safeDt;
 
-      const maxFlightSpd = state.boosting ? 84.0 : 32.0;
+      // Diving converts altitude into bonus swoop momentum; climbing bleeds it smoothly
+      if (state.vy < -6) {
+        state.diveMomentum = clamp(state.diveMomentum + Math.abs(state.vy) * 0.75 * safeDt, 0, 26);
+      } else {
+        state.diveMomentum = expSpring(state.diveMomentum, 0, state.vy > 6 ? 2.2 : 0.85, safeDt);
+      }
+
+      const maxFlightSpd = (state.boosting ? 84.0 : 32.0) + state.diveMomentum;
       const targetFwdSpd = forward > 0.05
         ? maxFlightSpd * forward
         : forward < -0.05
@@ -373,12 +420,16 @@ export function createAerialController({ scene, loco, terrain }) {
           : state.boosting ? 56.0 : 0.0;
 
       // Vertical climb/dive from Space (climb), C/Ctrl (dive), or camera pitch when flying forward
-      let targetVy = Math.sin(airClock * 2.6) * 0.65; // gentle mid-air hover bob
+      let targetVy = Math.sin(airClock * 2.6) * 0.65;
       if (jump) targetVy = state.boosting ? 28.0 : 17.5;
       else if (descend) targetVy = state.boosting ? -28.0 : -17.5;
       else if (Math.abs(targetFwdSpd) > 2.0) {
         targetVy = clamp(-cameraPitch * Math.abs(targetFwdSpd) * 0.65, -26.0, 26.0);
       }
+
+      // Aerodynamic stall buffet when climbing steeply without boost at low airspeed
+      state.stalling = !state.boosting && jump && state.airspeed < 18 && state.agl > 15;
+      if (state.stalling) targetVy *= 0.65;
 
       const wantPitch = clamp(targetVy / Math.max(18.0, Math.abs(targetFwdSpd) + 8.0), -0.75, 0.75);
       state.pitch = expSpring(state.pitch, wantPitch, 6.5, safeDt);
@@ -389,6 +440,8 @@ export function createAerialController({ scene, loco, terrain }) {
       state.vy = expSpring(state.vy, targetVy, 6.0, safeDt);
     } else if (state.mode === 'FREEFALL') {
       state.boosting = false;
+      state.stalling = false;
+      state.diveMomentum = expSpring(state.diveMomentum, 0, 2.0, safeDt);
       const turnRate = -right * 1.45;
       state.yaw += turnRate * safeDt;
       const wantBank = clamp(-right * 0.42, -0.45, 0.45);
@@ -438,6 +491,13 @@ export function createAerialController({ scene, loco, terrain }) {
       state.maxBankObserved = Math.abs(state.bank);
     }
     state.airspeed = Math.hypot(state.vx, state.vy, state.vz);
+    // Compute live G-force load (banking + boost) & aerodynamic stall/storm turbulence
+    const targetG = 1.0 + Math.abs(state.bank) * (state.airspeed / 32) * 1.45 + (state.boosting ? 0.9 : 0);
+    state.gForce = expSpring(state.gForce, clamp(targetG, 0.6, 4.2), 6.0, safeDt);
+    const weatherTurb = Math.max(0, windStrength - 0.30) * 0.65;
+    const speedTurb = state.mode === 'CHUTE' ? 0 : clamp((state.airspeed - 45) / 55, 0, 0.45);
+    const stallTurb = state.stalling ? 0.55 : 0;
+    state.turbulence = expSpring(state.turbulence, clamp(weatherTurb + speedTurb + stallTurb, 0, 1.0), 7.5, safeDt);
 
     const groundY = terrain.height(pos.x, pos.z);
     state.agl = Math.max(0, pos.y - groundY);
@@ -465,7 +525,7 @@ export function createAerialController({ scene, loco, terrain }) {
     wingsuit.group.visible = state.mode === 'WINGSUIT';
     parachute.group.visible = state.mode === 'CHUTE';
     const horizSpd = Math.hypot(state.vx, state.vz);
-    powerBoost.group.visible = state.mode === 'FLIGHT' && (state.boosting || horizSpd > 24);
+    powerBoost.group.visible = state.mode === 'FLIGHT';
 
     if (state.mode === 'FLIGHT') {
       const flyBlend = clamp((horizSpd - 3.0) / 14.0, 0, 1);
@@ -473,9 +533,21 @@ export function createAerialController({ scene, loco, terrain }) {
       const pitchBody = flyBlend * (Math.PI * 0.45 - state.pitch * 0.55) + (1 - flyBlend) * 0.10 + flutter;
       loco.model.rotation.set(pitchBody, 0, state.bank);
       powerBoost.group.rotation.copy(loco.model.rotation);
+      const showThrusters = state.boosting || horizSpd > 24;
       const pulse = 1.0 + Math.sin(airClock * 36) * 0.22;
-      powerBoost.group.scale.set(1, state.boosting ? pulse * 1.35 : 0.75, 1);
+      for (let i = 0; i < powerBoost.plumes.length; i++) {
+        powerBoost.plumes[i].visible = showThrusters;
+        powerBoost.plumes[i].scale.y = state.boosting ? pulse * 1.35 : 0.78;
+      }
       powerBoost.ring.visible = state.boosting;
+      // Billow the 4-segment Nigerian hero cape smoothly with airspeed & banking
+      const billowFreq = 10 + horizSpd * 0.28;
+      const billowAmp = 0.08 + clamp(horizSpd / 60, 0, 1) * 0.18;
+      for (let i = 0; i < powerBoost.capeSegs.length; i++) {
+        const seg = powerBoost.capeSegs[i];
+        seg.rotation.x = (i === 0 ? 0.25 + flyBlend * 0.22 : 0) + Math.sin(airClock * billowFreq - i * 0.9) * billowAmp;
+        seg.rotation.z = -state.bank * (0.14 + i * 0.04);
+      }
     } else if (state.mode === 'FREEFALL') {
       const flutter = Math.sin(airClock * 22) * 0.025;
       loco.model.rotation.set(Math.PI * 0.46 + state.pitch * 0.25 + flutter, 0, state.bank);

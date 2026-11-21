@@ -25,10 +25,13 @@ import { createAerialController } from './char/aerial.mjs';
 import { createCameraRig } from './camera/rig.mjs';
 import { createHud } from './ui/hud.mjs';
 import { createWeatherPanel } from './ui/weather-panel.mjs';
+import { createSoundEngine } from './audio/audio.mjs';
 import { createWorldMap } from './ui/map.mjs';
 import { INTERACT_VEHICLE_RADIUS } from './vehicles/vehicle.mjs';
 import { createDanfo } from './vehicles/danfo.mjs';
 import { createKeke } from './vehicles/keke.mjs';
+import { createHelicopter } from './vehicles/heli.mjs';
+import { createLagoonBoat } from './vehicles/boat.mjs';
 import { installVerifyHooks } from './core/verify-hooks.mjs';
 
 const MAX_DT = 0.05;
@@ -68,6 +71,7 @@ const cells = createWorldCells({
 });
 const liveTiles = createLiveNigeriaTiles({ scene, elevation: terrain });
 const hud = createHud();
+const sound = createSoundEngine();
 const weatherPanel = createWeatherPanel({
   time,
   onChanged: () => {
@@ -128,7 +132,20 @@ const danfoIkeja = createDanfo({
   colliders: activeColliders,
   spawn: { x: street.streetSpawn.x + 4.0, z: street.streetSpawn.z - 5.0, yaw: street.streetSpawn.yaw }
 });
-const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja];
+const heli = createHelicopter({
+  id: 'naija-heli',
+  scene,
+  terrain,
+  spawn: { x: zuma.villageSpawn.x + 22.0, z: zuma.villageSpawn.z + 12.0, yaw: Math.PI }
+});
+const lagoonBoat = createLagoonBoat({
+  id: 'lagos-ferry',
+  scene,
+  terrain,
+  spawn: { x: -12, z: 14, yaw: 0 }
+});
+lagoonBoat.root.visible = false;
+const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja, heli, lagoonBoat];
 
 // When a live Nigerian OpenFreeMap tile arrives, sync colliders & park Danfo + Keke on the real street!
 liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn, roadSpots }) => {
@@ -180,6 +197,28 @@ const _vehPrompt = { id: '', prompt: '' };
 let activeVehicle = null;
 let speedOverride = 'run';
 let rafPaused = false;
+let photoMode = false;
+
+function togglePhotoMode() {
+  photoMode = !photoMode;
+  const hideIds = ['budgetHud', 'viewBadge', 'weatherToggleBtn', 'weatherDrawer', 'aerialHud', 'waypointHud', 'interactPrompt'];
+  for (const id of hideIds) {
+    const el = document.getElementById(id);
+    if (el) el.style.visibility = photoMode ? 'hidden' : '';
+  }
+  hud.showToast(photoMode ? '📸 Photo Mode — Drag mouse to orbit · W/S to zoom · Space to snap PNG · P to resume' : 'Resumed gameplay', 4.0);
+}
+
+function snapPhotoDownload() {
+  try {
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `great-wide-naija-${Date.now()}.png`;
+    a.click();
+    hud.showToast('📸 Saved snapshot!');
+  } catch {}
+}
 
 function findNearestVehicle(pos) {
   let best = null;
@@ -251,9 +290,12 @@ function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }
   heroLandmarks.syncForOrigin({ lat, lng, name });
   syncActiveColliders();
 
-  // Park Danfo & Keke near local origin (0, 0) while live road segment streams in
+  // Park Danfo, Keke, Chopper & Lagoon Boat near local origin (0, 0) while live road segment streams in
   danfoSuleja.root.position.set(-5, terrain.height(-5, 6), 6);
   kekeSuleja.root.position.set(5, terrain.height(5, 6), 6);
+  heli.root.position.set(14, terrain.height(14, 12), 12);
+  lagoonBoat.root.visible = true;
+  lagoonBoat.root.position.set(-14, terrain.height(-14, 14), 14);
 
   loco.root.visible = true;
   aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: 0 });
@@ -282,6 +324,8 @@ function returnToZumaSandbox() {
   loco.root.position.set(zuma.villageSpawn.x, zuma.villageSpawn.y, zuma.villageSpawn.z);
   danfoSuleja.root.position.set(zuma.villageSpawn.x - 5.5, rawTerrain.height(zuma.villageSpawn.x - 5.5, zuma.villageSpawn.z - 6.0), zuma.villageSpawn.z - 6.0);
   kekeSuleja.root.position.set(zuma.villageSpawn.x + 5.2, rawTerrain.height(zuma.villageSpawn.x + 5.2, zuma.villageSpawn.z - 5.0), zuma.villageSpawn.z - 5.0);
+  heli.root.position.set(zuma.villageSpawn.x + 22.0, rawTerrain.height(zuma.villageSpawn.x + 22.0, zuma.villageSpawn.z + 12.0), zuma.villageSpawn.z + 12.0);
+  lagoonBoat.root.visible = false;
   cells.primeAround(zuma.villageSpawn.x, zuma.villageSpawn.z);
   camRig.state.yaw = zuma.villageSpawn.yaw;
   camRig.state.pitch = -0.14;
@@ -342,6 +386,17 @@ function activeInteractable() {
 }
 
 function stepSimulation(dt) {
+  if (input.consumePhotoModeToggle() && !worldMap.isOpen()) {
+    togglePhotoMode();
+  }
+  if (photoMode) {
+    input.consumeLookDelta(_lookDelta);
+    if (input.consumeChuteToggle()) snapPhotoDownload();
+    const focusPos = activeVehicle ? activeVehicle.root.position : loco.root.position;
+    camRig.updatePhotoOrbit(dt, focusPos, _lookDelta, input.state);
+    hud.update(dt, _hudState);
+    return;
+  }
   if (input.consumeMapToggle()) {
     worldMap.toggle();
   }
@@ -441,7 +496,7 @@ function stepSimulation(dt) {
       aerial.setAerialMode(next);
       hud.showToast(next === 'CHUTE' ? 'Parachute deployed!' : 'Cut away — Wingsuit!');
     }
-    aerial.update(dt, input.state, camRig.state.pitch);
+    aerial.update(dt, input.state, camRig.state.pitch, time.state.windStrength);
     if (aerial.state.active) {
       camRig.updateAerial(dt, loco.root.position, aerial.state, _lookDelta);
     } else {
@@ -510,6 +565,7 @@ function stepSimulation(dt) {
   }
   sky.update(dt, time.state, focusPos);
   weather.update(dt, focusPos, time.state);
+  sound.update(dt, aerial.state, time.state);
   life.update(dt, focusPos);
   windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
   weatherPanel.update();

@@ -80,7 +80,25 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -2;
+  const waterUniforms = { uTime: { value: 0 } };
   const waterMat = createToonRimMaterial('vehGlass', { color: PALETTE.waterSurface, rimAlpha: 0.22 });
+  waterMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterTime = waterUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec3 vWaterPos;')
+      .replace(
+        '#include <dithering_fragment>',
+        `float w1 = sin(vWaterPos.x * 0.22 + uWaterTime * 1.6) * cos(vWaterPos.z * 0.19 - uWaterTime * 1.3);
+         float w2 = sin((vWaterPos.x + vWaterPos.z) * 0.45 - uWaterTime * 2.4);
+         float glint = smoothstep(0.62, 0.96, (w1 + w2) * 0.5 + 0.5);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.92, 0.96, 0.98), glint * 0.28);
+         #include <dithering_fragment>`
+      );
+  };
+  waterMat.customProgramCacheKey = () => 'lagoon-water-toon';
   const trunkMat = createToonRimMaterial('trunk', { color: PALETTE.earthWet, rimAlpha: 0.55 });
   const canopyMat = createToonRimMaterial('canopy', { color: PALETTE.foliageMid, rimAlpha: 0.55 });
 
@@ -579,6 +597,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
 
   function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
+    waterUniforms.uTime.value += dt;
     streamTimer -= dt;
     if (streamTimer > 0) return;
     streamTimer = STREAM_INTERVAL;
