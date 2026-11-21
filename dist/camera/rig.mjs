@@ -29,6 +29,18 @@ export const FOV_SPRING_K = 6.0;
 export const SPHERE_RADIUS = 0.34;
 export const WIDEN_SPEED = 3.0;
 export const BLEND_DURATION = 0.35;
+// Orbital → Sky-Drop hand-off: start high above the drop point and let the aerial
+// springs swoop the camera down into the chase pose instead of hard-cutting.
+export const ORBITAL_INTRO_DURATION = 1.2;
+/** Camera altitude (m, absolute) the dive-in starts from — up in the cloud deck, not a short hop. */
+export const ORBITAL_ALTITUDE = 1200;
+/** Cap on the derived start distance so a very high spawn cannot push the camera past the far plane. */
+export const ORBITAL_MAX_DISTANCE = 1600;
+/** Floor, so a spawn already near cloud altitude still starts the dive with a real swoop. */
+export const ORBITAL_BASE_DISTANCE = 180;
+export const ORBITAL_PITCH = 1.02;
+export const ORBITAL_YAW_SWEEP = 2.1;
+export const ORBITAL_FOV = 58;
 
 const _pivot = new THREE.Vector3();
 const _tpDesiredPos = new THREE.Vector3();
@@ -143,6 +155,7 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     landingDip: 0,
     idleTime: 0,
     aiming: false,
+    intro: 0, // 1 → 0 over ORBITAL_INTRO_DURATION, eases the aerial springs during the dive-in
     currentPos: new THREE.Vector3(),
     currentLook: new THREE.Vector3(),
     minClearanceObserved: Infinity
@@ -408,6 +421,12 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     setBodyShadowOnly(false);
     fpLimbs.setOpacity(0);
 
+    // Orbital intro: 1 the instant the map hands off, 0 once the swoop lands.
+    // Scaling every spring by it makes the camera *arrive* at the chase pose
+    // instead of hard-cutting into it.
+    if (state.intro > 0) state.intro = Math.max(0, state.intro - safeDt / ORBITAL_INTRO_DURATION);
+    const slow = 1 - state.intro * 0.78;
+
     const targetYaw = aerialState.yaw + Math.PI;
     let diff = targetYaw - state.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -418,7 +437,7 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
         aerialState.yaw = state.yaw + Math.PI;
       }
     } else {
-      state.yaw += diff * (1 - Math.exp(-4.5 * safeDt));
+      state.yaw += diff * (1 - Math.exp(-4.5 * slow * safeDt));
     }
 
     const mode = aerialState.mode;
@@ -441,9 +460,9 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
 
     state.pitch = mode === 'FLIGHT' && Math.abs(lookDelta.y || 0) > 0.2
       ? wantPitch
-      : expSpring(state.pitch, mode === 'FLIGHT' ? 0.14 - aerialState.pitch * 0.35 : wantPitch, 4.5, safeDt);
-    state.currentDistance = expSpring(state.currentDistance, wantDist, 5.0, safeDt);
-    camera.fov = expSpring(camera.fov, wantFov, 5.5, safeDt);
+      : expSpring(state.pitch, mode === 'FLIGHT' ? 0.14 - aerialState.pitch * 0.35 : wantPitch, 4.5 * slow, safeDt);
+    state.currentDistance = expSpring(state.currentDistance, wantDist, 5.0 * slow, safeDt);
+    camera.fov = expSpring(camera.fov, wantFov, 5.5 * slow, safeDt);
     camera.near = 0.1;
     camera.updateProjectionMatrix();
 
@@ -460,8 +479,8 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     const minGroundY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.35;
     if (_tpDesiredPos.y < minGroundY) _tpDesiredPos.y = minGroundY;
 
-    const posK = mode === 'FLIGHT' ? 26.0 : 10.0;
-    const lookK = mode === 'FLIGHT' ? 30.0 : 14.0;
+    const posK = (mode === 'FLIGHT' ? 26.0 : 10.0) * slow;
+    const lookK = (mode === 'FLIGHT' ? 30.0 : 14.0) * slow;
     state.currentPos.lerp(_tpDesiredPos, 1 - Math.exp(-posK * safeDt));
     state.currentLook.lerp(_pivot, 1 - Math.exp(-lookK * safeDt));
 
@@ -470,7 +489,36 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
 
     camera.position.copy(state.currentPos);
     camera.lookAt(state.currentLook);
-    camera.rotateZ(aerialState.bank * 0.28);
+    // The extra roll unwinds as intro decays, so the swoop settles level.
+    camera.rotateZ(aerialState.bank * 0.28 + state.intro * 0.38);
+  }
+
+  /** Drops the camera high on the orbital axis and hands the pose to updateAerial to swoop down from. */
+  function snapOrbitalIntro(playerPos, aerialState) {
+    setBodyShadowOnly(false);
+    fpLimbs.setOpacity(0);
+    state.yaw = aerialState.yaw + Math.PI + ORBITAL_YAW_SWEEP;
+    state.pitch = ORBITAL_PITCH;
+    state.currentDistance = Math.min(
+      ORBITAL_MAX_DISTANCE,
+      Math.max(ORBITAL_BASE_DISTANCE, (ORBITAL_ALTITUDE - (playerPos.y + 1.0)) / Math.sin(ORBITAL_PITCH))
+    );
+    state.intro = 1;
+    camera.fov = ORBITAL_FOV;
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
+
+    _pivot.set(playerPos.x, playerPos.y + 1.0, playerPos.z);
+    const cosP = Math.cos(state.pitch);
+    state.currentPos.set(
+      _pivot.x + Math.sin(state.yaw) * cosP * state.currentDistance,
+      _pivot.y + Math.sin(state.pitch) * state.currentDistance + 0.85,
+      _pivot.z + Math.cos(state.yaw) * cosP * state.currentDistance
+    );
+    state.currentLook.copy(_pivot);
+    camera.position.copy(state.currentPos);
+    camera.lookAt(state.currentLook);
+    camera.rotateZ(state.intro * 0.38);
   }
 
   /** Instantly snaps the aerial chase camera behind the player at Sky-Drop spawn (no ground-to-sky lerp lag). */
@@ -505,6 +553,7 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     toggleMode,
     snapImmediate,
     snapAerialImmediate,
+    snapOrbitalIntro,
     update,
     updateVehicle,
     updateAerial,

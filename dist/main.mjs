@@ -195,7 +195,7 @@ function triggerSkyDrop({ x, z, dropAlt = 340, yaw = 0, name = 'Drop Zone' }) {
   aerial.startSkyDrop({ x, z, altitude: dropAlt, yaw });
   camRig.setMode('TP', true);
   sky.update(0, time.state, loco.root.position);
-  camRig.snapAerialImmediate(loco.root.position, aerial.state);
+  camRig.snapOrbitalIntro(loco.root.position, aerial.state);
   hud.showToast(`Sky-Drop over ${name}! Press Shift/Q for Wingsuit, Space for Parachute`);
 }
 
@@ -215,7 +215,7 @@ function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }
   aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: 0 });
   camRig.setMode('TP', true);
   sky.update(0, time.state, loco.root.position);
-  camRig.snapAerialImmediate(loco.root.position, aerial.state);
+  camRig.snapOrbitalIntro(loco.root.position, aerial.state);
   hud.showToast(`Live Sky-Drop over ${name} (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)! Shift/Q: Wingsuit · Space: Chute`);
 }
 
