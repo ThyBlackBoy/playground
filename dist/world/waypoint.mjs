@@ -11,17 +11,17 @@
 
 import * as THREE from 'three';
 
-const PILLAR_HEIGHT = 150;
-const PILLAR_BASE_HALF = 19; // half-width of the shaft where it meets the ground
-const PILLAR_TOP_HALF = 5.5; // converges as it rises, so it never reads as a wall
+const PILLAR_HEIGHT = 135;
+const PILLAR_BASE_HALF = 5.2; // Slim, refined light shaft
+const PILLAR_TOP_HALF = 1.6;
 const PILLAR_ROW_T = [0, 0.55, 1]; // height fractions
 const PILLAR_ROW_A = [1, 0.5, 0]; // vertical alpha profile: solid low, gone at the crown
 const PILLAR_COL_U = [-1, 0, 1]; // across-shaft position
 const PILLAR_COL_A = [0, 1, 0]; // soft edges, bright core
-const PILLAR_PEAK_ALPHA = 0.88;
+const PILLAR_PEAK_ALPHA = 0.68;
 const STATIONS = 65; // 64 quads between player and target
-const RIBBON_WIDTH = 16;
-const RIBBON_LIFT = 2.4;
+const RIBBON_WIDTH = 2.8; // Sleek 2.8m guide line (never a giant yellow wall)
+const RIBBON_LIFT = 2.2;
 const RIBBON_START = 14; // metres ahead of the player before the ribbon begins
 const VISIBLE_RANGE = 1500000; // Keep beacon & HUD active across the entire width of Nigeria (1,500 km)
 const HORIZON_CLAMP_M = 2200; // Clamp 3D pillar & ribbon to 2.2 km ahead along exact bearing when target is far away
@@ -243,9 +243,8 @@ halos.push(halo);
   function drapeRibbon(px, pz, dx, dz, length) {
     const ux = dx / length;
     const uz = dz / length;
-    // A fixed strip is a couple of pixels wide from 2 km up, so the ribbon widens
-    // with distance and keeps a readable on-screen gauge the whole way in.
-    const halfW = RIBBON_WIDTH * 0.5 * (1 + Math.min(length / 900, 2.2));
+    // Keep the guide line sleek and compact even from high altitude (max 1.35x width)
+    const halfW = RIBBON_WIDTH * 0.5 * (1 + Math.min(length / 1800, 0.35));
     const perpX = -uz * halfW;
     const perpZ = ux * halfW;
     // Leave a short gap ahead of the player so the strip never swims under the camera.

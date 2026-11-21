@@ -219,12 +219,13 @@ export function applyRigAppearance(model, {
     };
     o.material = mat;
   });
+  return uniforms;
 }
 
 export async function createCharacterRig({ appearance = {} } = {}) {
   const [assets] = await Promise.all([loadRigAssets(), loadMask().catch(() => null)]);
   const model = cloneSkeleton(assets.body.scene);
-  applyRigAppearance(model, appearance);
+  const appearanceUniforms = applyRigAppearance(model, appearance);
 
   const bones = {};
   model.traverse((o) => {
@@ -254,6 +255,7 @@ export async function createCharacterRig({ appearance = {} } = {}) {
   return {
     model,
     bones,
+    appearanceUniforms,
     clips: assets.clips,
     height: assets.height || 1.68,
     update() {},

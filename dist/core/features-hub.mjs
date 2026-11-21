@@ -84,6 +84,7 @@ export function createFeaturesHub({
     wardrobe,
     persistence,
     skyRings,
+    aerial,
     getCurrentGps: () => {
       if (terrain.realMode && terrain.origin) {
         const p = loco.root.position;
@@ -105,6 +106,13 @@ export function createFeaturesHub({
       }
       hud.showToast('Sky-Ring Time Trial active! Fly through the golden rings!');
     },
+    onEnsureCharacterVisible: () => {
+      // Ensure third-person hero visibility when trying on outfits so player sees the costume change!
+      if (aerial?.airVehicles) aerial.airVehicles.setAirCraftMode('hero');
+      loco.root.visible = true;
+      loco.model.visible = true;
+      camRig.setMode('TP', true);
+    },
     onToast: (msg) => hud.showToast(msg)
   });
 
@@ -125,10 +133,38 @@ export function createFeaturesHub({
   document.body.appendChild(cockpitEl);
   const cockpitReadout = cockpitEl.querySelector('#cockpitReadout');
 
-  // Keyboard shortcut: O to cycle outfits
+  // Keyboard shortcuts:
+  //  - O: Cycle 3D Nigerian costumes & outfits
+  //  - B: Cycle Multi-Stage Boost Speed Gears (Sonic -> Supersonic -> Hypersonic -> Warp Mach 18)
+  //  - X: Switch Mid-Air Craft (Hero Flight <-> Bush Plane <-> Supersonic Eagle Jet <-> Air Chopper)
+  //  - R: Play / Next Afrobeats Song on Naija FM
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyO' && !e.repeat && document.activeElement?.tagName !== 'INPUT') {
+    if (e.repeat || document.activeElement?.tagName === 'INPUT') return;
+    if (e.code === 'KeyO') {
+      if (aerial?.airVehicles) aerial.airVehicles.setAirCraftMode('hero');
+      loco.root.visible = true;
+      loco.model.visible = true;
+      camRig.setMode('TP', true);
       wardrobe.cycleOutfit();
+      phone.render();
+    } else if (e.code === 'KeyB' && aerial?.airVehicles) {
+      const g = aerial.airVehicles.cycleBoostGear();
+      hud.showToast(`⚡ Speed Gear: ${g.label} (Hold Shift in Flight)`);
+      phone.render();
+    } else if (e.code === 'KeyX' && aerial?.airVehicles) {
+      if (!aerial.state.active) {
+        aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
+        camRig.setMode('TP', true);
+      } else if (aerial.state.mode !== 'FLIGHT') {
+        aerial.setAerialMode('FLIGHT');
+      }
+      const m = aerial.airVehicles.cycleAirCraft();
+      hud.showToast(`${m.icon} Mid-Air Switch: ${m.name} (${aerial.airVehicles.currentGear.name} Gear)`);
+      phone.render();
+    } else if (e.code === 'KeyR') {
+      const s = radio.nextSong();
+      hud.showToast(`🎵 Naija FM: "${s.title}" — ${s.artist} (${s.bpm} BPM)`);
+      phone.render();
     }
   });
 

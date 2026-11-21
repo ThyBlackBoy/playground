@@ -93,13 +93,20 @@ export function createHud({
 
     if (aerialElement) {
       if (aerialState && aerialState.active) {
+        const craftTag = aerialState.airCraftName && aerialState.airCraftId !== 'hero'
+          ? `${aerialState.airCraftName.toUpperCase()} · `
+          : '';
+        const gearTag = aerialState.boostGearName || 'SONIC';
         const modeLabel = aerialState.mode === 'FLIGHT'
-          ? (aerialState.boosting ? '⚡ SONIC POWER BOOST' : '✈️ POWER FLIGHT')
+          ? `${craftTag}${aerialState.boosting ? `⚡ ${gearTag} BOOST` : `✈️ ${gearTag} FLIGHT`}`
           : aerialState.mode;
         const controlsLabel = aerialState.mode === 'FLIGHT'
-          ? '[Shift] Power Boost · [Space/C] Climb/Dive · [Q] Wingsuit · [F] Land'
-          : '[F] Power Flight · [Shift/Q] Wingsuit · [Space] Parachute';
-        const text = `ALT ${Math.round(aerialState.agl)} m · ${modeLabel} · ${Math.round(aerialState.airspeed)} m/s  |  ${controlsLabel}`;
+          ? '[Shift] Boost · [B] Speed Gear (Sonic/Supersonic/Warp) · [X] Plane/Jet/Chopper · [F] Land'
+          : '[F] Power Flight · [X] Switch to Plane/Jet · [Shift/Q] Wingsuit · [Space] Chute';
+        const spdVal = aerialState.airspeed >= 280
+          ? `${(aerialState.airspeed * 3.6).toFixed(0)} km/h (Mach ${(aerialState.airspeed / 343).toFixed(1)})`
+          : `${Math.round(aerialState.airspeed)} m/s`;
+        const text = `ALT ${Math.round(aerialState.agl)} m · ${modeLabel} · ${spdVal}  |  ${controlsLabel}`;
         if (text !== lastAerialText) {
           aerialElement.textContent = text;
           lastAerialText = text;

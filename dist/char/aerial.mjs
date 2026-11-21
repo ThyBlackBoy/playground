@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 import { createAerialEffects } from './aerial-effects.mjs';
+import { createMidAirVehicles } from './air-vehicles.mjs';
 
 export const SKY_DROP_ALTITUDE = 340;
 export const AUTO_CHUTE_AGL = 18;
@@ -252,6 +253,7 @@ export function createAerialController({ scene, loco, terrain }) {
   const wingsuit = buildWingsuitMesh();
   const parachute = buildParachuteMesh();
   const powerBoost = buildPowerBoostMesh();
+  const airVehicles = createMidAirVehicles(loco.root);
   loco.root.add(wingsuit.group);
   loco.root.add(parachute.group);
   loco.root.add(powerBoost.group);
@@ -279,7 +281,11 @@ export function createAerialController({ scene, loco, terrain }) {
     gForce: 1.0,
     stalling: false,
     horizontalCovered: 0,
-    maxBankObserved: 0
+    maxBankObserved: 0,
+    boostGear: 1,
+    boostGearName: 'SONIC',
+    airCraftId: 'hero',
+    airCraftName: 'Hero Flight Suit'
   };
 
   /** Launches straight from the ground or mid-air into Charlie-style Power-Boost Flight (no map needed!). */
@@ -382,6 +388,8 @@ export function createAerialController({ scene, loco, terrain }) {
     state.boosting = false;
     state.bank = 0;
     state.pitch = 0;
+    loco.model.visible = true;
+    airVehicles.update(0, false, 0, 0, false);
     wingsuit.group.visible = false;
     parachute.group.visible = false;
     powerBoost.group.visible = false;
@@ -416,19 +424,26 @@ export function createAerialController({ scene, loco, terrain }) {
         state.diveMomentum = expSpring(state.diveMomentum, 0, state.vy > 6 ? 2.2 : 0.85, safeDt);
       }
 
-      const maxFlightSpd = (state.boosting ? 84.0 : 32.0) + state.diveMomentum;
+      const gear = airVehicles.currentGear;
+      state.boostGear = gear.id;
+      state.boostGearName = gear.name;
+      state.airCraftId = airVehicles.currentMode.id;
+      state.airCraftName = airVehicles.currentMode.name;
+
+      const maxFlightSpd = (state.boosting ? gear.boostSpd : gear.cruiseSpd) + state.diveMomentum;
       const targetFwdSpd = forward > 0.05
         ? maxFlightSpd * forward
         : forward < -0.05
-          ? -10.0
-          : state.boosting ? 56.0 : 0.0;
+          ? -14.0
+          : state.boosting ? gear.boostSpd * 0.72 : (airVehicles.isInAircraft ? gear.cruiseSpd * 0.65 : 0.0);
 
       // Vertical climb/dive from Space (climb), C/Ctrl (dive), or camera pitch when flying forward
+      const climbLimit = state.boosting ? gear.climbSpd : Math.min(24.0, gear.climbSpd * 0.65);
       let targetVy = Math.sin(airClock * 2.6) * 0.65;
-      if (jump) targetVy = state.boosting ? 28.0 : 17.5;
-      else if (descend) targetVy = state.boosting ? -28.0 : -17.5;
+      if (jump) targetVy = climbLimit;
+      else if (descend) targetVy = -climbLimit;
       else if (Math.abs(targetFwdSpd) > 2.0) {
-        targetVy = clamp(-cameraPitch * Math.abs(targetFwdSpd) * 0.65, -26.0, 26.0);
+        targetVy = clamp(-cameraPitch * Math.abs(targetFwdSpd) * 0.45, -climbLimit, climbLimit);
       }
 
       // Aerodynamic stall buffet when climbing steeply without boost at low airspeed
@@ -524,12 +539,15 @@ export function createAerialController({ scene, loco, terrain }) {
       }
     }
 
-    // Visual body orientation & gear meshes
+    // Visual body orientation & mid-air aircraft meshes
     loco.root.rotation.set(0, state.yaw, 0);
+    const inAircraft = state.mode === 'FLIGHT' && airVehicles.isInAircraft;
+    loco.model.visible = !inAircraft;
+    airVehicles.update(safeDt, state.mode === 'FLIGHT', state.pitch, state.bank, state.boosting);
     wingsuit.group.visible = state.mode === 'WINGSUIT';
     parachute.group.visible = state.mode === 'CHUTE';
     const horizSpd = Math.hypot(state.vx, state.vz);
-    powerBoost.group.visible = state.mode === 'FLIGHT';
+    powerBoost.group.visible = state.mode === 'FLIGHT' && !inAircraft;
 
     if (state.mode === 'FLIGHT') {
       const flyBlend = clamp((horizSpd - 3.0) / 14.0, 0, 1);
@@ -618,6 +636,7 @@ export function createAerialController({ scene, loco, terrain }) {
 
   return {
     state,
+    airVehicles,
     wingsuitGroup: wingsuit.group,
     parachuteGroup: parachute.group,
     powerBoostGroup: powerBoost.group,
