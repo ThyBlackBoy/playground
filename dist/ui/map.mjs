@@ -13,39 +13,62 @@ import { ensureGazetteer } from './gazetteer.mjs';
 import { createMapSearch } from './map-search.mjs';
 
 const PLANET_SOURCE_URL = 'https://tiles.openfreemap.org/planet';
-const NIGERIA_MAX_BOUNDS = [[-4.0, -1.5], [22.0, 19.5]];
 const FIT_PADDING = { top: 96, bottom: 162, left: 48, right: 48 };
 
-// Distinct warm painterly palette across Nigeria's 36 states + FCT so every state boundary reads clearly
+// Apple Maps-inspired soft pastel regional palette for Nigeria's 36 States + FCT
 const STATE_FILL_MATCH = [
   'match', ['get', 'shapeISO'],
-  'NG-LA', '#5ba469', 'NG-OG', '#68ab5e', 'NG-OY', '#76b364', 'NG-OS', '#62a358', 'NG-ON', '#569954', 'NG-EK', '#6fb062',
-  'NG-ED', '#5e9e5c', 'NG-DE', '#4c9462', 'NG-BY', '#448b66', 'NG-RI', '#4e9668', 'NG-AK', '#589f6b', 'NG-CR', '#52985d',
-  'NG-AB', '#6ca85a', 'NG-AN', '#78b062', 'NG-EB', '#67a258', 'NG-EN', '#72ac5e', 'NG-IM', '#629d56',
-  'NG-FC', '#d8a648', 'NG-NI', '#87b25c', 'NG-KO', '#7aa958', 'NG-KW', '#82af5e', 'NG-NA', '#8db662', 'NG-BE', '#78a85a', 'NG-PL', '#94b864',
-  'NG-KD', '#9dbe66', 'NG-KN', '#b5c26c', 'NG-KT', '#c2c472', 'NG-KB', '#b8c06a', 'NG-KE', '#b8c06a', 'NG-SO', '#c8c474', 'NG-ZA', '#bcc26e', 'NG-JI', '#c0c470',
-  'NG-BA', '#a8be68', 'NG-GO', '#9ebc66', 'NG-AD', '#94b662', 'NG-TA', '#84ae5e', 'NG-YO', '#c6c272', 'NG-BO', '#ccb872',
-  '#6ea85c'
+  'NG-LA', '#b6ddb8', 'NG-OG', '#c3e2be', 'NG-OY', '#cce5c2', 'NG-OS', '#bde0ba', 'NG-ON', '#b4dab6', 'NG-EK', '#c6e3c0',
+  'NG-ED', '#badcb8', 'NG-DE', '#add6b8', 'NG-BY', '#a4d1ba', 'NG-RI', '#aed7bb', 'NG-AK', '#b6dcbe', 'NG-CR', '#b0d8b6',
+  'NG-AB', '#c2e1bc', 'NG-AN', '#cbe5c2', 'NG-EB', '#bedfb9', 'NG-EN', '#c7e3c0', 'NG-IM', '#badcb7',
+  'NG-FC', '#f3d48c', 'NG-NI', '#d6e5be', 'NG-KO', '#cde2ba', 'NG-KW', '#d2e4bc', 'NG-NA', '#dbe7c2', 'NG-BE', '#cce1b9', 'NG-PL', '#dfe8c4',
+  'NG-KD', '#e2e8c6', 'NG-KN', '#ece9c8', 'NG-KT', '#f0e9cb', 'NG-KB', '#ebe8c8', 'NG-KE', '#ebe8c8', 'NG-SO', '#f2eacc', 'NG-ZA', '#eee9ca', 'NG-JI', '#efe9cb',
+  'NG-BA', '#e6e8c7', 'NG-GO', '#e2e7c5', 'NG-AD', '#dce5c2', 'NG-TA', '#d3e2be', 'NG-YO', '#f0e9cb', 'NG-BO', '#f2e6c8',
+  '#c8e2be'
 ];
 
-/** Instant, zero-network initial MapLibre style: renders Nigeria's 36 states + FCT in <20 ms
- *  with zero remote TileJSON blocking; live OpenFreeMap vector layers attach asynchronously right after! */
-function buildNigeriaMapStyle(statesData) {
+/** Instant Apple Maps-style 3D Globe MapLibre style: renders Earth Globe + Nigeria's 36 states + FCT
+ *  in <20 ms with atmospheric space halo; live OpenFreeMap Africa/world water, roads & 3D buildings attach right after! */
+function buildNigeriaMapStyle(statesData, worldData) {
   return {
     version: 8,
+    projection: { type: 'globe' },
+    sky: {
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 0.72, 7, 0]
+    },
     sources: {
+      'world-land': { type: 'geojson', data: worldData },
       'ng-states': { type: 'geojson', data: statesData },
       'gwn-route': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }
     },
     layers: [
-      { id: 'ocean', type: 'background', paint: { 'background-color': '#529ad4' } },
+      { id: 'ocean', type: 'background', paint: { 'background-color': '#2b6da8' } },
+      {
+        id: 'world-fill',
+        type: 'fill',
+        source: 'world-land',
+        paint: {
+          'fill-color': ['match', ['get', 'cont'], 'Africa', '#f0efe7', '#dfe4e8'],
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 1.5, 1.0, 9.5, 0.95]
+        }
+      },
+      {
+        id: 'world-borders',
+        type: 'line',
+        source: 'world-land',
+        paint: {
+          'line-color': '#9ba6ae',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1.5, 0.7, 6, 1.4],
+          'line-opacity': 0.85
+        }
+      },
       {
         id: 'ng-state-fill',
         type: 'fill',
         source: 'ng-states',
         paint: {
           'fill-color': STATE_FILL_MATCH,
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 0.95, 11.5, 0.45]
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2.0, 0.95, 6.5, 0.90, 11.5, 0.30, 13.5, 0.08]
         }
       },
       {
@@ -53,9 +76,9 @@ function buildNigeriaMapStyle(statesData) {
         type: 'line',
         source: 'ng-states',
         paint: {
-          'line-color': '#1c1f22',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 4.5, 2.0, 11, 1.2],
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 0.92, 13, 0.45]
+          'line-color': '#2b3630',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 2.5, 1.0, 5.5, 1.8, 11, 1.0],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0.85, 12.5, 0.32]
         }
       },
       {
@@ -64,8 +87,8 @@ function buildNigeriaMapStyle(statesData) {
         source: 'ng-states',
         filter: ['==', ['get', 'shapeISO'], 'NG-NI'],
         paint: {
-          'line-color': '#f2b705',
-          'line-width': 3.8
+          'line-color': '#f5a623',
+          'line-width': 3.6
         }
       },
       {
@@ -78,7 +101,7 @@ function buildNigeriaMapStyle(statesData) {
   };
 }
 
-/** Asynchronously layers live OpenFreeMap water, roads & 3D buildings once the 36 states are already drawn. */
+/** Asynchronously layers live OpenFreeMap Africa/world ocean, parks, borders, Apple-style roads & 3D buildings. */
 async function attachLiveOpenFreeMapLayers(mapInstance) {
   try {
     const res = await fetch(PLANET_SOURCE_URL);
@@ -96,32 +119,59 @@ async function attachLiveOpenFreeMapLayers(mapInstance) {
       type: 'fill',
       source: 'openmaptiles',
       'source-layer': 'landcover',
-      minzoom: 6,
-      paint: { 'fill-color': '#528f4d', 'fill-opacity': 0.45 }
-    }, 'ng-state-borders');
+      minzoom: 3,
+      paint: { 'fill-color': '#cde4c5', 'fill-opacity': 0.55 }
+    }, 'ng-state-fill');
+    mapInstance.addLayer({
+      id: 'om-park',
+      type: 'fill',
+      source: 'openmaptiles',
+      'source-layer': 'park',
+      minzoom: 5,
+      paint: { 'fill-color': '#bce0b4', 'fill-opacity': 0.65 }
+    }, 'ng-state-fill');
     mapInstance.addLayer({
       id: 'om-water',
       type: 'fill',
       source: 'openmaptiles',
       'source-layer': 'water',
-      paint: { 'fill-color': '#4c94cf' }
+      paint: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 2, '#3474b0', 7, '#4d92ce', 12, '#6cb2e6'] }
     }, 'ng-state-borders');
     mapInstance.addLayer({
       id: 'om-waterway',
       type: 'line',
       source: 'openmaptiles',
       'source-layer': 'waterway',
-      paint: { 'line-color': '#4c94cf', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.2, 14, 4] }
+      paint: { 'line-color': '#5aa3dc', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.0, 14, 4.2] }
+    }, 'ng-state-borders');
+    mapInstance.addLayer({
+      id: 'om-boundary',
+      type: 'line',
+      source: 'openmaptiles',
+      'source-layer': 'boundary',
+      filter: ['==', ['get', 'admin_level'], 2],
+      paint: { 'line-color': '#8c969c', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.9, 6, 1.5], 'line-opacity': 0.72 }
+    }, 'ng-state-borders');
+    mapInstance.addLayer({
+      id: 'om-roads-casing',
+      type: 'line',
+      source: 'openmaptiles',
+      'source-layer': 'transportation',
+      minzoom: 8,
+      paint: {
+        'line-color': '#c7c5be',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.8, 12, 3.8, 16, 8.5]
+      }
     }, 'ng-state-borders');
     mapInstance.addLayer({
       id: 'om-roads',
       type: 'line',
       source: 'openmaptiles',
       'source-layer': 'transportation',
-      minzoom: 6,
+      minzoom: 5.5,
       paint: {
-        'line-color': ['match', ['get', 'class'], 'motorway', '#e8a838', 'trunk', '#e8a838', 'primary', '#f4d068', '#ece4d2'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 12, 2.2, 16, 6]
+        'line-color': ['match', ['get', 'class'], 'motorway', '#f5a623', 'trunk', '#f5a623', 'primary', '#ffd56b', 'secondary', '#fff4cc', '#ffffff'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5.5, 0.8, 12, 2.4, 16, 6.2]
       }
     }, 'ng-state-borders');
     mapInstance.addLayer({
@@ -129,16 +179,17 @@ async function attachLiveOpenFreeMapLayers(mapInstance) {
       type: 'fill-extrusion',
       source: 'openmaptiles',
       'source-layer': 'building',
-      minzoom: 12.5,
+      minzoom: 12.2,
       paint: {
-        'fill-extrusion-color': '#dfd4be',
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 6],
+        'fill-extrusion-color': '#e4e2dc',
+        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 7],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.88
+        'fill-extrusion-opacity': 0.94,
+        'fill-extrusion-vertical-gradient': true
       }
     });
   } catch {
-    // Offline fallback: 36 states + FCT polygons remain crisp and interactive
+    // Offline fallback: 3D globe & 36 states + FCT polygons remain crisp and interactive
   }
 }
 
@@ -167,11 +218,13 @@ export function createWorldMap({
   let mapLoaded = false;
   let styleReady = false;
   let statesGeo = null;
+  let worldGeo = null;
   let selected = { ...NIGERIA_PLACES[0], iso: 'NG-NI' };
   let waypoint = null;
   let playerGps = { lat: NIGERIA_PLACES[0].lat, lng: NIGERIA_PLACES[0].lng, yaw: 0 };
   let dropMarker = null;
   let playerMarker = null;
+  let nigeriaGlobeBadge = null;
   const stateLabelEls = new Map();
   const landmarkPinEls = [];
 
@@ -186,17 +239,23 @@ export function createWorldMap({
   }
 
   async function loadNigeriaStates() {
-    if (statesGeo) return statesGeo;
+    if (statesGeo && worldGeo) return statesGeo;
     try {
-      const chunks = await Promise.all(
-        [0, 1, 2, 3].map((i) => fetch(`./assets/map/ng-${i}.json`).then((r) => r.json()))
-      );
+      const [c0, c1, c2, c3, world] = await Promise.all([
+        fetch('./assets/map/ng-0.json').then((r) => r.json()),
+        fetch('./assets/map/ng-1.json').then((r) => r.json()),
+        fetch('./assets/map/ng-2.json').then((r) => r.json()),
+        fetch('./assets/map/ng-3.json').then((r) => r.json()),
+        fetch('./assets/map/world-land.json').then((r) => r.json()).catch(() => ({ type: 'FeatureCollection', features: [] }))
+      ]);
       statesGeo = {
         type: 'FeatureCollection',
-        features: chunks.flatMap((c) => c.features || [])
+        features: [c0, c1, c2, c3].flatMap((c) => c.features || [])
       };
+      worldGeo = world;
     } catch {
       statesGeo = { type: 'FeatureCollection', features: [] };
+      worldGeo = { type: 'FeatureCollection', features: [] };
     }
     return statesGeo;
   }
@@ -236,7 +295,15 @@ export function createWorldMap({
 
   function syncPinVisibility() {
     if (!map) return;
-    const showPins = map.getZoom() >= 6.15;
+    const z = map.getZoom();
+    const showStates = z >= 4.2;
+    const showPins = z >= 6.15;
+    if (nigeriaGlobeBadge) {
+      nigeriaGlobeBadge.style.display = showStates ? 'none' : '';
+    }
+    for (const el of stateLabelEls.values()) {
+      el.style.display = showStates ? '' : 'none';
+    }
     for (const el of landmarkPinEls) {
       el.style.display = showPins ? '' : 'none';
     }
@@ -332,17 +399,33 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
     try {
       map = new window.maplibregl.Map({
         container: mapContainer,
-        style: buildNigeriaMapStyle(statesGeo || { type: 'FeatureCollection', features: [] }),
-        bounds: [[NIGERIA_BOUNDS.minLng, NIGERIA_BOUNDS.minLat], [NIGERIA_BOUNDS.maxLng, NIGERIA_BOUNDS.maxLat]],
-        fitBoundsOptions: { padding: FIT_PADDING },
-        minZoom: 4.0,
-        maxZoom: 17.5,
-        maxBounds: NIGERIA_MAX_BOUNDS,
+        style: buildNigeriaMapStyle(
+          statesGeo || { type: 'FeatureCollection', features: [] },
+          worldGeo || { type: 'FeatureCollection', features: [] }
+        ),
+        center: [12.0, 7.5],
+        zoom: 2.45,
+        minZoom: 1.5,
+        maxZoom: 17.8,
         preserveDrawingBuffer: true,
         attributionControl: false
       });
       map.addControl(new window.maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
       mapLoaded = true;
+
+      // Globe-level "NIGERIA" badge (visible when zoomed out to Africa/World Globe; clicking swoops into Nigeria!)
+      nigeriaGlobeBadge = document.createElement('button');
+      nigeriaGlobeBadge.type = 'button';
+      nigeriaGlobeBadge.className = 'map-globe-nigeria';
+      nigeriaGlobeBadge.textContent = '🇳🇬 NIGERIA';
+      nigeriaGlobeBadge.title = 'Click to zoom into Nigeria (36 States + FCT)';
+      nigeriaGlobeBadge.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        map.fitBounds([[NIGERIA_BOUNDS.minLng, NIGERIA_BOUNDS.minLat], [NIGERIA_BOUNDS.maxLng, NIGERIA_BOUNDS.maxLat]], { padding: FIT_PADDING, duration: 1100 });
+      });
+      new window.maplibregl.Marker({ element: nigeriaGlobeBadge, anchor: 'center' })
+        .setLngLat([NIGERIA_BOUNDS.centerLng, NIGERIA_BOUNDS.centerLat])
+        .addTo(map);
 
       // Mount all 36 States + FCT interactive state badges IMMEDIATELY (never blocked by remote vector tiles!)
       for (const st of NIGERIA_STATES) {
@@ -407,6 +490,7 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
 
       map.on('load', () => {
         styleReady = true;
+        try { map.setProjection({ type: 'globe' }); } catch {}
         updateMapMarkers();
         attachLiveOpenFreeMapLayers(map);
       });
@@ -501,9 +585,14 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
       map.flyTo({ center: [playerGps.lng, playerGps.lat], zoom: 11, duration: 750 });
     }
   });
+  overlayElement.querySelector('#mapGlobeBtn')?.addEventListener('click', () => {
+    if (map && mapLoaded) {
+      map.flyTo({ center: [14.0, 7.5], zoom: 2.35, pitch: 0, bearing: 0, duration: 1100 });
+    }
+  });
   overlayElement.querySelector('#mapAllNigeriaBtn')?.addEventListener('click', () => {
     if (map && mapLoaded) {
-      map.fitBounds([[NIGERIA_BOUNDS.minLng, NIGERIA_BOUNDS.minLat], [NIGERIA_BOUNDS.maxLng, NIGERIA_BOUNDS.maxLat]], { padding: FIT_PADDING, duration: 850 });
+      map.fitBounds([[NIGERIA_BOUNDS.minLng, NIGERIA_BOUNDS.minLat], [NIGERIA_BOUNDS.maxLng, NIGERIA_BOUNDS.maxLat]], { padding: FIT_PADDING, duration: 950 });
     }
   });
   tiltBtn?.addEventListener('click', () => {

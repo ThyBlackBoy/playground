@@ -76,30 +76,30 @@
       font-size: 11px; color: var(--muted); pointer-events: none; z-index: 5;
     }
 
-    /* Full-Nigeria Overview Map (Charlie-inspired Warm Parchment & Ink UI) */
+    /* Full-Nigeria 3D Globe & Apple-Maps Overview Map */
     #mapOverlay {
       position: fixed; inset: 0; z-index: 20; display: block;
-      background: #4c94cf;
+      background: radial-gradient(circle at 50% 45%, #162642 0%, #070d1a 78%);
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
     }
     #mapOverlay[hidden] { display: none; }
     #mapContainer { position: absolute; inset: 0; width: 100%; height: 100%; }
     #mapFallbackCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .map-top-bar {
-      position: fixed; top: 16px; left: 20px; right: 20px; z-index: 25;
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      position: fixed; top: 14px; left: 16px; right: 16px; z-index: 25;
+      display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto;
       background: var(--parchment); color: var(--ink);
       border: 2.5px solid var(--ink); border-radius: 999px;
-      padding: 7px 14px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+      padding: 6px 12px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
     }
     .map-brand {
-      background: var(--ink); color: var(--parchment); font-weight: 800;
-      padding: 5px 13px; border-radius: 999px; font-size: 12px; letter-spacing: 0.04em;
+      background: var(--ink); color: var(--parchment); font-weight: 800; white-space: nowrap;
+      padding: 5px 12px; border-radius: 999px; font-size: 11px; letter-spacing: 0.04em;
     }
-    #mapPlacesBar { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+    #mapPlacesBar { display: flex; gap: 3px; flex-wrap: nowrap; flex: 1; overflow-x: auto; }
     .map-chip {
-      border: none; background: transparent; color: var(--ink);
-      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: none; background: transparent; color: var(--ink); white-space: nowrap;
+      padding: 5px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
       cursor: pointer;
     }
     .map-chip:hover { background: rgba(28, 31, 34, 0.12); }
@@ -139,6 +139,13 @@
       background: var(--gold); color: var(--ink); border-color: var(--ink);
       transform: scale(1.08);
     }
+    .map-globe-nigeria {
+      background: rgba(20, 24, 27, 0.88); color: var(--gold);
+      border: 2px solid var(--gold); border-radius: 999px;
+      padding: 5px 14px; font-size: 13px; font-weight: 900; letter-spacing: 0.08em;
+      cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    .map-globe-nigeria:hover { background: var(--orange); color: #fff; }
 .map-search-shell { position: relative; display: flex; align-items: center; }
 #mapSearchInput {
 border: 2px solid var(--ink); background: #fff8ea; color: var(--ink);
@@ -277,7 +284,8 @@ border-radius: 9px; cursor: pointer; font-family: inherit;
       <div class="map-card-row">
         <button id="mapDropBtn" class="map-pill drop" type="button">🪂 Drop here</button>
         <button id="mapNavBtn" class="map-pill" type="button">🧭 Navigate here</button>
-        <button id="mapAllNigeriaBtn" class="map-pill subtle" type="button">All Nigeria</button>
+        <button id="mapGlobeBtn" class="map-pill subtle" type="button">🌍 Africa Globe</button>
+        <button id="mapAllNigeriaBtn" class="map-pill subtle" type="button">🇳🇬 All Nigeria</button>
         <button id="mapCenterBtn" class="map-pill subtle" type="button">Back to you</button>
         <button id="mapEarlierBtn" class="map-pill subtle" type="button">Earlier</button>
         <button id="mapGoldenBtn" class="map-pill subtle" type="button">Golden Hour</button>
