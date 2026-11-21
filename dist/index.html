@@ -182,17 +182,75 @@ border-radius: 9px; cursor: pointer; font-family: inherit;
       background: #2e8eff; border: 2.5px solid #fff;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); pointer-events: none;
     }
+
+    /* Charlie-style Floating Calendar, Seasons & Time-of-Day Control Drawer */
+    #weatherToggleBtn {
+      position: fixed; top: 12px; right: 265px;
+      padding: 7px 14px; background: rgba(244, 235, 217, 0.94); color: var(--ink);
+      border: 2px solid var(--ink); border-radius: 999px;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28); z-index: 7;
+    }
+    #weatherToggleBtn:hover { background: var(--gold); }
+    #weatherDrawer {
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+      width: 390px; max-width: calc(100vw - 24px);
+      background: rgba(244, 235, 217, 0.96); color: var(--ink);
+      border: 2.5px solid var(--ink); border-radius: 16px; padding: 14px 16px;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36); z-index: 8;
+      display: flex; flex-direction: column; gap: 11px;
+    }
+    #weatherDrawer[hidden] { display: none; }
+    .wd-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .wd-label { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #474d52; }
+    .wd-val { font-size: 12px; font-weight: 800; color: var(--ink); }
+    .wd-slider { width: 100%; accent-color: var(--orange); cursor: pointer; }
+    .wd-months { display: flex; justify-content: space-between; font-size: 9px; font-weight: 700; color: #5b6268; margin-top: -6px; }
+    .wd-pill {
+      flex: 1; border: 2px solid var(--ink); background: #fff8ea; color: var(--ink);
+      padding: 6px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      cursor: pointer; white-space: nowrap; text-align: center;
+    }
+    .wd-pill:hover { background: #ebe0c9; }
+    .wd-pill.active { background: var(--orange); color: #fff; }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
   <div id="budgetHud">Booting Great Wide Naija…</div>
+  <button id="weatherToggleBtn" type="button" title="Click or press G for Calendar, Seasons & Time Settings">☀️ Mar · Sunny · 17:30 (G)</button>
+  <div id="weatherDrawer" hidden>
+    <div>
+      <div class="wd-row"><span class="wd-label">Calendar Month (Rewind Seasons)</span><span id="weatherMonthLabel" class="wd-val">Mar · Sunny Season</span></div>
+      <input id="weatherMonthSlider" class="wd-slider" type="range" min="1" max="12" step="1" value="3" />
+      <div class="wd-months"><span>Jan❄</span><span>Feb</span><span>Mar☀</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug🌧</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec🌫</span></div>
+    </div>
+    <div class="wd-row">
+      <button class="wd-pill active" type="button" data-season="sunny">☀️ Sunny</button>
+      <button class="wd-pill" type="button" data-season="harmattan">🌫️ Harmattan</button>
+      <button class="wd-pill" type="button" data-season="rainy">🌧️ Rainy</button>
+      <button class="wd-pill" type="button" data-season="snow">❄️ Snow</button>
+    </div>
+    <div>
+      <div class="wd-row"><span class="wd-label">Time of Day</span><span id="weatherHourLabel" class="wd-val">17:30</span></div>
+      <input id="weatherHourSlider" class="wd-slider" type="range" min="0" max="23.95" step="0.05" value="17.5" />
+    </div>
+    <div class="wd-row">
+      <button class="wd-pill" type="button" data-hour="6">🌅 Dawn</button>
+      <button class="wd-pill" type="button" data-hour="13">☀️ Noon</button>
+      <button class="wd-pill" type="button" data-hour="golden">🌇 Golden</button>
+      <button class="wd-pill" type="button" data-hour="21">🌙 Night</button>
+      <button id="weatherPlayBtn" class="wd-pill" type="button">▶ Cycle</button>
+    </div>
+  </div>
   <button id="viewBadge" type="button" title="Click or press M to open Nigeria Overview Map">VIEW: THIRD PERSON (V) · MAP (M)</button>
   <div id="aerialHud" hidden>ALT 340 m · FREEFALL</div>
   <div id="waypointHud" hidden></div>
   <div id="interactPrompt" hidden>Press E · Interact</div>
   <div id="interactToast" hidden></div>
-  <div id="controlsHint">WASD: Move/Steer · F: Power-Boost Flight (Shift: Sonic Boost · Space/C: Climb/Dive) · Q: Wingsuit · M: Nigeria 36-State Map · E: Vehicle/Interact · V: TP/FP</div>
+  <div id="controlsHint">WASD: Move · F: Power-Boost Flight (Shift: Boost) · G: Calendar &amp; Seasons · H: Cycle Weather · M: Nigeria Map · E: Vehicle/Interact · V: TP/FP</div>
 
   <div id="mapOverlay" hidden>
     <div id="mapContainer"></div>

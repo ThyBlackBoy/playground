@@ -9,7 +9,7 @@ import { nigeriaBiomeAt } from './geo.mjs';
 const TUFT_COUNT = 2200; // 2,200 3-blade tufts = 19,800 tris, 1 draw call
 const PATCH_RADIUS = 62;
 const RECENTER_DIST = 24;
-const SLICE_BATCH = 280; // Time-sliced repopulation so walking never spikes > 50 ms
+const SLICE_BATCH = 110; // Time-sliced repopulation so walking never spikes > 50 ms
 
 const _dummy = new THREE.Object3D();
 const _col = new THREE.Color();
@@ -191,8 +191,9 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
     stepSlice(TUFT_COUNT);
   }
 
-  function update(dt, focusPos, isAerial = false) {
+  function update(dt, focusPos, isAerial = false, windStrength = 0.24) {
     windUniforms.uTime.value += dt;
+    windUniforms.uWind.value = windStrength;
     if (isAerial) {
       mesh.visible = false;
       return;

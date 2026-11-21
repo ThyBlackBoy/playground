@@ -7,7 +7,7 @@ const MOVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT', 'KeyM', 'KeyQ',
-  'KeyF', 'KeyC', 'ControlLeft', 'ControlRight'
+  'KeyF', 'KeyC', 'ControlLeft', 'ControlRight', 'KeyG', 'KeyH', 'BracketLeft', 'BracketRight'
 ]);
 
 export function createInput({ target = window, canvas = null } = {}) {
@@ -25,6 +25,9 @@ export function createInput({ target = window, canvas = null } = {}) {
     wingsuitTogglePending: false,
     chuteTogglePending: false,
     flyTogglePending: false,
+    weatherPanelPending: false,
+    weatherCyclePending: false,
+    timeScrubDir: 0,
     lookDeltaX: 0,
     lookDeltaY: 0
   };
@@ -43,9 +46,11 @@ export function createInput({ target = window, canvas = null } = {}) {
     state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight');
     state.jump = pressed.has('Space');
     state.descend = pressed.has('KeyC') || pressed.has('ControlLeft') || pressed.has('ControlRight');
+    state.timeScrubDir = (pressed.has('BracketRight') ? 1 : 0) - (pressed.has('BracketLeft') ? 1 : 0);
   }
 
   function onKeyDown(e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (MOVE_KEYS.has(e.code)) e.preventDefault();
     if (!e.repeat) {
       if (e.code === 'KeyV') state.toggleViewPending = true;
@@ -58,6 +63,8 @@ export function createInput({ target = window, canvas = null } = {}) {
       }
       if (e.code === 'Space') state.chuteTogglePending = true;
       if (e.code === 'KeyF') state.flyTogglePending = true;
+      if (e.code === 'KeyG') state.weatherPanelPending = true;
+      if (e.code === 'KeyH') state.weatherCyclePending = true;
     }
     pressed.add(e.code);
     recomputeAxes();
@@ -130,6 +137,16 @@ export function createInput({ target = window, canvas = null } = {}) {
     consumeFlyToggle() {
       const v = state.flyTogglePending;
       state.flyTogglePending = false;
+      return v;
+    },
+    consumeWeatherPanelToggle() {
+      const v = state.weatherPanelPending;
+      state.weatherPanelPending = false;
+      return v;
+    },
+    consumeWeatherCycle() {
+      const v = state.weatherCyclePending;
+      state.weatherCyclePending = false;
       return v;
     },
     consumeMapToggle() {

@@ -208,12 +208,13 @@ export function createWorldMap({
     const hh = Math.floor(time.state.hour);
     const mm = Math.floor((time.state.hour - hh) * 60);
     const clock = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    const seasonName = (time.state.season || 'sunny').replace(/^./, (c) => c.toUpperCase());
     titleEl.textContent = selected.name;
     metaEl.textContent =
       `${selected.region} · ${selected.lat.toFixed(4)}°N, ${selected.lng.toFixed(4)}°E · ` +
-      `${distLabel} away · ${clock} · ${time.state.harmattan ? 'Harmattan Haze' : 'Golden Sky'}`;
+      `${distLabel} away · ${time.state.monthName || 'Mar'} · ${clock} · ${seasonName}`;
     if (weatherBtn) {
-      weatherBtn.textContent = time.state.harmattan ? 'Weather: Harmattan' : 'Weather: Clear';
+      weatherBtn.textContent = `Season: ${time.state.monthName || 'Mar'} (${seasonName})`;
     }
   }
 

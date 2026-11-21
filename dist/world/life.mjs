@@ -171,9 +171,13 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
   seedSandbox();
 
   let clock = 0;
+  let frameTick = 0;
 
   function update(dt, focusPos) {
     clock += dt;
+    frameTick++;
+    // Throttle ambient matrix upload to every 2nd frame (~30 Hz) to save 50% CPU during cell streaming
+    if (dt > 0 && (frameTick & 1) === 1) return;
 
     // 1. Update moving yellow Danfos (back-and-forth street loop)
     for (let i = 0; i < DANFO_COUNT; i++) {

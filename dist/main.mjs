@@ -12,6 +12,7 @@ import { createLiveNigeriaTiles } from './world/live-tiles.mjs';
 import { createWaypointBeacon } from './world/waypoint.mjs';
 import { localToLatLng } from './world/geo.mjs';
 import { createSky } from './world/sky.mjs';
+import { createWeatherSystem } from './world/weather.mjs';
 import { createWindGrass } from './world/grass.mjs';
 import { createWorldCells } from './world/cells.mjs';
 import { createLagosStreet } from './world/props/street.mjs';
@@ -23,6 +24,7 @@ import { createLocomotion } from './char/locomotion.mjs';
 import { createAerialController } from './char/aerial.mjs';
 import { createCameraRig } from './camera/rig.mjs';
 import { createHud } from './ui/hud.mjs';
+import { createWeatherPanel } from './ui/weather-panel.mjs';
 import { createWorldMap } from './ui/map.mjs';
 import { INTERACT_VEHICLE_RADIUS } from './vehicles/vehicle.mjs';
 import { createDanfo } from './vehicles/danfo.mjs';
@@ -54,6 +56,7 @@ const rawTerrain = createTerrain(SEED);
 const terrain = createElevationService(rawTerrain);
 
 const sky = createSky({ scene, renderer });
+const weather = createWeatherSystem({ scene });
 // Camera-only occluders (tree canopies) shared by the world builder and the chase rig, so
 // the third-person camera pulls in through foliage instead of burrowing inside it.
 const activeOccluders = [];
@@ -65,6 +68,12 @@ const cells = createWorldCells({
 });
 const liveTiles = createLiveNigeriaTiles({ scene, elevation: terrain });
 const hud = createHud();
+const weatherPanel = createWeatherPanel({
+  time,
+  onChanged: () => {
+    sky.update(0, time.state, loco.root.position);
+  }
+});
 
 // Sky-pillar waypoint beacon + ground route ribbon for map navigation (§4 polish pass).
 const beacon = createWaypointBeacon({ scene, terrain });
@@ -299,8 +308,10 @@ const worldMap = createWorldMap({
     sky.update(0, time.state, loco.root.position);
   },
   onHarmattanToggle: () => {
-    time.setHarmattan(!time.state.harmattan);
+    const next = time.cycleSeason();
     sky.update(0, time.state, loco.root.position);
+    weatherPanel.syncUi();
+    hud.showToast(`Season: ${time.state.monthName} · ${next.toUpperCase()}`);
   }
 });
 
@@ -333,6 +344,17 @@ function activeInteractable() {
 function stepSimulation(dt) {
   if (input.consumeMapToggle()) {
     worldMap.toggle();
+  }
+  if (input.consumeWeatherPanelToggle()) {
+    weatherPanel.toggle();
+  }
+  if (input.consumeWeatherCycle()) {
+    const next = time.cycleSeason();
+    weatherPanel.syncUi();
+    hud.showToast(`Season: ${time.state.monthName} · ${next.toUpperCase()}`);
+  }
+  if (input.state.timeScrubDir !== 0) {
+    time.setHour(time.getHour() + input.state.timeScrubDir * dt * 4.5);
   }
   if (worldMap.isOpen()) {
     worldMap.update(dt, loco.root.position, camRig.state.yaw);
@@ -487,8 +509,10 @@ function stepSimulation(dt) {
     zuma.update(dt, focusPos);
   }
   sky.update(dt, time.state, focusPos);
+  weather.update(dt, focusPos, time.state);
   life.update(dt, focusPos);
-  windGrass.update(dt, focusPos, aerial.state.active);
+  windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
+  weatherPanel.update();
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
   _hudState.activePrompt = activeInteractable();
