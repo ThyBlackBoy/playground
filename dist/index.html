@@ -139,6 +139,34 @@
       background: var(--gold); color: var(--ink); border-color: var(--ink);
       transform: scale(1.08);
     }
+.map-search-shell { position: relative; display: flex; align-items: center; }
+#mapSearchInput {
+border: 2px solid var(--ink); background: #fff8ea; color: var(--ink);
+padding: 5px 12px 5px 30px; border-radius: 999px; font-size: 12px; font-weight: 700;
+outline: none; width: 205px; font-family: inherit; transition: width 140ms ease;
+}
+#mapSearchInput::placeholder { color: #8b8377; font-weight: 600; }
+#mapSearchInput:focus { width: 265px; background: #fff; }
+.map-search-glass {
+position: absolute; left: 10px; font-size: 12px;
+pointer-events: none; opacity: 0.75;
+}
+.map-search-results {
+position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: 300px;
+background: var(--parchment); border: 2.5px solid var(--ink); border-radius: 14px;
+padding: 5px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto;
+}
+.map-search-results[hidden] { display: none; }
+.map-search-hit {
+display: flex; flex-direction: column; gap: 1px; text-align: left;
+border: none; background: transparent; color: var(--ink); padding: 7px 10px;
+border-radius: 9px; cursor: pointer; font-family: inherit;
+}
+.map-search-hit.active, .map-search-hit:hover { background: var(--gold); }
+.map-search-hit .hit-name { font-size: 12.5px; font-weight: 800; }
+.map-search-hit .hit-hint { font-size: 10.5px; font-weight: 600; color: #5b554b; }
+.map-search-empty { padding: 9px 10px; font-size: 11.5px; font-weight: 700; color: #5b554b; }
     .map-state-select {
       border: 2px solid var(--ink); background: #fff8ea; color: var(--ink);
       padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
@@ -171,6 +199,11 @@
     <canvas id="mapFallbackCanvas" hidden></canvas>
     <div class="map-top-bar">
       <span class="map-brand">GREAT WIDE NAIJA · 36 STATES + FCT</span>
+<span class="map-search-shell">
+<span class="map-search-glass">🔎</span>
+<input id="mapSearchInput" type="search" placeholder="Search place, state, capital..." autocomplete="off" spellcheck="false" aria-label="Search Nigeria places, states and capitals" />
+<div id="mapSearchResults" class="map-search-results" hidden></div>
+</span>
       <select id="mapStateSelect" class="map-state-select" title="Jump to any of Nigeria's 36 States + FCT">
         <option value="">All 36 States + FCT (37)…</option>
       </select>

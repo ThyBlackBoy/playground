@@ -7,3 +7,7 @@ node_modules/
 /shots/
 tests/.shots/
 *.log
+
+# Local screenshot sweeps and throwaway probes
+.swoop/
+tests/.probe-*.mjs

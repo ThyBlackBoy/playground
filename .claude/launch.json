@@ -1,0 +1,10 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gwn",
+      "url": "http://127.0.0.1:8801",
+      "port": 8801
+    }
+  ]
+}
