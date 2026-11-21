@@ -16,6 +16,13 @@ import { latLngToTile, tileToBounds, latLngToLocal, localToLatLng, nigeriaBiomeA
 import { decodeMvt } from './mvt.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import {
+  getBuildingFacadeTexture,
+  getRoofTexture,
+  getRoadTexture,
+  applyBuildingBoxUVs,
+  applyRoadBoxUVs
+} from './textures.mjs';
 
 const MVT_ZOOM = 14;
 const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
@@ -53,11 +60,11 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   group.visible = false;
   scene.add(group);
 
-  // Reuse existing cached toon/rim materials (0 extra materials above budget!)
+  // Reuse existing cached toon/rim materials with procedural Nigerian facade/roof/road textures
   const terrainMat = createToonRimMaterial('terrain', { color: 0xffffff, vertexColors: true, rimAlpha: 0.35 });
-  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48 });
-  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55 });
-  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25 });
+  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48, map: getBuildingFacadeTexture() });
+  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55, map: getRoofTexture() });
+  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -2;
   const waterMat = createToonRimMaterial('vehGlass', { color: PALETTE.waterSurface, rimAlpha: 0.22 });
@@ -209,20 +216,17 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         const c = candidates[i];
         const gy = elevation.height(c.cx, c.cz);
         const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : 4.5 + ((i * 7) % 5) * 1.4));
-        const box = new THREE.BoxGeometry(c.w, h, c.d);
-        box.deleteAttribute('uv');
+        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
         box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
         wallGeos.push(paintGeo(box, WALL_PALETTE[i % WALL_PALETTE.length]));
 
-        // Flat parapet roof for tall buildings, pitched roof for houses
+        // Flat parapet roof for tall buildings, pitched corrugated roof for houses
         if (h > 9.5) {
           const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
-          cap.deleteAttribute('uv');
           cap.translate(c.cx, gy + h - 0.15, c.cz);
           roofGeos.push(paintGeo(cap, ROOF_PALETTE[i % ROOF_PALETTE.length]));
         } else {
           const roof = new THREE.ConeGeometry(Math.hypot(c.w, c.d) * 0.54, 1.3, 4);
-          roof.deleteAttribute('uv');
           roof.rotateY(Math.PI * 0.25);
           roof.translate(c.cx, gy + h + 0.25, c.cz);
           roofGeos.push(paintGeo(roof, ROOF_PALETTE[i % ROOF_PALETTE.length]));
@@ -276,8 +280,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
             const yaw = Math.atan2(p2.x - p1.x, p2.z - p1.z);
             const my = Math.max(elevation.height(p1.x, p1.z), elevation.height(mx, mz), elevation.height(p2.x, p2.z)) + lift;
 
-            const seg = new THREE.BoxGeometry(rw, isBridge ? 1.1 : 0.85, len + 0.9);
-            seg.deleteAttribute('uv');
+            const seg = applyRoadBoxUVs(new THREE.BoxGeometry(rw, isBridge ? 1.1 : 0.85, len + 0.9), len + 0.9);
             seg.rotateY(yaw);
             seg.translate(mx, my - 0.35, mz);
             roadGeos.push(paintGeo(seg, isBridge ? PALETTE.concrete : PALETTE.asphaltWarm));

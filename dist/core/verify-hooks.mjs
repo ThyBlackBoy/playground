@@ -20,6 +20,7 @@ export function installVerifyHooks({
   debug,
   terrain,
   sky,
+  windGrass,
   cells,
   street,
   zuma,
@@ -427,7 +428,10 @@ export function installVerifyHooks({
         cells.primeAround(v.pos.x, v.pos.z);
         time.setHarmattan(v.harmattan);
         time.setHour(v.hour);
+        sky.resetCloudDrift?.();
         sky.update(0, time.state, loco.root.position);
+        windGrass?.resetVisualPhase?.();
+        windGrass?.update(0, loco.root.position, true);
         aerial.update(1 / 60, { forward: 0.4, right: v.bank ? -0.6 : 0 });
         camRig.snapAerialImmediate(loco.root.position, aerial.state);
         rendererCore.update();
@@ -467,7 +471,11 @@ export function installVerifyHooks({
       time.setHour(v.hour);
       cells.primeAround(wx, wz);
       street.update(0, loco.root.position);
+      sky.resetCloudDrift?.();
       sky.update(0, time.state, loco.root.position);
+      windGrass?.resetVisualPhase?.();
+      windGrass?.populateAround(wx, wz);
+      windGrass?.update(0, loco.root.position, false);
       loco.update(1 / 60, { forward: 0, right: 0, run: false, jump: false }, camRig.state.yaw);
       camRig.snapImmediate(loco.root.position, loco.state);
       rendererCore.update();

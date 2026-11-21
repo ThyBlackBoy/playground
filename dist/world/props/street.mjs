@@ -11,6 +11,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STREET_ANCHOR, STREET_OSM_OFFSET } from '../cell-builder.mjs';
 import { hash3, mulberry32 } from '../terrain.mjs';
 import { PALETTE, createToonRimMaterial } from '../../core/renderer.mjs';
+import {
+  getBuildingFacadeTexture,
+  getRoofTexture,
+  getRoadTexture,
+  applyBuildingBoxUVs,
+  applyRoadBoxUVs
+} from '../textures.mjs';
 
 const STREET_RADIUS = 145;
 const INTERACT_RADIUS = 2.6;
@@ -81,13 +88,11 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
     const roofColor = ROOF_COLORS[bIndex % ROOF_COLORS.length];
     bIndex++;
 
-    const boxGeo = new THREE.BoxGeometry(w, h, d);
-    boxGeo.deleteAttribute('uv');
+    const boxGeo = applyBuildingBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d);
     boxGeo.translate(cx, groundY + h * 0.5 - 0.35, cz);
     wallGeos.push(colorAttrForGeo(boxGeo, wallColor));
 
     const roofGeo = new THREE.ConeGeometry(Math.hypot(w, d) * 0.56, 1.35, 4);
-    roofGeo.deleteAttribute('uv');
     roofGeo.rotateY(Math.PI * 0.25);
     roofGeo.translate(cx, groundY + h + 0.32, cz);
     roofGeos.push(colorAttrForGeo(roofGeo, roofColor));
@@ -119,8 +124,7 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
       const rw = Math.min(9.5, Math.max(5.5, r.w || 7.5));
       const my = Math.max(terrain.height(x1, z1), terrain.height(mx, mz), terrain.height(x2, z2)) + 0.14;
 
-      const segGeo = new THREE.BoxGeometry(rw, 0.24, len + 0.6);
-      segGeo.deleteAttribute('uv');
+      const segGeo = applyRoadBoxUVs(new THREE.BoxGeometry(rw, 0.24, len + 0.6), len + 0.6);
       segGeo.rotateY(yaw);
       segGeo.translate(mx, my - 0.1, mz);
       roadGeos.push(colorAttrForGeo(segGeo, PALETTE.asphaltWarm));
@@ -129,9 +133,9 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
     }
   }
 
-  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48 });
-  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55 });
-  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25 });
+  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48, map: getBuildingFacadeTexture() });
+  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55, map: getRoofTexture() });
+  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });
 
   if (wallGeos.length > 0) {
     const mergedWalls = mergeGeometries(wallGeos, false);

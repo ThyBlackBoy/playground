@@ -4,6 +4,7 @@
 // Pre-allocates all scratch vectors at module scope so the frame loop allocates zero garbage (§16).
 
 import * as THREE from 'three';
+import { PALETTE } from '../core/renderer.mjs';
 
 export const WALK_SPEED = 1.45;
 export const RUN_SPEED = 4.4;
@@ -19,10 +20,14 @@ export const COYOTE_TIME = 0.14;
 export const JUMP_BUFFER = 0.16;
 export const IK_SOLVE_WEIGHT = 0.85;
 export const IK_MAX_CORRECTION = 0.42;
+const UPPER_LEG_LEN = 0.44;
+const LOWER_LEG_LEN = 0.44;
+const DUST_POOL_SIZE = 24;
 
 const _footL = new THREE.Vector3();
 const _footR = new THREE.Vector3();
 const _groundNormal = [0, 1, 0];
+const _dustDummy = new THREE.Object3D();
 
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 const clamp = THREE.MathUtils.clamp;
@@ -31,10 +36,104 @@ const smoothstep = (e0, e1, x) => {
   return t * t * (3 - 2 * t);
 };
 
-export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
+/** Analytical 2-bone leg bend (law of cosines) for a vertical foot lift `lift` in meters. */
+function solveTwoBoneLegAngles(lift) {
+  const full = UPPER_LEG_LEN + LOWER_LEG_LEN;
+  const targetDist = clamp(full - lift, 0.24, full - 0.002);
+  const cosHip = clamp(
+    (UPPER_LEG_LEN * UPPER_LEG_LEN + targetDist * targetDist - LOWER_LEG_LEN * LOWER_LEG_LEN) /
+    (2 * UPPER_LEG_LEN * targetDist),
+    -1,
+    1
+  );
+  const cosKnee = clamp(
+    (UPPER_LEG_LEN * UPPER_LEG_LEN + LOWER_LEG_LEN * LOWER_LEG_LEN - targetDist * targetDist) /
+    (2 * UPPER_LEG_LEN * LOWER_LEG_LEN),
+    -1,
+    1
+  );
+  const hipBend = Math.acos(cosHip);
+  const kneeBend = Math.PI - Math.acos(cosKnee);
+  return { hipBend, kneeBend };
+}
+
+export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = null }) {
   const root = new THREE.Group();
   root.position.set(spawn.x, spawn.y, spawn.z);
   root.add(rig.model);
+
+  // Lightweight instanced footstep & landing dust puff pool (1 draw call, zero per-frame alloc)
+  let dustInst = null;
+  const dustParticles = [];
+  let dustCursor = 0;
+  let stepDustTimer = 0;
+  let breathClock = 0;
+  if (scene) {
+    const dustGeo = new THREE.IcosahedronGeometry(0.16, 1);
+    const dustMat = new THREE.MeshBasicMaterial({
+      color: PALETTE.earthDry,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false
+    });
+    dustInst = new THREE.InstancedMesh(dustGeo, dustMat, DUST_POOL_SIZE);
+    dustInst.castShadow = false;
+    dustInst.receiveShadow = false;
+    dustInst.frustumCulled = false;
+    for (let i = 0; i < DUST_POOL_SIZE; i++) {
+      dustParticles.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 0.5 });
+      _dustDummy.position.set(0, -999, 0);
+      _dustDummy.scale.setScalar(0.001);
+      _dustDummy.updateMatrix();
+      dustInst.setMatrixAt(i, _dustDummy.matrix);
+    }
+    dustInst.instanceMatrix.needsUpdate = true;
+    scene.add(dustInst);
+  }
+
+  function spawnDust(x, y, z, vx, vy, vz, life = 0.48) {
+    if (!dustInst) return;
+    const p = dustParticles[dustCursor];
+    dustCursor = (dustCursor + 1) % DUST_POOL_SIZE;
+    p.x = x; p.y = y + 0.08; p.z = z;
+    p.vx = vx; p.vy = vy; p.vz = vz;
+    p.age = 0; p.life = life;
+  }
+
+  function emitLandingBurst(x, y, z, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + (dustCursor * 0.5);
+      spawnDust(x + Math.cos(a) * 0.25, y, z + Math.sin(a) * 0.25, Math.cos(a) * 1.4, 0.75, Math.sin(a) * 1.4, 0.55);
+    }
+  }
+
+  function updateDust(dt) {
+    if (!dustInst) return;
+    let dirty = false;
+    for (let i = 0; i < DUST_POOL_SIZE; i++) {
+      const p = dustParticles[i];
+      if (p.age >= p.life) continue;
+      p.age += dt;
+      dirty = true;
+      if (p.age >= p.life) {
+        _dustDummy.position.set(0, -999, 0);
+        _dustDummy.scale.setScalar(0.001);
+      } else {
+        const t = p.age / p.life;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.vx *= 0.94;
+        p.vz *= 0.94;
+        const s = (0.55 + t * 1.35) * (1 - t);
+        _dustDummy.position.set(p.x, p.y, p.z);
+        _dustDummy.scale.setScalar(Math.max(0.01, s));
+      }
+      _dustDummy.updateMatrix();
+      dustInst.setMatrixAt(i, _dustDummy.matrix);
+    }
+    if (dirty) dustInst.instanceMatrix.needsUpdate = true;
+  }
 
   const mixer = new THREE.AnimationMixer(rig.model);
   const actions = {};
@@ -218,6 +317,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
         state.landDip = Math.max(state.landDip, impact * 0.06);
         state.landTimer = 0.22;
         actions.JumpLand?.reset().play();
+        if (impact > 0.25) emitLandingBurst(root.position.x, groundY, root.position.z, 5);
       }
     } else {
       root.position.y = groundY;
@@ -282,20 +382,33 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
     state.lean = expSpring(state.lean, wantLean, 10.0, safeDt);
     rig.model.rotation.z = state.lean;
 
-    // Forward sprint lean + turn anticipation (head leads hips)
-    const wantPitch = clamp((s / SPRINT_SPEED) * 0.26 + accel * 0.016 + state.landDip * 2.2, -0.08, 0.34);
+    // Forward sprint lean, braking counter-lean, subtle idle breathing & turn anticipation
+    const brakeLean = accel < -6.5 && s > 1.5 ? clamp((accel + 6.5) * 0.02, -0.14, 0) : 0;
+    const wantPitch = clamp((s / SPRINT_SPEED) * 0.26 + accel * 0.016 + brakeLean + state.landDip * 2.2, -0.14, 0.34);
     state.pitchLean = expSpring(state.pitchLean, wantPitch, 9.5, safeDt);
+    breathClock += safeDt;
+    const breath = state.grounded && s < 0.35 ? Math.sin(breathClock * 2.2) * 0.022 : 0;
     if (bones.spine) bones.spine.rotation.x += state.pitchLean * 0.52;
-    if (bones.spine1) bones.spine1.rotation.x += state.pitchLean * 0.48;
+    if (bones.spine1) bones.spine1.rotation.x += state.pitchLean * 0.48 + breath;
 
     const wantLook = clamp(turnDiff * 0.68, -0.48, 0.48);
     state.turnAnticipation = expSpring(state.turnAnticipation, wantLook, 11.0, safeDt);
     if (bones.head) bones.head.rotation.y += state.turnAnticipation * 0.72;
     if (bones.spine2) bones.spine2.rotation.y += state.turnAnticipation * 0.32;
 
-    // Two-bone Foot IK + Hip-pivot foot pinning (§6.3):
+    // Sprint / braking footstep dust puffs
+    if (state.grounded && s > 3.6) {
+      stepDustTimer -= safeDt;
+      if (stepDustTimer <= 0) {
+        stepDustTimer = s > 5.5 ? 0.16 : 0.24;
+        spawnDust(root.position.x, groundY, root.position.z, -state.vel.x * 0.12, 0.45, -state.vel.z * 0.12, 0.42);
+      }
+    }
+    updateDust(safeDt);
+
+    // Analytical Two-Bone Leg IK (Law of Cosines) + Hip-pivot foot pinning (§6.3):
     // Sample heightfield directly under each foot, clamp ankle correction to ±0.42 m,
-    // blend by grounded with solve weight 0.85, and flex knee/hip on the higher foot.
+    // blend by grounded with solve weight 0.85, and solve both thigh (UpLeg) & knee (Leg).
     if (state.grounded && bones.leftToe && bones.rightToe) {
       rig.model.position.y = 0;
       rig.model.updateMatrixWorld(true);
@@ -310,11 +423,19 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
       state.ikLeftOffset = expSpring(state.ikLeftOffset, corrL, 16.0, safeDt);
       state.ikRightOffset = expSpring(state.ikRightOffset, corrR, 16.0, safeDt);
 
-      // Apply two-bone knee/thigh flex on the uphill leg so the foot plants on the slope
-      const flexL = Math.max(0, state.ikLeftOffset - state.ikRightOffset);
-      const flexR = Math.max(0, state.ikRightOffset - state.ikLeftOffset);
-      if (bones.leftLeg) bones.leftLeg.rotation.x += flexL * 1.15;
-      if (bones.rightLeg) bones.rightLeg.rotation.x += flexR * 1.15;
+      // Analytical 2-bone thigh + knee bend on the uphill leg so the foot plants flush on slopes
+      const liftL = Math.max(0, state.ikLeftOffset - state.ikRightOffset);
+      const liftR = Math.max(0, state.ikRightOffset - state.ikLeftOffset);
+      if (liftL > 0.015) {
+        const angL = solveTwoBoneLegAngles(liftL);
+        if (bones.leftUpLeg) bones.leftUpLeg.rotation.x -= angL.hipBend * 0.65;
+        if (bones.leftLeg) bones.leftLeg.rotation.x += angL.kneeBend * 0.65;
+      }
+      if (liftR > 0.015) {
+        const angR = solveTwoBoneLegAngles(liftR);
+        if (bones.rightUpLeg) bones.rightUpLeg.rotation.x -= angR.hipBend * 0.65;
+        if (bones.rightLeg) bones.rightLeg.rotation.x += angR.kneeBend * 0.65;
+      }
 
       const lowestFootRel = Math.min(_footL.y - hL, _footR.y - hR);
       const desiredPin = clamp(0.012 - lowestFootRel, -0.14, 0.14) - state.landDip * 1.5;
@@ -345,10 +466,16 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [] }) {
     state,
     root,
     model: rig.model,
+    emitLandingBurst,
     update,
     updateSeated,
     dispose() {
       mixer.stopAllAction();
+      if (dustInst) {
+        dustInst.geometry.dispose();
+        dustInst.material.dispose();
+        scene?.remove(dustInst);
+      }
     }
   };
 }

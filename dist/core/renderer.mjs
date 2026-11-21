@@ -64,16 +64,18 @@ export function createToonRimMaterial(key, {
   rimColor = PALETTE.rimInk,
   rimAlpha = 0.55,
   vertexColors = false,
-  flatShading = false
+  flatShading = false,
+  map = null
 } = {}) {
-  const cacheKey = `${key}:${color}:${rimColor}:${rimAlpha}:${vertexColors}:${flatShading}`;
+  const cacheKey = `${key}:${color}:${rimColor}:${rimAlpha}:${vertexColors}:${flatShading}:${map ? map.uuid : ''}`;
   if (materialCache.has(cacheKey)) return materialCache.get(cacheKey);
 
   const mat = new THREE.MeshToonMaterial({
     color,
     gradientMap: getToonGradientMap(),
     vertexColors,
-    flatShading
+    flatShading,
+    map
   });
 
   const rimVec = new THREE.Color(rimColor);
@@ -94,7 +96,7 @@ export function createToonRimMaterial(key, {
        #include <dithering_fragment>`
     );
   };
-  mat.customProgramCacheKey = () => `toon-rim-${rimAlpha}`;
+  mat.customProgramCacheKey = () => `toon-rim-${rimAlpha}-${map ? 'map' : 'nomap'}`;
 
   materialCache.set(cacheKey, mat);
   return mat;

@@ -1,0 +1,284 @@
+// Procedural painterly canvas textures for Nigerian architecture, roofs & roads.
+//
+// Zero external image fetches, deterministic, cached once, and designed to multiply
+// cleanly with vertex colors inside MeshToonMaterial (stays within ≤ 28 materials budget).
+
+import * as THREE from 'three';
+
+let _facadeTex = null;
+let _roofTex = null;
+let _roadTex = null;
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+/**
+ * Painterly sunlit Nigerian architectural facade (4 stories tall, 4 bays wide):
+ *   - Subtle warm stucco plaster brush grain (near-white so vertex colors tint cleanly)
+ *   - Crisp horizontal floor-slab cornice bands & vertical pilasters
+ *   - Recessed dark-framed windows with warm golden interior bounce + sky reflection
+ *   - Ground-floor shopfront band with recessed display glass & warm awning stripe
+ */
+export function getBuildingFacadeTexture() {
+  if (_facadeTex) return _facadeTex;
+  const W = 512, H = 512;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  // Warm off-white plaster base (multiplies cleanly with WALL_PALETTE vertex colors)
+  ctx.fillStyle = '#f3eee5';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle horizontal painterly stucco strokes
+  for (let i = 0; i < 180; i++) {
+    const y = ((i * 73) % H);
+    const x = ((i * 137) % W);
+    const len = 40 + (i % 7) * 22;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(210, 198, 178, 0.22)' : 'rgba(255, 252, 245, 0.25)';
+    ctx.fillRect(x, y, len, 3);
+  }
+
+  const stories = 4;
+  const cols = 4;
+  const storyH = H / stories;
+  const colW = W / cols;
+
+  for (let row = 0; row < stories; row++) {
+    const sy = row * storyH;
+
+    // Horizontal floor slab cornice ledge + soft underside shadow
+    ctx.fillStyle = '#ded6c8';
+    ctx.fillRect(0, sy, W, 8);
+    ctx.fillStyle = 'rgba(70, 58, 45, 0.16)';
+    ctx.fillRect(0, sy + 8, W, 6);
+
+    const isGroundFloor = row === stories - 1;
+
+    for (let col = 0; col < cols; col++) {
+      const sx = col * colW;
+
+      // Vertical pilaster rib between bays
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.38)';
+      ctx.fillRect(sx, sy + 8, 6, storyH - 8);
+      ctx.fillStyle = 'rgba(80, 68, 52, 0.10)';
+      ctx.fillRect(sx + 6, sy + 8, 4, storyH - 8);
+
+      if (isGroundFloor) {
+        // Ground-floor Nigerian storefront / arcade opening
+        const wx = sx + 14;
+        const wy = sy + 24;
+        const ww = colW - 28;
+        const wh = storyH - 28;
+
+        // Warm recessed shop interior
+        const shopGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+        shopGrad.addColorStop(0, '#3a424a');
+        shopGrad.addColorStop(0.45, '#594b3b');
+        shopGrad.addColorStop(1, '#c9934c');
+        ctx.fillStyle = shopGrad;
+        ctx.fillRect(wx, wy, ww, wh);
+
+        // Mullion frame
+        ctx.strokeStyle = '#332e2a';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(wx, wy, ww, wh);
+        ctx.beginPath();
+        ctx.moveTo(wx + ww * 0.5, wy);
+        ctx.lineTo(wx + ww * 0.5, wy + wh);
+        ctx.stroke();
+
+        // Striped awning canopy over storefront
+        ctx.fillStyle = col % 2 === 0 ? '#c95c34' : '#2f7a6a';
+        ctx.fillRect(wx - 4, wy - 12, ww + 8, 14);
+        ctx.fillStyle = 'rgba(255, 244, 214, 0.35)';
+        for (let s = 0; s < ww + 8; s += 14) {
+          ctx.fillRect(wx - 4 + s, wy - 12, 6, 14);
+        }
+      } else {
+        // Upper story recessed window
+        const wx = sx + 24;
+        const wy = sy + 26;
+        const ww = colW - 48;
+        const wh = storyH - 46;
+
+        // Outer recess shadow
+        ctx.fillStyle = 'rgba(38, 34, 30, 0.34)';
+        ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 6);
+
+        // Glass gradient (sky blue upper reflection → warm sunlit interior lower)
+        const lit = ((row * 3 + col * 5) % 4) === 0;
+        const grad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+        if (lit) {
+          grad.addColorStop(0, '#7ea0b8');
+          grad.addColorStop(0.45, '#d6ad6e');
+          grad.addColorStop(1, '#f4d38b');
+        } else {
+          grad.addColorStop(0, '#4d6f8a');
+          grad.addColorStop(0.55, '#34495a');
+          grad.addColorStop(1, '#26333d');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(wx, wy, ww, wh);
+
+        // Diagonal painterly glass highlight
+        ctx.fillStyle = 'rgba(255, 250, 238, 0.20)';
+        ctx.beginPath();
+        ctx.moveTo(wx + 4, wy + 4);
+        ctx.lineTo(wx + ww * 0.55, wy + 4);
+        ctx.lineTo(wx + 4, wy + wh * 0.55);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp dark window mullions
+        ctx.strokeStyle = '#2d2b2a';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(wx, wy, ww, wh);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(wx + ww * 0.5, wy);
+        ctx.lineTo(wx + ww * 0.5, wy + wh);
+        ctx.moveTo(wx, wy + wh * 0.52);
+        ctx.lineTo(wx + ww, wy + wh * 0.52);
+        ctx.stroke();
+
+        // Sunlit stone window sill
+        ctx.fillStyle = '#e7dfd2';
+        ctx.fillRect(wx - 6, wy + wh, ww + 12, 8);
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  _facadeTex = tex;
+  return tex;
+}
+
+/** Corrugated Nigerian roofing sheet texture (zinc/rust ribs). */
+export function getRoofTexture() {
+  if (_roofTex) return _roofTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#e8e4dc';
+  ctx.fillRect(0, 0, W, H);
+
+  for (let x = 0; x < W; x += 8) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.fillRect(x, 0, 3, H);
+    ctx.fillStyle = 'rgba(40, 32, 26, 0.22)';
+    ctx.fillRect(x + 4, 0, 3, H);
+  }
+  for (let y = 0; y < H; y += 64) {
+    ctx.fillStyle = 'rgba(40, 32, 26, 0.16)';
+    ctx.fillRect(0, y, W, 3);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  _roofTex = tex;
+  return tex;
+}
+
+/** Sun-baked asphalt road texture with crisp center dashed line & warm concrete curbs. */
+export function getRoadTexture() {
+  if (_roadTex) return _roadTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  // Neutral-light asphalt base so vertex color tints highway vs concrete bridge cleanly
+  ctx.fillStyle = '#d4d1cc';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle aggregate grain
+  for (let i = 0; i < 600; i++) {
+    const x = (i * 53) % W;
+    const y = (i * 97) % H;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(20,18,16,0.10)';
+    ctx.fillRect(x, y, 3, 3);
+  }
+
+  // Left & right raised sidewalk/curb shoulders
+  ctx.fillStyle = '#f2eadc';
+  ctx.fillRect(0, 0, 18, H);
+  ctx.fillRect(W - 18, 0, 18, H);
+  ctx.fillStyle = '#e5b842';
+  ctx.fillRect(18, 0, 5, H);
+  ctx.fillRect(W - 23, 0, 5, H);
+
+  // Crisp white dashed centerline (2 dashes per 12 m repeat)
+  ctx.fillStyle = '#faf6ee';
+  ctx.fillRect(W * 0.5 - 4, 18, 8, 86);
+  ctx.fillRect(W * 0.5 - 4, 146, 8, 86);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  _roadTex = tex;
+  return tex;
+}
+
+/**
+ * Scales BoxGeometry UVs to real-world building meters so windows never stretch!
+ *   - Side faces (+X/-X and +Z/-Z) map to 1 bay per 3.4 m width and 1 story per 3.4 m height.
+ *   - Top/bottom faces map to roof/plaster scale.
+ */
+export function applyBuildingBoxUVs(boxGeo, w, h, d) {
+  const uv = boxGeo.attributes.uv;
+  if (!uv) return boxGeo;
+  const storiesV = Math.max(0.25, h / 13.6); // 4 stories per full texture tile (13.6 m)
+  const baysX = Math.max(0.25, w / 13.6);
+  const baysZ = Math.max(0.25, d / 13.6);
+  // BoxGeometry face order: 0:+X (d×h), 1:-X (d×h), 2:+Y (w×d), 3:-Y (w×d), 4:+Z (w×h), 5:-Z (w×h)
+  const scales = [
+    [baysZ, storiesV],
+    [baysZ, storiesV],
+    [0.2, 0.2],
+    [0.2, 0.2],
+    [baysX, storiesV],
+    [baysX, storiesV]
+  ];
+  for (let face = 0; face < 6; face++) {
+    const [su, sv] = scales[face];
+    const base = face * 4;
+    for (let v = 0; v < 4; v++) {
+      const idx = base + v;
+      const u0 = uv.getX(idx);
+      const v0 = uv.getY(idx);
+      // Anchor bottom of texture (v=0 = ground-floor storefront) to bottom of building!
+      uv.setXY(idx, u0 * su, v0 * sv);
+    }
+  }
+  uv.needsUpdate = true;
+  return boxGeo;
+}
+
+/** Scales road segment BoxGeometry UVs so dashed lane lines repeat every 12 m along length. */
+export function applyRoadBoxUVs(boxGeo, len) {
+  const uv = boxGeo.attributes.uv;
+  if (!uv) return boxGeo;
+  const repZ = Math.max(0.5, len / 12.0);
+  // Top face (+Y) is face index 2 (verts 8..11)
+  for (let v = 8; v < 12; v++) {
+    uv.setXY(v, uv.getX(v), uv.getY(v) * repZ);
+  }
+  uv.needsUpdate = true;
+  return boxGeo;
+}

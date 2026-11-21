@@ -262,11 +262,15 @@ export function createAerialController({ scene, loco, terrain }) {
     wingsuit.group.visible = false;
     parachute.group.visible = false;
     windStreaks.inst.visible = false;
+    loco.emitLandingBurst?.(loco.root.position.x, groundY, loco.root.position.z, 8);
   }
+
+  let airClock = 0;
 
   function update(dt, inputState) {
     if (!state.active) return false;
     const safeDt = clamp(dt, 0.0005, 0.05);
+    airClock += safeDt;
     const { forward = 0, right = 0 } = inputState || {};
 
     const pos = loco.root.position;
@@ -343,15 +347,18 @@ export function createAerialController({ scene, loco, terrain }) {
     parachute.group.visible = state.mode === 'CHUTE';
 
     if (state.mode === 'FREEFALL') {
-      loco.model.rotation.set(Math.PI * 0.46 + state.pitch * 0.25, 0, state.bank);
+      const flutter = Math.sin(airClock * 22) * 0.025;
+      loco.model.rotation.set(Math.PI * 0.46 + state.pitch * 0.25 + flutter, 0, state.bank);
     } else if (state.mode === 'WINGSUIT') {
-      const pitchBody = Math.PI * 0.44 - state.pitch * 0.45;
+      const flutter = Math.sin(airClock * 26) * 0.018;
+      const pitchBody = Math.PI * 0.44 - state.pitch * 0.45 + flutter;
       loco.model.rotation.set(pitchBody, 0, state.bank);
       wingsuit.group.rotation.copy(loco.model.rotation);
     } else if (state.mode === 'CHUTE') {
-      loco.model.rotation.set(state.pitch * 0.5, 0, -state.bank * 0.65);
+      const sway = Math.sin(airClock * 2.3) * 0.042;
+      loco.model.rotation.set(state.pitch * 0.5, 0, -state.bank * 0.65 + sway);
       parachute.group.scale.setScalar(state.chuteScale);
-      parachute.group.rotation.set(state.pitch * 0.35, 0, -state.bank * 0.75);
+      parachute.group.rotation.set(state.pitch * 0.35, 0, -state.bank * 0.75 + sway * 0.8);
     }
 
     // Keep skeleton animated cleanly in JumpAir pose

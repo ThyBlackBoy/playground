@@ -10,6 +10,7 @@ import { createTerrain, SEED, ZUMA_ANCHOR } from './world/terrain.mjs';
 import { createElevationService } from './world/real-elevation.mjs';
 import { createLiveNigeriaTiles } from './world/live-tiles.mjs';
 import { createSky } from './world/sky.mjs';
+import { createWindGrass } from './world/grass.mjs';
 import { createWorldCells } from './world/cells.mjs';
 import { createLagosStreet } from './world/props/street.mjs';
 import { createZumaLandmark } from './world/landmarks/zuma.mjs';
@@ -110,9 +111,12 @@ const loco = createLocomotion({
   rig,
   terrain,
   spawn: zuma.villageSpawn,
-  colliders: activeColliders
+  colliders: activeColliders,
+  scene
 });
 scene.add(loco.root);
+
+const windGrass = createWindGrass({ scene, terrain, colliders: activeColliders });
 
 const aerial = createAerialController({ scene, loco, terrain });
 
@@ -403,6 +407,7 @@ function stepSimulation(dt) {
     zuma.update(dt, focusPos);
   }
   sky.update(dt, time.state, focusPos);
+  windGrass.update(dt, focusPos, aerial.state.active);
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
   _hudState.activePrompt = activeInteractable();
@@ -418,6 +423,7 @@ function stepSimulation(dt) {
 cells.primeAround(loco.root.position.x, loco.root.position.z);
 street.update(0, loco.root.position);
 sky.update(0, time.state, loco.root.position);
+windGrass.populateAround(loco.root.position.x, loco.root.position.z);
 loco.update(1 / 60, { forward: 0, right: 0, run: false, jump: false }, camRig.state.yaw);
 camRig.snapImmediate(loco.root.position, loco.state);
 
@@ -438,6 +444,7 @@ installVerifyHooks({
   debug,
   terrain,
   sky,
+  windGrass,
   cells,
   street,
   zuma,

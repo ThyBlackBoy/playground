@@ -4,13 +4,16 @@
 // to whole texels in light space every frame so shadows never shimmer while walking.
 
 import * as THREE from 'three';
-import { PALETTE } from '../core/renderer.mjs';
+import { PALETTE, getToonGradientMap } from '../core/renderer.mjs';
 
 export const SHADOW_BOX_HALF = 42;
 export const SHADOW_MAP_SIZE = 2048;
 export const SHADOW_TEXEL_SIZE = (SHADOW_BOX_HALF * 2) / SHADOW_MAP_SIZE;
 const SUN_DISTANCE = 88;
 const SKY_RADIUS = 3800;
+const CLOUD_CLUSTER_COUNT = 34;
+const CLOUD_LOBES_PER_CLUSTER = 5;
+const CLOUD_TOTAL = CLOUD_CLUSTER_COUNT * CLOUD_LOBES_PER_CLUSTER;
 
 const _sunDir = new THREE.Vector3();
 const _lightSpacePos = new THREE.Vector3();
@@ -19,6 +22,8 @@ const _lightMatrix = new THREE.Matrix4();
 const _invLightMatrix = new THREE.Matrix4();
 const _up = new THREE.Vector3(0, 1, 0);
 const _origin = new THREE.Vector3(0, 0, 0);
+const _cloudDummy = new THREE.Object3D();
+const _cloudColor = new THREE.Color();
 
 export function createSky({ scene, renderer }) {
   // 1. HemisphereLight(sky zenith/horizon mix, ground #6b5334, intensity 0.55)
@@ -91,6 +96,51 @@ export function createSky({ scene, renderer }) {
   skyDome.frustumCulled = false;
   scene.add(skyDome);
 
+  // 5. Puffy 3D sunlit Ghibli cumulus clouds (1 InstancedMesh draw call, drifts gently)
+  const cloudGeo = new THREE.IcosahedronGeometry(1, 2);
+  const cloudMat = new THREE.MeshToonMaterial({
+    color: PALETTE.cloudLit,
+    gradientMap: getToonGradientMap(),
+    transparent: true,
+    opacity: 0.92,
+    fog: true
+  });
+  const cloudInst = new THREE.InstancedMesh(cloudGeo, cloudMat, CLOUD_TOTAL);
+  cloudInst.castShadow = false;
+  cloudInst.receiveShadow = false;
+  cloudInst.frustumCulled = false;
+
+  // Deterministic ring of 34 billowy cumulus clusters × 5 overlapping lobes each
+  const cloudBase = [];
+  let cIdx = 0;
+  for (let c = 0; c < CLOUD_CLUSTER_COUNT; c++) {
+    const a = (c / CLOUD_CLUSTER_COUNT) * Math.PI * 2 + (c % 3) * 0.27;
+    const dist = 580 + ((c * 293) % 1900);
+    const baseX = Math.cos(a) * dist;
+    const baseZ = Math.sin(a) * dist;
+    const baseY = 230 + ((c * 71) % 220);
+    const scaleC = 34 + ((c * 17) % 42);
+    for (let l = 0; l < CLOUD_LOBES_PER_CLUSTER; l++) {
+      const la = (l / CLOUD_LOBES_PER_CLUSTER) * Math.PI * 2 + c * 0.7;
+      const lr = l === 0 ? 0 : scaleC * (0.48 + (l % 2) * 0.25);
+      const lx = baseX + Math.cos(la) * lr;
+      const lz = baseZ + Math.sin(la) * lr * 0.72;
+      const ly = baseY + (l === 0 ? scaleC * 0.22 : (l % 2 === 0 ? 5 : -4));
+      const sx = scaleC * (l === 0 ? 1.18 : 0.74 + (l % 3) * 0.14);
+      const sy = scaleC * (l === 0 ? 0.56 : 0.38 + (l % 2) * 0.08);
+      const sz = scaleC * (l === 0 ? 0.88 : 0.64 + (l % 3) * 0.10);
+      cloudBase.push({ lx, ly, lz, sx, sy, sz, rot: la });
+      _cloudDummy.position.set(lx, ly, lz);
+      _cloudDummy.rotation.set(0, la, 0);
+      _cloudDummy.scale.set(sx, sy, sz);
+      _cloudDummy.updateMatrix();
+      cloudInst.setMatrixAt(cIdx++, _cloudDummy.matrix);
+    }
+  }
+  cloudInst.instanceMatrix.needsUpdate = true;
+  scene.add(cloudInst);
+
+  let cloudDrift = 0;
   let lastSnapX = 0;
   let lastSnapZ = 0;
 
@@ -161,6 +211,13 @@ export function createSky({ scene, renderer }) {
     skyMat.uniforms.uHaze.value.copy(timeState.fogColor);
     skyMat.uniforms.uSunColor.value.copy(timeState.sunColor);
     skyMat.uniforms.uSunDir.value.copy(_sunDir);
+
+    // Gentle cloud drift & golden-hour/Harmattan tint (re-centers around player, zero per-frame matrix rebuilds)
+    cloudDrift = (cloudDrift + dt * 3.2) % 3600;
+    cloudInst.position.set(rawX + ((cloudDrift % 800) - 400) * 0.25, 0, rawZ);
+    _cloudColor.setHex(PALETTE.cloudLit).lerp(timeState.sunColor, 0.28);
+    if (timeState.harmattan) _cloudColor.lerp(timeState.fogColor, 0.35);
+    cloudMat.color.copy(_cloudColor);
   }
 
   return {
@@ -168,6 +225,10 @@ export function createSky({ scene, renderer }) {
     hemi,
     fill,
     skyDome,
+    cloudInst,
+    resetCloudDrift() {
+      cloudDrift = 0;
+    },
     getTexelSnapState() {
       return {
         texel: SHADOW_TEXEL_SIZE,
@@ -181,6 +242,9 @@ export function createSky({ scene, renderer }) {
     dispose() {
       skyGeo.dispose();
       skyMat.dispose();
+      cloudGeo.dispose();
+      cloudMat.dispose();
+      scene.remove(cloudInst);
     }
   };
 }
