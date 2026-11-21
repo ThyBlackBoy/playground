@@ -8,7 +8,7 @@
 // so the silhouette seen from 3 km away is the exact same rock you climb.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   ZUMA_ANCHOR,
   ZUMA_VILLAGE,
@@ -38,22 +38,25 @@ function paintGeo(geo, hex) {
 }
 
 /**
- * Builds the authored Zuma Rock granite monolith mesh with vertical fluted gullies
- * and the iconic shadowed "face" clefts on the south face facing Suleja village.
+ * Builds the authored Zuma Rock granite inselberg: a broad squat dome with near-vertical
+ * lower cliffs and a rounded convex crown, weathered bedding bands, and the iconic shadowed
+ * "face" clefts on the south face facing Suleja village.
  */
 function buildMonolithGeometry(terrain) {
   const baseY = terrain.villageBaseY;
-  const radialSegs = 44;
-  const heightSegs = 16;
+  const radialSegs = 72;
+  const heightSegs = 28;
   const geo = new THREE.CylinderGeometry(1, 1, 1, radialSegs, heightSegs, false);
   geo.deleteAttribute('uv');
 
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const colBase = new THREE.Color(0x696159);
-  const colDark = new THREE.Color(0x363230);
-  const colCrown = new THREE.Color(0x7d7266);
-  const colFace = new THREE.Color(0x252220);
+  // Warm weathered granite; the mass is lit from above, so the crown reads lighter than the walls.
+  const colBase = new THREE.Color(0x8b7761);
+  const colDark = new THREE.Color(0x453a2e);
+  const colCrown = new THREE.Color(0xa2927c);
+  const colFoot = new THREE.Color(0x6f6a3e);
+  const colFace = new THREE.Color(0x25201c);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -64,19 +67,26 @@ function buildMonolithGeometry(terrain) {
     const hFrac = py + 0.5; // 0 at foot, 1 at summit
     const angle = Math.atan2(pz, px);
 
-    // Steep banded inselberg profile: broad apron, nearly vertical sheer walls, rounded dome crown
+    // Squat inselberg profile: near-vertical lower cliffs, a gently convex upper flank,
+    // then an ellipsoidal cap so the summit closes as a rounded dome instead of a cone.
     let radiusScale;
-    if (hFrac < 0.15) {
-      radiusScale = 1.18 - (hFrac / 0.15) * 0.22;
-    } else if (hFrac < 0.82) {
-      radiusScale = 0.96 - ((hFrac - 0.15) / 0.67) * 0.12;
+    if (hFrac < 0.34) {
+      radiusScale = 1.0 - (hFrac / 0.34) * 0.05;
+    } else if (hFrac < 0.68) {
+      radiusScale = 0.95 - ((hFrac - 0.34) / 0.34) * 0.13;
     } else {
-      const crownT = (hFrac - 0.82) / 0.18;
-      radiusScale = 0.84 * Math.cos(crownT * Math.PI * 0.42);
+      const crownT = (hFrac - 0.68) / 0.32;
+      radiusScale = 0.82 * Math.sqrt(Math.max(0, 1 - crownT * crownT));
     }
 
-    // Vertical granite flutes and organic crag ridges
-    const flute = Math.sin(angle * 11) * 0.035 + Math.cos(angle * 23 + 1.1) * 0.02;
+    // Multilobed bornhardt plan: three very low harmonics give the dome asymmetric bulging
+    // shoulders. The tallest crest harmonic stays well under Nyquist for `radialSegs`
+    // (9 cycles over 72 segments = 8 samples/cycle) so it reads as a rounded crag ridge
+    // instead of aliasing into per-column ridges that the rim shader inks as dark streaks.
+    const lobes = Math.sin(angle * 2 + 0.7) * 0.06
+        + Math.sin(angle * 3 - 1.3) * 0.035
+        + Math.sin(angle * 5 + 2.1) * 0.022;
+    const flute = radiusScale * (lobes + Math.sin(angle * 9 + 0.4) * 0.018);
     const rx = 132 * (radiusScale + flute);
     const rz = 96 * (radiusScale + flute);
 
@@ -86,14 +96,17 @@ function buildMonolithGeometry(terrain) {
 
     const wx = ZUMA_ANCHOR.x + px * rx * shoulderCut;
     const wz = ZUMA_ANCHOR.z + pz * rz * shoulderCut;
-    const wy = baseY - 6 + hFrac * 246;
+    const wy = baseY - 6 + hFrac * 130;
 
     pos.setXYZ(i, wx, wy, wz);
 
-    // Coloration: weathered granite + vertical rain streaks + south-facing "human face" fissures
-    const streak = 0.5 + 0.5 * Math.sin(angle * 18 + hFrac * 2.5);
-    tmp.copy(colBase).lerp(colDark, streak * 0.48);
-    if (hFrac > 0.78) tmp.lerp(colCrown, (hFrac - 0.78) * 2.8);
+    // Coloration: slope/height weathering (no vertical smearing) + broad bedding bands +
+    // scrub-tinted granite at the foot, then the south-facing "human face" fissures.
+    const wallShade = 1 - Math.min(1, Math.abs(hFrac - 0.2) / 0.24);
+    const band = 0.5 + 0.5 * Math.sin(hFrac * 8.5 + Math.sin(angle * 2) * 0.6);
+    tmp.copy(colBase).lerp(colDark, Math.min(1, wallShade * 0.28 + band * 0.16));
+    if (hFrac > 0.58) tmp.lerp(colCrown, Math.min(1, (hFrac - 0.58) * 1.8));
+    if (hFrac < 0.14) tmp.lerp(colFoot, ((0.14 - hFrac) / 0.14) * 0.75);
 
     // South face (pz > 0, angle near +PI/2): dark eyes/nose/mouth natural rock clefts
     if (pz > 0.45 && hFrac > 0.32 && hFrac < 0.74) {
@@ -114,8 +127,12 @@ function buildMonolithGeometry(terrain) {
   }
 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  return geo;
+  // Weld the seam where the cylinder wraps (and the collapsed apex) before computing normals,
+  // otherwise the duplicated seam vertices keep split normals and draw a hard line down the rock.
+  const welded = mergeVertices(geo, 1e-4);
+  geo.dispose();
+  welded.computeVertexNormals();
+  return welded;
 }
 
 /** Builds a distant Abuja skyline silhouette (National Mosque dome + Aso ridge + towers) visible from the shoulder. */
@@ -172,7 +189,8 @@ export function createZumaLandmark({ scene, terrain }) {
   const monolithMat = createToonRimMaterial('zumaMonolith', {
     color: 0xffffff,
     vertexColors: true,
-    rimAlpha: 0.42
+    rimAlpha: 0.2,
+    groundDetail: true // world-space granite grain layered over the authored vertex weathering
   });
   const monolithGeo = buildMonolithGeometry(terrain);
   const monolithMesh = new THREE.Mesh(monolithGeo, monolithMat);
@@ -360,7 +378,7 @@ export function createZumaLandmark({ scene, terrain }) {
     anchor: ZUMA_ANCHOR,
     villageSpawn,
     shoulderSpawn,
-    peakHeight: terrain.villageBaseY + 240,
+    peakHeight: terrain.villageBaseY + 124,
     colliders,
     interactables,
     findNearestInteractable(playerPos) {

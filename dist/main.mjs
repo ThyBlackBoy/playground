@@ -16,6 +16,8 @@ import { createWindGrass } from './world/grass.mjs';
 import { createWorldCells } from './world/cells.mjs';
 import { createLagosStreet } from './world/props/street.mjs';
 import { createZumaLandmark } from './world/landmarks/zuma.mjs';
+import { createNigeriaHeroLandmarks } from './world/landmarks/nigeria-heroes.mjs';
+import { createLivingWorld } from './world/life.mjs';
 import { createCharacterRig } from './char/rig.mjs';
 import { createLocomotion } from './char/locomotion.mjs';
 import { createAerialController } from './char/aerial.mjs';
@@ -75,6 +77,13 @@ const [rig, street] = await Promise.all([
   createLagosStreet({ scene, terrain: rawTerrain })
 ]);
 const zuma = createZumaLandmark({ scene, terrain: rawTerrain });
+const heroLandmarks = createNigeriaHeroLandmarks({ scene, elevation: terrain });
+const life = createLivingWorld({
+  scene,
+  terrain,
+  sandboxRoadAnchor: street.streetSpawn,
+  villageAnchor: zuma.villageSpawn
+});
 
 // Dynamic collider array updated whenever switching between Sandbox & Live Nigeria Tiles
 const activeColliders = [...street.colliders, ...zuma.colliders];
@@ -113,13 +122,16 @@ const danfoIkeja = createDanfo({
 const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja];
 
 // When a live Nigerian OpenFreeMap tile arrives, sync colliders & park Danfo + Keke on the real street!
-liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn }) => {
+liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn, roadSpots }) => {
   syncActiveColliders();
   if (roadSpawn && terrain.realMode) {
     danfoSuleja.root.position.set(roadSpawn.x, terrain.height(roadSpawn.x, roadSpawn.z), roadSpawn.z);
     danfoSuleja.root.rotation.y = roadSpawn.yaw;
     kekeSuleja.root.position.set(roadSpawn.x + 4.2, terrain.height(roadSpawn.x + 4.2, roadSpawn.z + 2.0), roadSpawn.z + 2.0);
     kekeSuleja.root.rotation.y = roadSpawn.yaw;
+  }
+  if (roadSpots && roadSpots.length > 0 && terrain.realMode) {
+    life.seedFromLiveRoads(roadSpots);
   }
   if (terrain.realMode) {
     hud.showToast(`Loaded live Nigeria tile: ${buildings} real buildings, ${roads} roads`);
@@ -207,6 +219,8 @@ function triggerSkyDrop({ x, z, dropAlt = 340, yaw = 0, name = 'Drop Zone' }) {
   if (activeVehicle) exitVehicle();
   terrain.setSandboxMode();
   liveTiles.deactivate();
+  heroLandmarks.deactivate();
+  life.seedSandbox();
   setSandboxVisibility(true);
   syncActiveColliders();
 
@@ -225,6 +239,7 @@ function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }
   setSandboxVisibility(false);
   terrain.setRealOrigin(lat, lng, name);
   liveTiles.activateRealNigeria(lat, lng, name);
+  heroLandmarks.syncForOrigin({ lat, lng, name });
   syncActiveColliders();
 
   // Park Danfo & Keke near local origin (0, 0) while live road segment streams in
@@ -250,6 +265,8 @@ function returnToZumaSandbox() {
   }
   terrain.setSandboxMode();
   liveTiles.deactivate();
+  heroLandmarks.deactivate();
+  life.seedSandbox();
   setSandboxVisibility(true);
   syncActiveColliders();
 
@@ -463,12 +480,14 @@ function stepSimulation(dt) {
 
   if (terrain.realMode) {
     liveTiles.update(dt, focusPos, _focusVel);
+    heroLandmarks.update(dt);
   } else {
     cells.update(dt, focusPos);
     street.update(dt, focusPos);
     zuma.update(dt, focusPos);
   }
   sky.update(dt, time.state, focusPos);
+  life.update(dt, focusPos);
   windGrass.update(dt, focusPos, aerial.state.active);
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
@@ -511,6 +530,7 @@ installVerifyHooks({
   debug,
   terrain,
   sky,
+  life,
   windGrass,
   cells,
   street,

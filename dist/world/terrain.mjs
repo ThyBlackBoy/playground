@@ -144,7 +144,7 @@ export function createTerrain(seed = SEED) {
     }
 
     // 2. Zuma Rock Monolith silhouette baked directly into the heightfield (§4.5, §10.1):
-    // Steep-sided elliptical inselberg (~235 m high) visible from 3 km away on the skirt.
+    // Squat elliptical inselberg (~120 m high, h/r ~0.9) visible from 3 km away on the skirt.
     const dx = (x - ZUMA_ANCHOR.x) / 145;
     const dz = (z - ZUMA_ANCHOR.z) / 108;
     const rEllip = Math.hypot(dx, dz);
@@ -152,10 +152,13 @@ export function createTerrain(seed = SEED) {
       // Subtle organic crag modulation around the monolith perimeter
       const crag = noise(x / 68 + 2.4, z / 68 - 5.1) * 0.14 + noise(x / 26, z / 26) * 0.04;
       const rMod = Math.max(0, rEllip + crag);
-      // Iconic steep inselberg cliff profile with a broad domed crown
-      const dome = 1 - smoothstep(0.58, 1.32, rMod);
-      const skirtApron = (1 - smoothstep(0.95, 2.05, rMod)) * 28;
-      const monolithH = villageBaseY + dome * 235 + skirtApron;
+      // Inselberg profile: sheer lower walls then a broad convex crown, matching the authored
+      // mesh (near-vertical out to ~0.6 radius). Shallow so h/r stays near 0.9.
+      const dome = 1 - smoothstep(0.55, 1.15, rMod);
+      const skirtApron = (1 - smoothstep(0.95, 2.05, rMod)) * 9;
+      // The authored monolith mesh is the rock's silhouette; this bake is only the weathered
+      // collar that hides the mesh's foot and gives the walkable apron around it.
+      const monolithH = villageBaseY + Math.pow(dome, 1.45) * 19 + skirtApron;
       const blend = 1 - smoothstep(1.35, 2.15, rEllip);
       h = Math.max(h, h * (1 - blend) + monolithH * blend);
     }

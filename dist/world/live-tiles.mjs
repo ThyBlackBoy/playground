@@ -37,8 +37,10 @@ const PRUNE_RADIUS_TILES = 3; // Chebyshev tile distance kept resident
 const STREAM_INTERVAL = 0.30; // re-evaluate ~3×/s, keeping the frame loop allocation-free
 const GRID_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1]; // 8 neighbours, flat
 
-const WALL_PALETTE = [0xd8c8a8, 0xcfc6b4, 0xc2b292, 0xc9b08a, 0xbfd0d6];
+const WALL_PALETTE_SOUTH = [0xf0ede6, 0xd8c8a8, 0xcfc6b4, 0xe3e7ea, 0xc9b08a];
+const WALL_PALETTE_NORTH = [0xdcb582, 0xcfa06b, 0xd8be94, 0xc9965f, 0xe2c79a];
 const ROOF_PALETTE = [PALETTE.roofRust, PALETTE.roofZinc, PALETTE.roofPaint];
+const ROOF_PALETTE_NORTH = [0xc99a62, 0xb88650, PALETTE.roofZinc];
 const ROAD_WIDTH = {
   motorway: 12.0,
   trunk: 10.5,
@@ -229,24 +231,29 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       candidates.sort((a, b) => a.dist - b.dist);
       const limit = Math.min(candidates.length, MAX_BUILDINGS_PER_TILE);
 
+      const tileLat = (bounds.north + bounds.south) * 0.5;
+      const isNorth = tileLat >= 10.6;
+      const wallPal = isNorth ? WALL_PALETTE_NORTH : WALL_PALETTE_SOUTH;
+      const roofPal = isNorth ? ROOF_PALETTE_NORTH : ROOF_PALETTE;
+
       for (let i = 0; i < limit; i++) {
         const c = candidates[i];
         const gy = elevation.height(c.cx, c.cz);
         const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : 4.5 + ((i * 7) % 5) * 1.4));
         const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
         box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
-        wallGeos.push(paintGeo(box, WALL_PALETTE[i % WALL_PALETTE.length]));
+        wallGeos.push(paintGeo(box, wallPal[i % wallPal.length]));
 
-        // Flat parapet roof for tall buildings, pitched corrugated roof for houses
-        if (h > 9.5) {
+        // Northern Hausa flat earthen parapets, tall Lagos/Abuja parapets, or pitched corrugated roofs
+        if (isNorth || h > 9.5) {
           const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
           cap.translate(c.cx, gy + h - 0.15, c.cz);
-          roofGeos.push(paintGeo(cap, ROOF_PALETTE[i % ROOF_PALETTE.length]));
+          roofGeos.push(paintGeo(cap, roofPal[i % roofPal.length]));
         } else {
           const roof = new THREE.ConeGeometry(Math.hypot(c.w, c.d) * 0.54, 1.3, 4);
           roof.rotateY(Math.PI * 0.25);
           roof.translate(c.cx, gy + h + 0.25, c.cz);
-          roofGeos.push(paintGeo(roof, ROOF_PALETTE[i % ROOF_PALETTE.length]));
+          roofGeos.push(paintGeo(roof, roofPal[i % roofPal.length]));
         }
 
         tileColliders.push({
@@ -301,6 +308,12 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
             seg.rotateY(yaw);
             seg.translate(mx, my - 0.35, mz);
             roadGeos.push(paintGeo(seg, isBridge ? PALETTE.concrete : PALETTE.asphaltWarm));
+            if (isBridge && roadCount % 2 === 0) {
+              const pier = new THREE.BoxGeometry(rw * 0.62, 8.2, 2.2);
+              pier.rotateY(yaw);
+              pier.translate(mx, my - 4.8, mz);
+              roadGeos.push(paintGeo(pier, 0xddd6c7));
+            }
             roadCount++;
 
             if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
@@ -440,7 +453,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         activeRoadSpawn = built.roadSpots[0];
       }
       rebuildColliderList();
-      onTileBuilt?.({ tx, ty, buildings: built.bCount, roads: built.roadCount, roadSpawn: activeRoadSpawn });
+      onTileBuilt?.({ tx, ty, buildings: built.bCount, roads: built.roadCount, roadSpawn: activeRoadSpawn, roadSpots: built.roadSpots });
     } catch {
       loadedTiles.delete(key);
     }

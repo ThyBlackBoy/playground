@@ -39,8 +39,8 @@ const COL_GRASS_MID = srgbToLinear(0x2f6b42);
 const COL_EARTH_DRY = srgbToLinear(0xb99a63);
 const COL_EARTH_WET = srgbToLinear(0x6b5334);
 const COL_LATERITE = srgbToLinear(0xc0764a);
-const COL_GRANITE = srgbToLinear(0x635c55);
-const COL_GRANITE_DARK = srgbToLinear(0x3a3634);
+const COL_GRANITE = srgbToLinear(0x7d6b57);
+const COL_GRANITE_DARK = srgbToLinear(0x453a2c);
 
 function mix3(out, a, b, t) {
   const u = 1 - t;
@@ -121,13 +121,17 @@ export function buildCellData(terrain, cx, cz, segments = TIER0_SEGMENTS) {
         mix3(colB, colA, COL_EARTH_WET, wetBlend);
         colA[0] = colB[0]; colA[1] = colB[1]; colA[2] = colB[2];
       }
-      // Zuma Rock weathered granite face + vertical rain streaks
+      // Zuma Rock weathered granite: broad bedding planes keyed to height (no vertical
+      // smearing), slope-driven shading in the gullies, and warm scrub at the foot.
       const zumaR = Math.hypot((wx - ZUMA_ANCHOR.x) / 170, (wz - ZUMA_ANCHOR.z) / 130);
-      if (zumaR < 1.35 && wy > (terrain.villageBaseY || 0) + 18) {
+      const relH = wy - (terrain.villageBaseY || 0);
+      if (zumaR < 1.35 && relH > 8) {
         const graniteW = Math.min(1, Math.max(0, (1.35 - zumaR) * 1.4));
-        const streak = 0.5 + 0.5 * Math.sin(wx * 0.24 + terrain.noise(wx / 22, wz / 22) * 3.0);
-        mix3(colB, COL_GRANITE, COL_GRANITE_DARK, streak * 0.55);
+        const bedding = 0.5 + 0.5 * Math.sin(relH * 0.17 + terrain.noise(wx / 55, wz / 55) * 1.7);
+        const weathered = Math.min(1, Math.max(0, slope * 0.3));
+        mix3(colB, COL_GRANITE, COL_GRANITE_DARK, Math.min(1, bedding * 0.4 + weathered * 0.45));
         mix3(colA, colA, colB, graniteW * 0.92);
+        if (relH < 30) mix3(colA, colA, COL_GRASS_MID, ((30 - relH) / 30) * 0.32);
       }
       if (lateriteMask > 0.01) {
         mix3(colB, colA, COL_LATERITE, lateriteMask * 0.88);

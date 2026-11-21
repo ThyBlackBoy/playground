@@ -60,22 +60,39 @@ float gwVNoise(vec2 p) {
 
 const GROUND_DETAIL_BODY = `
 {
- vec2 wp = vGWWorldPos.xz;
- float gwDist = 1.0 - smoothstep(90.0, 700.0, length(vViewPosition));
- float nBig = gwVNoise(wp * 0.042);
- float nMid = gwVNoise(wp * 0.31);
- float shade = 1.0;
- shade += (nBig - 0.5) * 0.20 * mix(0.5, 1.0, gwDist);
- shade += (nMid - 0.5) * 0.17 * gwDist;
- shade += (gwVNoise(wp * 2.4) - 0.5) * 0.12 * gwDist;
- shade += (gwVNoise(wp * 10.0) - 0.5) * 0.07 * gwDist;
- gl_FragColor.rgb *= shade;
- float gwSlope = 1.0 - clamp(vGWWorldNrm.y, 0.0, 1.0);
- float gwRocky = smoothstep(0.26, 0.66, gwSlope);
- float gwGrain = gwVNoise(wp * 1.6 + vGWWorldPos.y * 0.55) * 0.5
-               + gwVNoise(wp * 6.5) * 0.5;
- vec3 gwRockTint = vec3(0.40, 0.375, 0.345) * (0.55 + gwGrain * 0.95);
- gl_FragColor.rgb = mix(gl_FragColor.rgb, gwRockTint, gwRocky * 0.85);
+  vec3 wp = vGWWorldPos;
+  // Triplanar weights from the world normal so detail never stretches on steep faces.
+  vec3 wn = abs(normalize(vGWWorldNrm));
+  wn /= max(1e-4, wn.x + wn.y + wn.z);
+  float gwDist = 1.0 - smoothstep(90.0, 700.0, length(vViewPosition));
+
+  float nBig = gwVNoise(wp.xz * 0.042);
+  float nMid;
+  float nFine;
+  float nGrain;
+  mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+  if (wn.y > 0.85) {
+    nMid = gwVNoise(rot * wp.xz * 0.24);
+    nFine = gwVNoise(wp.xz * 1.45);
+    nGrain = gwVNoise(rot * wp.xz * 5.2);
+  } else {
+    // Rotated triplanar FBM eliminates axis-aligned grid blocks on vertical granite cliffs
+    vec2 pZY = rot * wp.zy;
+    vec2 pXY = rot * wp.xy;
+    vec2 pXZ = rot * wp.xz;
+    nMid = gwVNoise(pZY * 0.16) * wn.x + gwVNoise(pXZ * 0.16) * wn.y + gwVNoise(pXY * 0.16) * wn.z;
+    nFine = gwVNoise(wp.zy * 0.85) * wn.x + gwVNoise(wp.xz * 0.85) * wn.y + gwVNoise(wp.xy * 0.85) * wn.z;
+    nGrain = gwVNoise(pZY * 3.8) * wn.x + gwVNoise(pXZ * 3.8) * wn.y + gwVNoise(pXY * 3.8) * wn.z;
+  }
+
+  float fbm = nMid * 0.52 + nFine * 0.32 + nGrain * 0.16;
+  float shade = 1.0 + (nBig - 0.5) * 0.16 * mix(0.4, 1.0, gwDist) + (fbm - 0.5) * 0.16 * gwDist;
+  gl_FragColor.rgb *= shade;
+
+  float gwSlope = 1.0 - clamp(vGWWorldNrm.y, 0.0, 1.0);
+  float gwRocky = smoothstep(0.28, 0.68, gwSlope);
+  vec3 gwGrainTint = mix(vec3(0.90, 0.87, 0.83), vec3(1.08, 1.04, 0.98), fbm);
+  gl_FragColor.rgb *= mix(vec3(1.0), gwGrainTint, gwRocky * 0.65);
 }`;
 
 let sharedGradientMap = null;

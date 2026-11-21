@@ -20,6 +20,7 @@ export function installVerifyHooks({
   debug,
   terrain,
   sky,
+  life,
   windGrass,
   cells,
   street,
@@ -521,6 +522,8 @@ export function installVerifyHooks({
       street.update(0, loco.root.position);
       sky.resetCloudDrift?.();
       sky.update(0, time.state, loco.root.position);
+      life?.resetPhase?.();
+      life?.update(0, loco.root.position);
       windGrass?.resetVisualPhase?.();
       windGrass?.populateAround(wx, wz);
       windGrass?.update(0, loco.root.position, false);
