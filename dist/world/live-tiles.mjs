@@ -22,9 +22,9 @@ import {
   getGlassTowerTexture,
   getRoofTexture,
   getRoadTexture,
-  applyBuildingBoxUVs,
-  applyRoadBoxUVs
+  applyBuildingBoxUVs
 } from './textures.mjs';
+import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
 
 const MVT_ZOOM = 14;
 const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
@@ -239,8 +239,10 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         for (const ring of f.paths) {
           if (ring.length < 6) continue;
           let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+          const pts = [];
           for (let i = 0; i < ring.length; i += 2) {
             const pt = tileCoordToLocal(ring[i], ring[i + 1], ext, bounds, origin);
+            pts.push(pt);
             if (pt.x < minX) minX = pt.x;
             if (pt.x > maxX) maxX = pt.x;
             if (pt.z < minZ) minZ = pt.z;
@@ -248,10 +250,10 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
           }
           const w = maxX - minX;
           const d = maxZ - minZ;
-          if (w < 2.2 || d < 2.2 || w > 120 || d > 120) continue;
+          if (w < 2.2 || d < 2.2 || w > 160 || d > 160) continue;
           const cx = (minX + maxX) * 0.5;
           const cz = (minZ + maxZ) * 0.5;
-          candidates.push({ cx, cz, w, d, hRaw, dist: Math.hypot(cx, cz) });
+          candidates.push({ cx, cz, w, d, pts, hRaw, dist: Math.hypot(cx, cz) });
         }
       }
       candidates.sort((a, b) => a.dist - b.dist);
@@ -266,24 +268,24 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         const c = candidates[i];
         const gy = elevation.height(c.cx, c.cz);
         const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : 4.5 + ((i * 7) % 5) * 1.4));
-        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
-        box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
-        if (h >= glassThreshold) {
-          glassGeos.push(paintGeo(box, 0xffffff));
-        } else {
-          wallGeos.push(paintGeo(box, wallPal[i % wallPal.length]));
-        }
+        const isGlass = h >= glassThreshold;
+        const wallHex = isGlass ? 0xffffff : wallPal[i % wallPal.length];
+        const roofHex = roofPal[i % roofPal.length];
 
-        // Northern Hausa flat parapets, Lagos modern flat roofs/glass towers, or pitched corrugated roofs
-        if (isNorth || h > 9.5 || (lagosDist && (lagosDist.style === 'modern_estate' || lagosDist.style === 'glass_cbd') && i % 2 === 0)) {
-          const cap = new THREE.BoxGeometry(c.w + 0.5, 0.58, c.d + 0.5);
-          cap.translate(c.cx, gy + h - 0.15, c.cz);
-          roofGeos.push(paintGeo(cap, roofPal[i % roofPal.length]));
+        // Extrude exact real-world OpenStreetMap polygon footprint so angled & L-shaped buildings match real streets!
+        const poly = c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
+        if (poly) {
+          if (isGlass) glassGeos.push(poly.wallGeo);
+          else wallGeos.push(poly.wallGeo);
+          roofGeos.push(poly.roofGeo);
         } else {
-          const roof = new THREE.ConeGeometry(Math.hypot(c.w, c.d) * 0.54, 1.3, 4);
-          roof.rotateY(Math.PI * 0.25);
-          roof.translate(c.cx, gy + h + 0.25, c.cz);
-          roofGeos.push(paintGeo(roof, roofPal[i % roofPal.length]));
+          const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
+          box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
+          if (isGlass) glassGeos.push(paintGeo(box, 0xffffff));
+          else wallGeos.push(paintGeo(box, wallHex));
+          const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
+          cap.translate(c.cx, gy + h - 0.15, c.cz);
+          roofGeos.push(paintGeo(cap, roofHex));
         }
 
         tileColliders.push({
@@ -316,9 +318,10 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       tileGroup.add(m);
     }
 
-    // 3. Real Roads & Bridges (Third Mainland, Lekki–Ikoyi Link Bridge, Nigerian streets)
+    // 3. Real Connected Ash-Grey Roads & Bridges (seamless intersections & corners!)
     const rLayer = layers.transportation;
     const roadGeos = [];
+    const junctionSet = new Set();
     let roadCount = 0;
     if (rLayer && rLayer.features.length > 0) {
       const ext = rLayer.extent || 4096;
@@ -327,57 +330,22 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         if (cls === 'ferry' || cls === 'rail' || cls === 'transit') continue;
         const rw = ROAD_WIDTH[cls] || 6.0;
         const isBridge = f.props.brunnel === 'bridge';
+        const isExpressway = cls === 'motorway' || cls === 'trunk';
         const lift = isBridge ? 5.6 : 0.65;
 
         for (const line of f.paths) {
-          for (let i = 0; i < line.length - 2 && roadCount < 1100; i += 2) {
+          for (let i = 0; i < line.length - 2 && roadCount < 2400; i += 2) {
             const p1 = tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin);
             const p2 = tileCoordToLocal(line[i + 2], line[i + 3], ext, bounds, origin);
-            const len = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-            if (len < 2.0) continue;
             const mx = (p1.x + p2.x) * 0.5;
             const mz = (p1.z + p2.z) * 0.5;
-            const yaw = Math.atan2(p2.x - p1.x, p2.z - p1.z);
             const my = Math.max(elevation.height(p1.x, p1.z), elevation.height(mx, mz), elevation.height(p2.x, p2.z)) + lift;
 
-            const seg = applyRoadBoxUVs(new THREE.BoxGeometry(rw, isBridge ? 1.1 : 0.85, len + 0.9), len + 0.9);
-            seg.rotateY(yaw);
-            seg.translate(mx, my - 0.35, mz);
-            roadGeos.push(paintGeo(seg, isBridge ? PALETTE.concrete : PALETTE.asphaltWarm));
-            const isExpressway = cls === 'motorway' || cls === 'trunk';
-            if (isBridge && roadCount % 2 === 0) {
-              const pier = new THREE.BoxGeometry(rw * 0.62, 8.2, 2.2);
-              pier.rotateY(yaw);
-              pier.translate(mx, my - 4.8, mz);
-              roadGeos.push(paintGeo(pier, 0xddd6c7));
-            }
-            // Nigerian expressway center median barrier + double-arm streetlights + pedestrian footbridges
-            if (isExpressway || (isBridge && len > 12)) {
-              const median = new THREE.BoxGeometry(0.55, 0.72, len + 0.5);
-              median.rotateY(yaw);
-              median.translate(mx, my + 0.35, mz);
-              roadGeos.push(paintGeo(median, roadCount % 2 === 0 ? PALETTE.goldAccent : 0xeae5da));
-
-              if (roadCount % 5 === 0) {
-                const pole = new THREE.BoxGeometry(0.22, 6.2, 0.22);
-                pole.translate(mx, my + 3.1, mz);
-                roadGeos.push(paintGeo(pole, 0x3b4046));
-                const arm = new THREE.BoxGeometry(3.2, 0.18, 0.22);
-                arm.rotateY(yaw);
-                arm.translate(mx, my + 6.1, mz);
-                roadGeos.push(paintGeo(arm, 0xf6e7c8));
+            if (appendConnectedRoadSegment({ p1, p2, rw, my, isBridge, isExpressway, roadCount, roadGeos, junctionSet })) {
+              roadCount++;
+              if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
+                roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
               }
-              if (isExpressway && !isBridge && roadCount % 24 === 12) {
-                const deck = new THREE.BoxGeometry(rw + 4.5, 1.2, 2.6);
-                deck.rotateY(yaw);
-                deck.translate(mx, my + 5.8, mz);
-                roadGeos.push(paintGeo(deck, 0x2f7a6a));
-              }
-            }
-            roadCount++;
-
-            if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
-              roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw });
             }
           }
         }

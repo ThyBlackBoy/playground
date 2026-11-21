@@ -60,7 +60,7 @@ function buildNigeriaMapStyle(statesData, worldData) {
         source: 'ng-states',
         paint: {
           'fill-color': STATE_FILL_MATCH,
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2.0, 0.95, 6.5, 0.90, 11.5, 0.30, 13.5, 0.08]
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2.0, 0.92, 6.5, 0.85, 9.2, 0.14, 10.2, 0.0]
         }
       },
       {

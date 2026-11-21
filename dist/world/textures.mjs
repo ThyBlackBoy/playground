@@ -263,79 +263,54 @@ export function getGlassTowerTexture() {
   return tex;
 }
 
-/** Authentic Nigerian road texture (512x512) applied across the entire map:
- *  - Rich red-ochre Nigerian laterite earth verges
- *  - Concrete storm-water U-drainage channels & slab walkways
- *  - Signature alternating yellow-and-black painted Nigerian concrete kerbs
- *  - Weathered dark charcoal asphalt with dual wheel-track wear & tar seams
- *  - Continuous golden-yellow highway shoulder lines & crisp white dashed lanes */
+/** Clean realistic ash-grey paved road texture (256x256) applied map-wide:
+ *  - Clean ash-grey asphalt with subtle wheel-track polish & fine aggregate
+ *  - Clean light-grey concrete kerbs/sidewalks (zero brown laterite shoulders!)
+ *  - Crisp white solid shoulder lines & crisp white dashed center lane dividers */
 export function getRoadTexture() {
   if (_roadTex) return _roadTex;
   const W = 256, H = 256;
   const canvas = makeCanvas(W, H);
   const ctx = canvas.getContext('2d');
 
-  // Weathered dark charcoal Nigerian asphalt (multiplies cleanly with vertex color)
-  ctx.fillStyle = '#8b8a87';
+  // Realistic clean ash-grey asphalt surface
+  ctx.fillStyle = '#6e7278';
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle dual wheel-track polish & aggregate texture
-  ctx.fillStyle = 'rgba(20, 22, 24, 0.16)';
-  ctx.fillRect(71, 0, 22, H);
-  ctx.fillRect(W - 93, 0, 22, H);
-  ctx.fillStyle = 'rgba(24, 24, 24, 0.22)';
-  ctx.fillRect(33, 64, W - 66, 2);
-  ctx.fillRect(33, 192, W - 66, 2);
+  // Subtle dual wheel-track wear & fine asphalt aggregate grain
+  ctx.fillStyle = 'rgba(32, 35, 40, 0.16)';
+  ctx.fillRect(68, 0, 24, H);
+  ctx.fillRect(W - 92, 0, 24, H);
   for (let i = 0; i < 650; i++) {
     const x = (i * 53) % W;
     const y = (i * 97) % H;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(16,16,16,0.13)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(20,22,26,0.12)';
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // Signature Nigerian red-ochre LATERITE earth shoulders on outermost edges
-  ctx.fillStyle = '#b96942';
-  ctx.fillRect(0, 0, 11, H);
-  ctx.fillRect(W - 11, 0, 11, H);
-  for (let i = 0; i < 120; i++) {
-    const y = (i * 19) % H;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(92,42,20,0.28)' : 'rgba(220,140,86,0.25)';
-    ctx.fillRect((i * 5) % 10, y, 3, 3);
-    ctx.fillRect(W - 10 + ((i * 7) % 9), y, 3, 3);
-  }
-
-  // Concrete storm-water U-drainage gutter & walkway slab
-  ctx.fillStyle = '#5a5c5c';
-  ctx.fillRect(11, 0, 4, H);
-  ctx.fillRect(W - 15, 0, 4, H);
-  ctx.fillStyle = '#dfd8ca';
-  ctx.fillRect(15, 0, 9, H);
-  ctx.fillRect(W - 24, 0, 9, H);
-  ctx.fillStyle = 'rgba(40,42,44,0.32)';
+  // Clean light-grey concrete sidewalk & kerb edges (no brown dirt!)
+  ctx.fillStyle = '#cfd3d8';
+  ctx.fillRect(0, 0, 14, H);
+  ctx.fillRect(W - 14, 0, 14, H);
+  ctx.fillStyle = '#a9aeb5';
+  ctx.fillRect(14, 0, 4, H);
+  ctx.fillRect(W - 18, 0, 4, H);
+  // Subtle sidewalk expansion joints
+  ctx.fillStyle = 'rgba(60, 65, 72, 0.25)';
   for (let y = 0; y < H; y += 32) {
-    ctx.fillRect(15, y, 9, 1);
-    ctx.fillRect(W - 24, y, 9, 1);
+    ctx.fillRect(0, y, 14, 1);
+    ctx.fillRect(W - 14, y, 14, 1);
   }
 
-  // Iconic alternating YELLOW-AND-BLACK painted Nigerian concrete kerbs!
-  const kerbSeg = 21.333;
-  for (let i = 0; i < 12; i++) {
-    const y = Math.round(i * kerbSeg);
-    const h = Math.ceil(kerbSeg);
-    ctx.fillStyle = i % 2 === 0 ? '#f4c018' : '#1c1f22';
-    ctx.fillRect(24, y, 9, h);
-    ctx.fillRect(W - 33, y, 9, h);
-  }
+  // Crisp continuous white road shoulder edge lines
+  ctx.fillStyle = '#f4f6f8';
+  ctx.fillRect(23, 0, 4, H);
+  ctx.fillRect(W - 27, 0, 4, H);
 
-  // Continuous golden-yellow highway shoulder lines
-  ctx.fillStyle = '#f2be22';
-  ctx.fillRect(37, 0, 4, H);
-  ctx.fillRect(W - 41, 0, 4, H);
-
-  // Crisp white dashed multi-lane dividers down the center
-  ctx.fillStyle = '#faf8f2';
-  ctx.fillRect(W * 0.5 - 3, 11, 6, 89);
-  ctx.fillRect(W * 0.5 - 3, 139, 6, 89);
+  // Crisp white dashed center lane dividers
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(W * 0.5 - 3, 12, 6, 86);
+  ctx.fillRect(W * 0.5 - 3, 140, 6, 86);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
