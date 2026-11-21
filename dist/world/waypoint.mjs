@@ -23,8 +23,8 @@ const STATIONS = 65; // 64 quads between player and target
 const RIBBON_WIDTH = 16;
 const RIBBON_LIFT = 2.4;
 const RIBBON_START = 14; // metres ahead of the player before the ribbon begins
-const VISIBLE_RANGE = 26000; // beyond this the pillar would be a sub-pixel sliver
-const RIBBON_RANGE = 3000; // past this the ground strip is too coarse to read; the pillar carries it
+const VISIBLE_RANGE = 1500000; // Keep beacon & HUD active across the entire width of Nigeria (1,500 km)
+const HORIZON_CLAMP_M = 2200; // Clamp 3D pillar & ribbon to 2.2 km ahead along exact bearing when target is far away
 const REBUILD_INTERVAL = 0.35;
 const REBUILD_MOVE = 12;
 const DEG = Math.PI / 180;
@@ -284,15 +284,27 @@ halos.push(halo);
 
     const px = playerPos.x;
     const pz = playerPos.z;
-    state.x = px + mx;
-    state.z = pz + mz;
+    // Clamp 3D pillar & route ribbon to HORIZON_CLAMP_M along the exact bearing vector when target is far away
+    const visualDist = Math.min(distM, HORIZON_CLAMP_M);
+    const scale = distM > 1e-3 ? visualDist / distM : 0;
+    const vx = mx * scale;
+    const vz = mz * scale;
+    state.x = px + vx;
+    state.z = pz + vz;
     state.distM = distM;
     state.bearingDeg = ((Math.atan2(mx, -mz) / DEG) + 360) % 360;
 
-    const inRange = distM <= VISIBLE_RANGE && distM > 2;
+    if (distM <= 28) {
+      // Reached destination!
+      state.arrived = true;
+      clear();
+      return;
+    }
+    state.arrived = false;
+    const inRange = distM <= VISIBLE_RANGE;
     state.inRange = inRange;
     group.visible = inRange;
-    ribbon.visible = inRange && distM <= RIBBON_RANGE;
+    ribbon.visible = inRange;
     if (!inRange) {
       dirty = false;
       return;
@@ -304,14 +316,14 @@ halos.push(halo);
     core.rotation.y = coreSpin;
     core.position.y = 26 + Math.sin(coreSpin * 1.7) * 1.6;
     ring.scale.setScalar(1 + Math.sin(coreSpin * 2.3) * 0.04);
-for (let i = 0; i < halos.length; i++) {
-halos[i].scale.setScalar(1 + Math.sin(coreSpin * 1.6 + i * 1.7) * 0.07);
-}
+    for (let i = 0; i < halos.length; i++) {
+      halos[i].scale.setScalar(1 + Math.sin(coreSpin * 1.6 + i * 1.7) * 0.07);
+    }
 
     sinceRebuild += dt;
     const moved = Math.hypot(px - rebuiltX, pz - rebuiltZ);
     if (dirty || (sinceRebuild >= REBUILD_INTERVAL && moved >= REBUILD_MOVE)) {
-      drapeRibbon(px, pz, mx, mz, distM);
+      drapeRibbon(px, pz, vx, vz, Math.max(10, visualDist));
       rebuiltX = px;
       rebuiltZ = pz;
       sinceRebuild = 0;

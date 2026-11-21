@@ -346,7 +346,7 @@ const worldMap = createWorldMap({
   onSandboxReturn: () => returnToZumaSandbox(),
   onNavigate: (wp) => {
     beacon.set(wp);
-    hud.showToast(`Navigating to ${wp.name}`);
+    hud.showToast(`🧭 Guide set to ${wp.name} — Follow the golden sky beam & distance guide!`);
   },
   onTimeChange: (delta) => {
     if (delta === 'golden') time.setHour(GOLDEN_HOUR);
@@ -586,12 +586,19 @@ function stepSimulation(dt) {
   _hudState.aerialState = aerial.state;
   _hudState.waypoint = null;
   _hudState.playerGps = null;
-  if (terrain.realMode) {
+  _hudState.playerSpeed = Math.hypot(_focusVel.x, _focusVel.z);
+  _hudState.camera = camera;
+  if (terrain.realMode || beacon.state.active) {
     localToLatLng(focusPos.x, focusPos.z, terrain.origin, _playerGps);
-    _hudState.playerGps = _playerGps;
+    if (terrain.realMode) _hudState.playerGps = _playerGps;
     if (beacon.state.active) {
       beacon.update(dt, focusPos, _playerGps.lat, _playerGps.lng);
-      if (beacon.state.inRange) _hudState.waypoint = beacon.state;
+      if (beacon.state.arrived) {
+        beacon.state.arrived = false;
+        hud.showToast(`🎯 Arrived at ${beacon.state.name}!`, 4.5);
+      } else if (beacon.state.active) {
+        _hudState.waypoint = beacon.state;
+      }
     }
   }
   _hudState.playerPos = focusPos;
