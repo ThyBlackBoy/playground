@@ -29,6 +29,14 @@ const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
 const MAX_BUILDINGS_PER_TILE = 680;
 const MAX_TREES_PER_TILE = 260;
 
+// Look-ahead streaming: the 3×3 grid chases the point the player will be at in ~26 s,
+// so an 84 m/s Sonic Power-Boost flight across Lagos→Ibadan never outruns the geometry.
+const LOOK_AHEAD_SEC = 26;
+const LOOK_AHEAD_MAX_M = 3200; // cap so a long boost cannot drag the grid off the biome
+const PRUNE_RADIUS_TILES = 3; // Chebyshev tile distance kept resident
+const STREAM_INTERVAL = 0.30; // re-evaluate ~3×/s, keeping the frame loop allocation-free
+const GRID_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1]; // 8 neighbours, flat
+
 const WALL_PALETTE = [0xd8c8a8, 0xcfc6b4, 0xc2b292, 0xc9b08a, 0xbfd0d6];
 const ROOF_PALETTE = [PALETTE.roofRust, PALETTE.roofZinc, PALETTE.roofPaint];
 const ROAD_WIDTH = {
@@ -82,6 +90,15 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   let tileUrlTemplate = null;
   let templatePromise = null;
   const loadedTiles = new Map(); // key -> { tx, ty, group, colliders, roadSpots, buildingCount, roadCount }
+  const wanted = new Set(); // tile keys the look-ahead grid currently wants resident
+  let streamTimer = 0;
+  let anchorTx = null;
+  let anchorTy = null;
+  // Last lead decision, surfaced read-only by getStats() so the headless probe can watch the grid
+  // chase the flight path. Scalars only — nothing here is allocated inside the frame loop.
+  let leadTx = null;
+  let leadTy = null;
+  let leadMetres = 0;
   const colliders = [];
   let activeOrigin = { lat: 6.6018, lng: 3.3515 };
   let activeRoadSpawn = null;
@@ -387,7 +404,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   async function ensureTile(tx, ty, originSnapshot) {
     const key = `${tx},${ty}`;
     if (loadedTiles.has(key)) return;
-    loadedTiles.set(key, { loading: true });
+    loadedTiles.set(key, { loading: true, tx, ty });
 
     const tpl = await resolveTemplate();
     if (!tpl || activeOrigin !== originSnapshot) return;
@@ -403,6 +420,12 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       if (activeOrigin !== originSnapshot) return;
       const layers = decodeMvt(buf, ['building', 'transportation', 'water', 'landcover', 'park']);
       const built = buildTileGroup(tx, ty, layers, originSnapshot);
+      // The grid may have moved on while this tile was in flight — drop it instead of leaking it.
+      if (!wanted.has(key)) {
+        disposeTileGroup(built.tileGroup);
+        loadedTiles.delete(key);
+        return;
+      }
       group.add(built.tileGroup);
       loadedTiles.set(key, {
         tx,
@@ -423,18 +446,54 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     }
   }
 
+  function disposeTileGroup(tileGroup) {
+    tileGroup.traverse((o) => {
+      if (o.isMesh && o.geometry) o.geometry.dispose();
+    });
+    group.remove(tileGroup);
+  }
+
   function clearTiles() {
     for (const t of loadedTiles.values()) {
-      if (t.group) {
-        t.group.traverse((o) => {
-          if (o.isMesh && o.geometry) o.geometry.dispose();
-        });
-        group.remove(t.group);
-      }
+      if (t.group) disposeTileGroup(t.group);
     }
     loadedTiles.clear();
+    wanted.clear();
+    anchorTx = null;
+    anchorTy = null;
+    leadTx = null;
+    leadTy = null;
+    leadMetres = 0;
+    streamTimer = 0;
     colliders.length = 0;
     activeRoadSpawn = null;
+  }
+
+  /** Fills the 3×3 grid around (cx, cy) center-first, then drops tiles beyond the prune radius. */
+  function requestGrid(cx, cy, originSnapshot, keepKey) {
+    wanted.clear();
+    if (keepKey) wanted.add(keepKey);
+    ensureTile(cx, cy, originSnapshot); // center first — most likely on screen right now
+    for (let i = 0; i < GRID_OFFSETS.length; i += 2) {
+      const tx = cx + GRID_OFFSETS[i];
+      const ty = cy + GRID_OFFSETS[i + 1];
+      wanted.add(`${tx},${ty}`);
+      ensureTile(tx, ty, originSnapshot);
+    }
+    anchorTx = cx;
+    anchorTy = cy;
+    pruneTiles(cx, cy, keepKey);
+  }
+
+  function pruneTiles(cx, cy, keepKey) {
+    for (const [key, t] of loadedTiles) {
+      if (key === keepKey) continue;
+      if (Math.max(Math.abs(t.tx - cx), Math.abs(t.ty - cy)) > PRUNE_RADIUS_TILES) {
+        if (t.group) disposeTileGroup(t.group);
+        loadedTiles.delete(key);
+      }
+    }
+    rebuildColliderList();
   }
 
   function activateRealNigeria(lat, lng, name = 'Nigeria') {
@@ -444,11 +503,8 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     horizonMat.color.setHex(biome.ground);
     group.visible = true;
     const { tx, ty } = latLngToTile(lat, lng, MVT_ZOOM);
-    // Load full 3×3 tile grid (~7.2 km × 7.2 km of continuous real Nigeria) center-first
-    ensureTile(tx, ty, activeOrigin);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-      ensureTile(tx + dx, ty + dy, activeOrigin);
-    }
+    // Full 3×3 tile grid (~7.2 km × 7.2 km of continuous real Nigeria), center-first
+    requestGrid(tx, ty, activeOrigin, `${tx},${ty}`);
   }
 
   function deactivate() {
@@ -456,12 +512,41 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     group.visible = false;
   }
 
-  function update(dt, playerPos) {
+  function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
-    const { lat, lng } = localToLatLng(playerPos.x, playerPos.z, activeOrigin);
-    const { tx, ty } = latLngToTile(lat, lng, MVT_ZOOM);
-    if (!loadedTiles.has(`${tx},${ty}`)) {
-      ensureTile(tx, ty, activeOrigin);
+    streamTimer -= dt;
+    if (streamTimer > 0) return;
+    streamTimer = STREAM_INTERVAL;
+
+    const vx = playerVel ? playerVel.x : 0;
+    const vz = playerVel ? playerVel.z : 0;
+    const speed = Math.hypot(vx, vz);
+
+    // Lead the grid along the flight path so a Sonic boost never outruns the geometry.
+    let aheadX = playerPos.x;
+    let aheadZ = playerPos.z;
+    if (speed > 12) {
+      const lead = Math.min(LOOK_AHEAD_SEC * speed, LOOK_AHEAD_MAX_M) / speed;
+      aheadX += vx * lead;
+      aheadZ += vz * lead;
+    }
+
+    const here = localToLatLng(playerPos.x, playerPos.z, activeOrigin);
+    const hereTile = latLngToTile(here.lat, here.lng, MVT_ZOOM);
+    const hereKey = `${hereTile.tx},${hereTile.ty}`;
+    const ahead = localToLatLng(aheadX, aheadZ, activeOrigin);
+    const leadTile = latLngToTile(ahead.lat, ahead.lng, MVT_ZOOM);
+    leadTx = leadTile.tx;
+    leadTy = leadTile.ty;
+    leadMetres = Math.hypot(aheadX - playerPos.x, aheadZ - playerPos.z);
+
+    if (leadTile.tx !== anchorTx || leadTile.ty !== anchorTy) {
+      requestGrid(leadTile.tx, leadTile.ty, activeOrigin, hereKey);
+    } else if (!loadedTiles.has(hereKey)) {
+      // Stationary, or already inside the current grid — keep the tile under our feet resident.
+      // It must also join `wanted`, or the in-flight build's own guard disposes it on arrival.
+      wanted.add(hereKey);
+      ensureTile(hereTile.tx, hereTile.ty, activeOrigin);
     }
   }
 
@@ -481,7 +566,18 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
           roads += t.roadCount || 0;
         }
       }
-      return { active: group.visible, tiles, buildings, roads, origin: activeOrigin };
+      return {
+        active: group.visible,
+        tiles,
+        buildings,
+        roads,
+        origin: activeOrigin,
+        // Look-ahead diagnostics (probe + verify hooks only; never read in the frame loop).
+        anchor: anchorTx === null ? null : `${anchorTx},${anchorTy}`,
+        lead: leadTx === null ? null : `${leadTx},${leadTy}`,
+        leadMetres: Math.round(leadMetres),
+        pending: loadedTiles.size - tiles,
+      };
     },
     update,
     dispose() {

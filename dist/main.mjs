@@ -27,6 +27,11 @@ import { installVerifyHooks } from './core/verify-hooks.mjs';
 
 const MAX_DT = 0.05;
 
+// Focus velocity tracking for the look-ahead tile streamer (allocated once, never per frame).
+const _prevFocus = new THREE.Vector3();
+const _focusVel = { x: 0, y: 0, z: 0 };
+let _prevFocusValid = false;
+
 const canvas = document.getElementById('stage');
 const hudElement = document.getElementById('budgetHud');
 const mapOverlay = document.getElementById('mapOverlay');
@@ -421,8 +426,24 @@ function stepSimulation(dt) {
 
   const focusPos = activeVehicle ? activeVehicle.root.position : loco.root.position;
   time.update(dt);
+
+  // Focus velocity from position delta: uniform across walking, driving and Sonic flight, and
+  // allocation-free (the streamer only ever reads x/z).
+  if (_prevFocusValid && dt > 0) {
+    const invDt = 1 / dt;
+    _focusVel.x = (focusPos.x - _prevFocus.x) * invDt;
+    _focusVel.y = (focusPos.y - _prevFocus.y) * invDt;
+    _focusVel.z = (focusPos.z - _prevFocus.z) * invDt;
+  } else {
+    _focusVel.x = 0;
+    _focusVel.y = 0;
+    _focusVel.z = 0;
+    _prevFocusValid = true;
+  }
+  _prevFocus.copy(focusPos);
+
   if (terrain.realMode) {
-    liveTiles.update(dt, focusPos);
+    liveTiles.update(dt, focusPos, _focusVel);
   } else {
     cells.update(dt, focusPos);
     street.update(dt, focusPos);
