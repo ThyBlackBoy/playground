@@ -15,21 +15,29 @@ const _dummy = new THREE.Object3D();
 const _col = new THREE.Color();
 const _colBase = new THREE.Color();
 const _colLit = new THREE.Color();
+const _dryTint = new THREE.Color(0x9aa356); // Guinea-savanna straw olive
+
+// Per-vertex shade within one blade, multiplied over the per-tuft instance colour. Real grass
+// self-shades hard at the base and only the tips catch the sun; without this the blades read
+// as bright uniform plastic spikes.
+// Order matches the 9 vertices pushed below: v0/v1/v3 root, v2/v4..v7 mid, v8 tip.
+const BLADE_SHADE = [0.4, 0.4, 0.74, 0.4, 0.74, 0.74, 0.74, 0.74, 1.0];
 
 function createCrossedTuftGeometry() {
   // 3 intersecting tapered blades at 0°, 60°, 120° (9 triangles total)
   const positions = [];
   const normals = [];
+  const colors = [];
   const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
   for (let i = 0; i < 3; i++) {
     const a = angles[i];
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    const hw = 0.11;
-    const midW = 0.072;
-    const h1 = 0.44;
-    const h2 = 0.88;
-    const lean = 0.07 * (i === 0 ? 1 : i === 1 ? -0.8 : 0.6);
+    const hw = 0.078;
+    const midW = 0.05;
+    const h1 = 0.3;
+    const h2 = 0.6;
+    const lean = 0.055 * (i === 0 ? 1 : i === 1 ? -0.8 : 0.6);
 
     // Lower quad (2 tris)
     positions.push(
@@ -48,11 +56,14 @@ function createCrossedTuftGeometry() {
     );
     for (let v = 0; v < 9; v++) {
       normals.push(0, 1, 0);
+      const s = BLADE_SHADE[v];
+      colors.push(s, s, s);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   return geo;
 }
 
@@ -66,6 +77,7 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
   const mat = new THREE.MeshToonMaterial({
     color: 0xffffff,
     gradientMap: getToonGradientMap(),
+    vertexColors: true,
     side: THREE.DoubleSide
   });
   mat.onBeforeCompile = (shader) => {
@@ -83,7 +95,7 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
        vec4 instOrigin = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
        float swayPhase = uTime * 2.1 + instOrigin.x * 0.14 + instOrigin.z * 0.11;
        float gust = sin(swayPhase) * 0.72 + sin(swayPhase * 2.3 + 1.1) * 0.28;
-       float bend = smoothstep(0.05, 0.68, position.y);
+       float bend = smoothstep(0.04, 0.46, position.y);
        transformed.x += gust * uWind * bend * bend;
        transformed.z += cos(swayPhase * 0.85) * uWind * 0.45 * bend * bend;`
     );
@@ -119,13 +131,15 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
     if (terrain.realMode && terrain.origin) {
       const biome = nigeriaBiomeAt(terrain.origin.lat);
       _colBase.setHex(biome.grassLit);
-      _colLit.setHex(PALETTE.foliageRim);
     } else {
       _colBase.setHex(PALETTE.foliageLit);
-      _colLit.setHex(PALETTE.foliageRim);
     }
+    // Pull both ends toward savanna straw: the reference pack grass reads olive/tan with only
+    // the shaded interior staying green, not the saturated lawn green foliage implies.
+    _colBase.lerp(_dryTint, 0.46);
+    _colLit.setHex(PALETTE.foliageRim).lerp(_dryTint, 0.34);
 
-    const qx = Math.round(cx / RECENTER_DIST);
+ const qx = Math.round(cx / RECENTER_DIST);
     const qz = Math.round(cz / RECENTER_DIST);
     pendingSlice = {
       cx,
@@ -159,7 +173,8 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
       _dummy.updateMatrix();
       mesh.setMatrixAt(s.placed, _dummy.matrix);
 
-      _col.copy(_colBase).lerp(_colLit, s.rng());
+      _col.copy(_colBase).lerp(_colLit, 0.28 + s.rng() * 0.44);
+ _col.multiplyScalar(0.86 + s.rng() * 0.26);
       mesh.setColorAt(s.placed, _col);
       s.placed++;
     }

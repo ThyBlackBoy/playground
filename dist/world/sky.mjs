@@ -78,17 +78,65 @@ export function createSky({ scene, renderer }) {
       uniform vec3 uSunColor;
       uniform vec3 uSunDir;
       varying vec3 vWorldDir;
+
+      // Hash-based value noise — dome fragment shader only, no allocation.
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      // Thin wind-stretched cirrus: tight across, loose along, so it reads as streaks.
+      float cirrus(vec2 p) {
+        float a = vnoise(p * vec2(0.85, 5.6));
+        float b = vnoise(p * vec2(1.9, 12.4) + 7.3);
+        return smoothstep(0.60, 0.94, a * 0.68 + b * 0.42);
+      }
+
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
         vec3 sky = mix(uHorizon, uZenith, pow(h, 0.58));
         float hazeBand = exp(-abs(dir.y) * 9.5);
         sky = mix(sky, uHaze, hazeBand * 0.72);
-        float sunCos = max(dot(dir, normalize(uSunDir)), 0.0);
-        float sunHalo = pow(sunCos, 18.0) * 0.42;
-        float sunDisk = smoothstep(0.9982, 0.9994, sunCos);
-        vec3 col = sky + uSunColor * (sunHalo + sunDisk * 1.35);
-        gl_FragColor = vec4(col, 1.0);
+
+        vec3 sd = normalize(uSunDir);
+        float sunCos = max(dot(dir, sd), 0.0);
+
+        // Warm scatter low in the sky, wrapped around the sun azimuth.
+        float lowSun = exp(-abs(dir.y) * 3.2) *
+          pow(max(dot(normalize(vec3(dir.x, 0.0001, dir.z)), normalize(vec3(sd.x, 0.0001, sd.z))), 0.0), 2.5);
+        sky = mix(sky, uSunColor, lowSun * 0.16);
+
+        // Cirrus streaks: mid/upper band only, lit stronger near the sun, gone at the horizon.
+        float band = smoothstep(0.04, 0.30, dir.y) * (1.0 - smoothstep(0.62, 1.0, dir.y));
+        if (band > 0.001) {
+          vec2 cuv = dir.xz / max(dir.y, 0.14);
+          float w = cirrus(cuv * 0.055 + vec2(sd.x, sd.z) * 0.6);
+          float sunLit = 0.55 + 0.45 * pow(sunCos, 3.0);
+          vec3 cirrusColor = mix(vec3(1.0), uSunColor, 0.35 * (1.0 - smoothstep(0.0, 0.45, dir.y)));
+          sky = mix(sky, cirrusColor, w * band * 0.42 * sunLit);
+        }
+
+        // Layered sun: broad corona, tight glow, bright core — no hard-edged disc.
+        float corona = pow(sunCos, 3.5) * 0.10;
+        float halo = pow(sunCos, 22.0) * 0.34;
+        float glow = pow(sunCos, 480.0) * 0.70;
+        float core = smoothstep(0.99935, 0.99982, sunCos);
+        vec3 col = sky + uSunColor * (corona + halo + glow + core * 1.25);
+
+        // Interleaved-gradient dither kills 8-bit banding across the long smooth gradient.
+        float dither = (hash21(gl_FragCoord.xy) - 0.5) * (1.6 / 255.0);
+        gl_FragColor = vec4(col + dither, 1.0);
       }
     `
   });

@@ -69,7 +69,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   scene.add(group);
 
   // Reuse existing cached toon/rim materials with procedural Nigerian facade/roof/road textures
-  const terrainMat = createToonRimMaterial('terrain', { color: 0xffffff, vertexColors: true, rimAlpha: 0.35 });
+  const terrainMat = createToonRimMaterial('terrain', { color: 0xffffff, vertexColors: true, rimAlpha: 0.35, groundDetail: true });
   const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48, map: getBuildingFacadeTexture() });
   const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55, map: getRoofTexture() });
   const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });

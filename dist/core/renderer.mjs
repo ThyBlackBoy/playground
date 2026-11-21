@@ -35,6 +35,49 @@ export const PALETTE = Object.freeze({
 const DEFAULT_EXPOSURE = 1.05;
 const MAX_PIXEL_RATIO = 2;
 
+// World-space ground detail: laterite/savanna grain plus a slope-driven granite tint.
+// Evaluated in the fragment shader from world position, so it needs no UVs, no texture
+// upload, no extra draw call, and it is identical on the heightfield cells and the
+// 3.4 km horizon skirt (which carry no uv attribute at all).
+const GROUND_DETAIL_DECL = `
+varying vec3 vGWWorldPos;
+varying vec3 vGWWorldNrm;
+float gwHash21(vec2 p) {
+ p = fract(p * vec2(127.1, 311.7));
+ p += dot(p, p + 34.56);
+ return fract(p.x * p.y);
+}
+float gwVNoise(vec2 p) {
+ vec2 i = floor(p);
+ vec2 f = fract(p);
+ f = f * f * (3.0 - 2.0 * f);
+ float a = gwHash21(i);
+ float b = gwHash21(i + vec2(1.0, 0.0));
+ float c = gwHash21(i + vec2(0.0, 1.0));
+ float d = gwHash21(i + vec2(1.0, 1.0));
+ return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}`;
+
+const GROUND_DETAIL_BODY = `
+{
+ vec2 wp = vGWWorldPos.xz;
+ float gwDist = 1.0 - smoothstep(90.0, 700.0, length(vViewPosition));
+ float nBig = gwVNoise(wp * 0.042);
+ float nMid = gwVNoise(wp * 0.31);
+ float shade = 1.0;
+ shade += (nBig - 0.5) * 0.20 * mix(0.5, 1.0, gwDist);
+ shade += (nMid - 0.5) * 0.17 * gwDist;
+ shade += (gwVNoise(wp * 2.4) - 0.5) * 0.12 * gwDist;
+ shade += (gwVNoise(wp * 10.0) - 0.5) * 0.07 * gwDist;
+ gl_FragColor.rgb *= shade;
+ float gwSlope = 1.0 - clamp(vGWWorldNrm.y, 0.0, 1.0);
+ float gwRocky = smoothstep(0.26, 0.66, gwSlope);
+ float gwGrain = gwVNoise(wp * 1.6 + vGWWorldPos.y * 0.55) * 0.5
+               + gwVNoise(wp * 6.5) * 0.5;
+ vec3 gwRockTint = vec3(0.40, 0.375, 0.345) * (0.55 + gwGrain * 0.95);
+ gl_FragColor.rgb = mix(gl_FragColor.rgb, gwRockTint, gwRocky * 0.85);
+}`;
+
 let sharedGradientMap = null;
 const materialCache = new Map();
 
@@ -65,9 +108,10 @@ export function createToonRimMaterial(key, {
   rimAlpha = 0.55,
   vertexColors = false,
   flatShading = false,
-  map = null
+  map = null,
+  groundDetail = false
 } = {}) {
-  const cacheKey = `${key}:${color}:${rimColor}:${rimAlpha}:${vertexColors}:${flatShading}:${map ? map.uuid : ''}`;
+  const cacheKey = `${key}:${color}:${rimColor}:${rimAlpha}:${vertexColors}:${flatShading}:${map ? map.uuid : ''}:${groundDetail}`;
   if (materialCache.has(cacheKey)) return materialCache.get(cacheKey);
 
   const mat = new THREE.MeshToonMaterial({
@@ -82,21 +126,37 @@ export function createToonRimMaterial(key, {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = { value: rimVec };
     shader.uniforms.uRimAlpha = { value: rimAlpha };
+
+    if (groundDetail) {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vGWWorldPos;
+         varying vec3 vGWWorldNrm;`
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+         vGWWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+         vGWWorldNrm = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+    }
+
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
       `#include <common>
        uniform vec3 uRimColor;
-       uniform float uRimAlpha;`
+       uniform float uRimAlpha;${groundDetail ? GROUND_DETAIL_DECL : ''}`
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
       `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
-       float rimEdge = smoothstep(0.32, 0.06, ndv);
+       float rimEdge = smoothstep(0.32, 0.06, ndv);${groundDetail ? GROUND_DETAIL_BODY : ''}
        gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimColor, rimEdge * uRimAlpha);
        #include <dithering_fragment>`
     );
   };
-  mat.customProgramCacheKey = () => `toon-rim-${rimAlpha}-${map ? 'map' : 'nomap'}`;
+  mat.customProgramCacheKey = () => `toon-rim-${rimAlpha}-${map ? 'map' : 'nomap'}-${groundDetail ? 'gd' : 'plain'}`;
 
   materialCache.set(cacheKey, mat);
   return mat;

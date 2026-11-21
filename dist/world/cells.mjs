@@ -3,7 +3,7 @@
 // triggers a >50 ms long task, GAME-DESIGN §4.2, §15 #4).
 
 import * as THREE from 'three';
-import { CELL_SIZE } from './terrain.mjs';
+import { CELL_SIZE, mulberry32 } from './terrain.mjs';
 import {
   TIER0_SEGMENTS,
   TIER1_SEGMENTS,
@@ -30,6 +30,85 @@ const _colEarthDry = new THREE.Color(PALETTE.earthDry);
 const _colScratch = new THREE.Color();
 const _normScratch = [0, 1, 0];
 
+
+// Instancing shares one geometry across every tree and rock, so silhouette variety has to be
+// baked in at build time. Each lobe is a whole low-poly primitive: overlapping them reads as a
+// clustered leaf mass instead of the single smooth ellipsoid a lone icosphere gives.
+function mergeLobes(lobes) {
+ let total = 0;
+ const parts = [];
+ for (let i = 0; i < lobes.length; i++) {
+ const l = lobes[i];
+ const g = l.geo.index ? l.geo.toNonIndexed() : l.geo;
+ g.scale(l.sx, l.sy, l.sz);
+ g.rotateY(l.yaw);
+ g.translate(l.x, l.y, l.z);
+ const pos = g.getAttribute('position');
+ parts.push(pos.array);
+ total += pos.array.length;
+ if (l.geo.index === null) l.geo.dispose();
+ }
+ const out = new Float32Array(total);
+ let off = 0;
+ for (let i = 0; i < parts.length; i++) {
+ out.set(parts[i], off);
+ off += parts[i].length;
+ }
+ const geo = new THREE.BufferGeometry();
+ geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
+ geo.computeVertexNormals();
+ geo.computeBoundingSphere();
+ return geo;
+}
+
+/** Four-lobed canopy: a raised crown above three offset masses, squashed and lifted to the same
+ *  world bounds the camera occlusion boxes assume (y 1.7–4.8 m). */
+function buildCanopyGeometry() {
+ const rng = mulberry32(0x5eed1a7);
+ const lobes = [];
+ for (let i = 0; i < 3; i++) {
+ const a = (i / 3) * Math.PI * 2 + rng() * 0.5;
+ const r = 1.42 + rng() * 0.16;
+ lobes.push({
+ geo: new THREE.IcosahedronGeometry(r, 0),
+ x: Math.cos(a) * 0.78,
+ y: 3.18 + rng() * 0.22,
+ z: Math.sin(a) * 0.78,
+ sx: 1, sy: 0.86, sz: 1,
+ yaw: rng() * Math.PI * 2
+ });
+ }
+ lobes.push({
+ geo: new THREE.IcosahedronGeometry(1.38, 0),
+ x: 0, y: 3.72, z: 0,
+ sx: 1, sy: 0.8, sz: 1,
+ yaw: rng() * Math.PI * 2
+ });
+ const geo = mergeLobes(lobes);
+ geo.scale(1.22, 0.86, 1.22);
+ return geo;
+}
+
+/** Three interlocking dodecahedra at odd angles: a fractured boulder rather than one clean solid. */
+function buildRockGeometry() {
+ const rng = mulberry32(0x9a5c3);
+ const lobes = [];
+ for (let i = 0; i < 3; i++) {
+ const a = rng() * Math.PI * 2;
+ lobes.push({
+ geo: new THREE.DodecahedronGeometry(i === 0 ? 1.0 : 0.62 + rng() * 0.2, 0),
+ x: i === 0 ? 0 : Math.cos(a) * 0.62,
+ y: i === 0 ? 0 : -0.12 + rng() * 0.3,
+ z: i === 0 ? 0 : Math.sin(a) * 0.62,
+ sx: 1, sy: 0.74, sz: 0.9,
+ yaw: rng() * Math.PI * 2
+ });
+ }
+ const geo = mergeLobes(lobes);
+ geo.scale(1.3, 0.75, 1.1);
+ return geo;
+}
+
 export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = null }) {
   const group = new THREE.Group();
   scene.add(group);
@@ -37,7 +116,8 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
   const terrainMat = createToonRimMaterial('terrain', {
     color: 0xffffff,
     vertexColors: true,
-    rimAlpha: 0.35
+    rimAlpha: 0.35,
+    groundDetail: true
   });
   const trunkMat = createToonRimMaterial('trunk', {
     color: PALETTE.earthWet,
@@ -62,11 +142,8 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
   const MAX_ROCKS = 250;
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.8, 7);
   trunkGeo.translate(0, 1.4, 0);
-  const canopyGeo = new THREE.IcosahedronGeometry(2.1, 1);
-  canopyGeo.scale(1.25, 0.72, 1.25);
-  canopyGeo.translate(0, 3.3, 0);
-  const rockGeo = new THREE.DodecahedronGeometry(1.1, 0);
-  rockGeo.scale(1.3, 0.75, 1.1);
+  const canopyGeo = buildCanopyGeometry();
+ const rockGeo = buildRockGeometry();
 
   const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, MAX_TREES);
   const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, MAX_TREES);
