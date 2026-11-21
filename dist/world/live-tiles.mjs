@@ -13,11 +13,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { latLngToTile, tileToBounds, latLngToLocal, localToLatLng, nigeriaBiomeAt } from './geo.mjs';
+import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
 import { decodeMvt } from './mvt.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 import {
   getBuildingFacadeTexture,
+  getGlassTowerTexture,
   getRoofTexture,
   getRoadTexture,
   applyBuildingBoxUVs,
@@ -73,6 +75,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   // Reuse existing cached toon/rim materials with procedural Nigerian facade/roof/road textures
   const terrainMat = createToonRimMaterial('terrain', { color: 0xffffff, vertexColors: true, rimAlpha: 0.35, groundDetail: true });
   const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48, map: getBuildingFacadeTexture() });
+  const glassWallMat = createToonRimMaterial('lagosGlassTower', { color: 0xffffff, vertexColors: true, rimAlpha: 0.32, map: getGlassTowerTexture() });
   const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55, map: getRoofTexture() });
   const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });
   roadMat.polygonOffset = true;
@@ -199,11 +202,16 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     // 1. Draped ground surface
     tileGroup.add(buildGroundMesh(bounds, origin, biome));
 
-    // 2. Real OSM/OpenFreeMap Buildings (up to MAX_BUILDINGS_PER_TILE nearest to local origin)
+    // 2. Real OSM/OpenFreeMap Buildings (district-aware Lagos glass towers, modern duplexes & regional walls)
     const bLayer = layers.building;
     const wallGeos = [];
+    const glassGeos = [];
     const roofGeos = [];
     let bCount = 0;
+    const tileLat = (bounds.north + bounds.south) * 0.5;
+    const tileLng = (bounds.west + bounds.east) * 0.5;
+    const lagosDist = getLagosDistrictAt(tileLat, tileLng);
+    const lagosPal = lagosDist ? LAGOS_STYLE_PALETTES[lagosDist.style] : null;
 
     if (bLayer && bLayer.features.length > 0) {
       const ext = bLayer.extent || 4096;
@@ -231,10 +239,10 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       candidates.sort((a, b) => a.dist - b.dist);
       const limit = Math.min(candidates.length, MAX_BUILDINGS_PER_TILE);
 
-      const tileLat = (bounds.north + bounds.south) * 0.5;
       const isNorth = tileLat >= 10.6;
-      const wallPal = isNorth ? WALL_PALETTE_NORTH : WALL_PALETTE_SOUTH;
-      const roofPal = isNorth ? ROOF_PALETTE_NORTH : ROOF_PALETTE;
+      const wallPal = lagosPal ? lagosPal.walls : isNorth ? WALL_PALETTE_NORTH : WALL_PALETTE_SOUTH;
+      const roofPal = lagosPal ? lagosPal.roofs : isNorth ? ROOF_PALETTE_NORTH : ROOF_PALETTE;
+      const glassThreshold = lagosPal ? lagosPal.glassMinHeight : 18.0;
 
       for (let i = 0; i < limit; i++) {
         const c = candidates[i];
@@ -242,11 +250,15 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : 4.5 + ((i * 7) % 5) * 1.4));
         const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
         box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
-        wallGeos.push(paintGeo(box, wallPal[i % wallPal.length]));
+        if (h >= glassThreshold) {
+          glassGeos.push(paintGeo(box, 0xffffff));
+        } else {
+          wallGeos.push(paintGeo(box, wallPal[i % wallPal.length]));
+        }
 
-        // Northern Hausa flat earthen parapets, tall Lagos/Abuja parapets, or pitched corrugated roofs
-        if (isNorth || h > 9.5) {
-          const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
+        // Northern Hausa flat parapets, Lagos modern flat roofs/glass towers, or pitched corrugated roofs
+        if (isNorth || h > 9.5 || (lagosDist && (lagosDist.style === 'modern_estate' || lagosDist.style === 'glass_cbd') && i % 2 === 0)) {
+          const cap = new THREE.BoxGeometry(c.w + 0.5, 0.58, c.d + 0.5);
           cap.translate(c.cx, gy + h - 0.15, c.cz);
           roofGeos.push(paintGeo(cap, roofPal[i % roofPal.length]));
         } else {
@@ -269,6 +281,12 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
 
     if (wallGeos.length > 0) {
       const m = new THREE.Mesh(mergeGeometries(wallGeos, false), wallMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      tileGroup.add(m);
+    }
+    if (glassGeos.length > 0) {
+      const m = new THREE.Mesh(mergeGeometries(glassGeos, false), glassWallMat);
       m.castShadow = true;
       m.receiveShadow = true;
       tileGroup.add(m);
@@ -308,11 +326,35 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
             seg.rotateY(yaw);
             seg.translate(mx, my - 0.35, mz);
             roadGeos.push(paintGeo(seg, isBridge ? PALETTE.concrete : PALETTE.asphaltWarm));
+            const isExpressway = cls === 'motorway' || cls === 'trunk';
             if (isBridge && roadCount % 2 === 0) {
               const pier = new THREE.BoxGeometry(rw * 0.62, 8.2, 2.2);
               pier.rotateY(yaw);
               pier.translate(mx, my - 4.8, mz);
               roadGeos.push(paintGeo(pier, 0xddd6c7));
+            }
+            // Nigerian expressway center median barrier + double-arm streetlights + pedestrian footbridges
+            if (isExpressway || (isBridge && len > 12)) {
+              const median = new THREE.BoxGeometry(0.55, 0.72, len + 0.5);
+              median.rotateY(yaw);
+              median.translate(mx, my + 0.35, mz);
+              roadGeos.push(paintGeo(median, roadCount % 2 === 0 ? PALETTE.goldAccent : 0xeae5da));
+
+              if (roadCount % 5 === 0) {
+                const pole = new THREE.BoxGeometry(0.22, 6.2, 0.22);
+                pole.translate(mx, my + 3.1, mz);
+                roadGeos.push(paintGeo(pole, 0x3b4046));
+                const arm = new THREE.BoxGeometry(3.2, 0.18, 0.22);
+                arm.rotateY(yaw);
+                arm.translate(mx, my + 6.1, mz);
+                roadGeos.push(paintGeo(arm, 0xf6e7c8));
+              }
+              if (isExpressway && !isBridge && roadCount % 24 === 12) {
+                const deck = new THREE.BoxGeometry(rw + 4.5, 1.2, 2.6);
+                deck.rotateY(yaw);
+                deck.translate(mx, my + 5.8, mz);
+                roadGeos.push(paintGeo(deck, 0x2f7a6a));
+              }
             }
             roadCount++;
 
@@ -363,13 +405,23 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       tileGroup.add(m);
     }
 
-    // 5. Regional Nigerian Shade Trees (InstancedMesh: 2 draw calls per tile)
+    // 5. Regional Nigerian Trees (Coastal Lagos Coconut Palms vs Savanna/Rainforest Shade Trees)
     const rng = mulberry32(hash3(20261121, tx, ty));
-    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
-    trunkGeo.translate(0, 1.45, 0);
-    const canopyGeo = new THREE.IcosahedronGeometry(2.15, 1);
-    canopyGeo.scale(1.25, 0.72, 1.25);
-    canopyGeo.translate(0, 3.4, 0);
+    const isPalm = Boolean(lagosDist && lagosDist.palms);
+    const trunkGeo = isPalm
+      ? new THREE.CylinderGeometry(0.14, 0.26, 6.4, 6)
+      : new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
+    trunkGeo.translate(0, isPalm ? 3.2 : 1.45, 0);
+    const canopyGeo = isPalm
+      ? new THREE.ConeGeometry(2.65, 1.35, 7)
+      : new THREE.IcosahedronGeometry(2.15, 1);
+    if (isPalm) {
+      canopyGeo.rotateX(Math.PI);
+      canopyGeo.translate(0, 6.3, 0);
+    } else {
+      canopyGeo.scale(1.25, 0.72, 1.25);
+      canopyGeo.translate(0, 3.4, 0);
+    }
 
     const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, MAX_TREES_PER_TILE);
     const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, MAX_TREES_PER_TILE);

@@ -1,6 +1,8 @@
 // Lightweight DOM HUD controller for interact prompts, aerial flight telemetry,
 // navigation waypoint readout, and camera view pill (§3, §14).
 
+import { getLagosDistrictAt } from '../world/lagos-districts.mjs';
+
 // 16-point compass so a bearing reads instantly at a glance mid-flight.
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 
@@ -47,7 +49,8 @@ export function createHud({
     fpBlend = 0,
     aerialState = null,
     waypoint = null,
-    playerPos = null
+    playerPos = null,
+    playerGps = null
   } = {}) {
     if (viewBadgeElement) {
       const label = aerialState?.active
@@ -80,8 +83,18 @@ export function createHud({
     }
 
     if (waypointElement) {
+      const lagosDist = playerGps ? getLagosDistrictAt(playerGps.lat, playerGps.lng) : null;
       if (waypoint && waypoint.active) {
-        const text = waypointText(waypoint);
+        const text = lagosDist
+          ? `📍 ${lagosDist.name}  |  ${waypointText(waypoint)}`
+          : waypointText(waypoint);
+        if (text !== lastWaypointText) {
+          waypointElement.textContent = text;
+          lastWaypointText = text;
+        }
+        waypointElement.hidden = false;
+      } else if (lagosDist) {
+        const text = `📍 ${lagosDist.name} · ${lagosDist.zone} Lagos`;
         if (text !== lastWaypointText) {
           waypointElement.textContent = text;
           lastWaypointText = text;

@@ -496,10 +496,14 @@ function stepSimulation(dt) {
   _hudState.fpBlend = activeVehicle ? 0 : camRig.state.fpBlend;
   _hudState.aerialState = aerial.state;
   _hudState.waypoint = null;
-  if (beacon.state.active && terrain.realMode) {
+  _hudState.playerGps = null;
+  if (terrain.realMode) {
     localToLatLng(focusPos.x, focusPos.z, terrain.origin, _playerGps);
-    beacon.update(dt, focusPos, _playerGps.lat, _playerGps.lng);
-    if (beacon.state.inRange) _hudState.waypoint = beacon.state;
+    _hudState.playerGps = _playerGps;
+    if (beacon.state.active) {
+      beacon.update(dt, focusPos, _playerGps.lat, _playerGps.lng);
+      if (beacon.state.inRange) _hudState.waypoint = beacon.state;
+    }
   }
   _hudState.playerPos = focusPos;
   hud.update(dt, _hudState);

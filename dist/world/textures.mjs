@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 
 let _facadeTex = null;
+let _glassTowerTex = null;
 let _roofTex = null;
 let _roadTex = null;
 
@@ -193,37 +194,121 @@ export function getRoofTexture() {
   return tex;
 }
 
-/** Sun-baked asphalt road texture with crisp center dashed line & warm concrete curbs. */
+/** Sleek blue-teal Lagos glass curtain-wall facade for VI, Ikoyi, Marina CBD & Abuja high-rises. */
+export function getGlassTowerTexture() {
+  if (_glassTowerTex) return _glassTowerTex;
+  const W = 512, H = 512;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  // Deep reflective blue-slate glass base
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#4f7b9b');
+  bg.addColorStop(0.45, '#30536d');
+  bg.addColorStop(1, '#233b4e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const stories = 6;
+  const cols = 6;
+  const sh = H / stories;
+  const cw = W / cols;
+
+  for (let r = 0; r < stories; r++) {
+    const sy = r * sh;
+    // Aluminum floor spandrel band
+    ctx.fillStyle = '#c9d4dc';
+    ctx.fillRect(0, sy, W, 10);
+    ctx.fillStyle = 'rgba(20, 34, 46, 0.45)';
+    ctx.fillRect(0, sy + 10, W, 5);
+
+    for (let c = 0; c < cols; c++) {
+      const sx = c * cw;
+      const lit = ((r * 7 + c * 3) % 5) === 0;
+      const g = ctx.createLinearGradient(sx, sy + 12, sx, sy + sh);
+      if (lit) {
+        g.addColorStop(0, '#8db4cf');
+        g.addColorStop(0.5, '#e6c37a');
+        g.addColorStop(1, '#f8df9c');
+      } else {
+        g.addColorStop(0, '#6a9ec0');
+        g.addColorStop(0.5, '#3b6482');
+        g.addColorStop(1, '#244156');
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(sx + 4, sy + 15, cw - 8, sh - 18);
+
+      // Diagonal sunlit sky sheen on glass pane
+      ctx.fillStyle = 'rgba(255, 250, 236, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(sx + 5, sy + 16);
+      ctx.lineTo(sx + cw * 0.65, sy + 16);
+      ctx.lineTo(sx + 5, sy + sh * 0.65);
+      ctx.closePath();
+      ctx.fill();
+
+      // Brushed silver vertical mullion
+      ctx.fillStyle = '#aebcc7';
+      ctx.fillRect(sx, sy, 4, sh);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  _glassTowerTex = tex;
+  return tex;
+}
+
+/** Authentic Nigerian/Lagos road texture: dark asphalt, concrete drainage slabs,
+ *  alternating yellow-and-black painted Lagos kerbs, yellow shoulder lines & dashed white lanes. */
 export function getRoadTexture() {
   if (_roadTex) return _roadTex;
   const W = 256, H = 256;
   const canvas = makeCanvas(W, H);
   const ctx = canvas.getContext('2d');
 
-  // Neutral-light asphalt base so vertex color tints highway vs concrete bridge cleanly
-  ctx.fillStyle = '#d4d1cc';
+  // Weathered charcoal Nigerian asphalt (multiplies cleanly with vertex color)
+  ctx.fillStyle = '#9e9c98';
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle aggregate grain
-  for (let i = 0; i < 600; i++) {
+  // Subtle tire-track wear & aggregate grain
+  ctx.fillStyle = 'rgba(20, 22, 24, 0.14)';
+  ctx.fillRect(68, 0, 24, H);
+  ctx.fillRect(W - 92, 0, 24, H);
+  for (let i = 0; i < 650; i++) {
     const x = (i * 53) % W;
     const y = (i * 97) % H;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(20,18,16,0.10)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(18,18,18,0.12)';
     ctx.fillRect(x, y, 3, 3);
   }
 
-  // Left & right raised sidewalk/curb shoulders
-  ctx.fillStyle = '#f2eadc';
-  ctx.fillRect(0, 0, 18, H);
-  ctx.fillRect(W - 18, 0, 18, H);
-  ctx.fillStyle = '#e5b842';
-  ctx.fillRect(18, 0, 5, H);
-  ctx.fillRect(W - 23, 0, 5, H);
+  // Outer concrete drainage walkway slabs
+  ctx.fillStyle = '#e5dfd2';
+  ctx.fillRect(0, 0, 14, H);
+  ctx.fillRect(W - 14, 0, 14, H);
 
-  // Crisp white dashed centerline (2 dashes per 12 m repeat)
-  ctx.fillStyle = '#faf6ee';
-  ctx.fillRect(W * 0.5 - 4, 18, 8, 86);
-  ctx.fillRect(W * 0.5 - 4, 146, 8, 86);
+  // Iconic alternating YELLOW-AND-BLACK Lagos concrete kerbs along both edges!
+  const kerbSeg = 32;
+  for (let y = 0; y < H; y += kerbSeg) {
+    const isYellow = ((y / kerbSeg) % 2) === 0;
+    ctx.fillStyle = isYellow ? '#f4c018' : '#1c1f22';
+    ctx.fillRect(14, y, 10, kerbSeg);
+    ctx.fillRect(W - 24, y, 10, kerbSeg);
+  }
+
+  // Continuous golden-yellow highway shoulder lines (like Third Mainland Bridge!)
+  ctx.fillStyle = '#f2be22';
+  ctx.fillRect(28, 0, 4, H);
+  ctx.fillRect(W - 32, 0, 4, H);
+
+  // Crisp white dashed multi-lane markings down the center
+  ctx.fillStyle = '#faf8f2';
+  ctx.fillRect(W * 0.5 - 3, 14, 6, 86);
+  ctx.fillRect(W * 0.5 - 3, 142, 6, 86);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

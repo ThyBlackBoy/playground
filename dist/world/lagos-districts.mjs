@@ -1,0 +1,96 @@
+// Comprehensive Lagos State Districts & Neighborhoods Registry (Island + Mainland).
+//
+// Maps real WGS84 coordinates across Lagos to their authentic architectural style,
+// wall/roof palettes, glass-tower threshold, road style, and palm/tree biome so
+// Victoria Island, Ikoyi, Marina CBD, Lekki, Ikeja, Yaba, Surulere, Oshodi, Festac,
+// Makoko, Elegushi, Ikorodu, Epe & Badagry each read unmistakably like real Lagos.
+
+export const LAGOS_DISTRICTS = Object.freeze([
+  { id: 'lagos-vi', name: 'Victoria Island (VI)', zone: 'Island', lat: 6.4281, lng: 3.4219, radiusKm: 3.0, style: 'glass_cbd', palms: true, dropAlt: 340 },
+  { id: 'lagos-ikoyi', name: 'Ikoyi & Banana Island', zone: 'Island', lat: 6.4549, lng: 3.4346, radiusKm: 2.8, style: 'glass_luxury', palms: true, dropAlt: 340 },
+  { id: 'lagos-marina', name: 'Lagos Island · Marina CBD', zone: 'Island', lat: 6.4531, lng: 3.3895, radiusKm: 2.5, style: 'marina_cbd', palms: true, dropAlt: 340 },
+  { id: 'lagos-lekki', name: 'Lekki Phase 1', zone: 'Island', lat: 6.4478, lng: 3.4723, radiusKm: 3.5, style: 'modern_estate', palms: true, dropAlt: 320 },
+  { id: 'lagos-elegushi', name: 'Elegushi & Lekki Coast', zone: 'Island', lat: 6.4250, lng: 3.5150, radiusKm: 4.0, style: 'modern_estate', palms: true, dropAlt: 300 },
+  { id: 'lagos-ajah', name: 'Ajah & Sangotedo', zone: 'Island', lat: 6.4698, lng: 3.5852, radiusKm: 5.5, style: 'modern_estate', palms: true, dropAlt: 320 },
+  { id: 'lagos-tarkwa', name: 'Tarkwa Bay & Apapa', zone: 'Island', lat: 6.4300, lng: 3.3700, radiusKm: 3.0, style: 'mainland_port', palms: true, dropAlt: 320 },
+  { id: 'lagos-3mb', name: 'Third Mainland & Makoko', zone: 'Lagoon', lat: 6.5020, lng: 3.4015, radiusKm: 2.6, style: 'lagoon_bridge', palms: true, dropAlt: 360 },
+  { id: 'lagos-yaba', name: 'Yaba · Silicon Lagoon', zone: 'Mainland', lat: 6.5095, lng: 3.3711, radiusKm: 2.4, style: 'mainland_urban', palms: false, dropAlt: 320 },
+  { id: 'lagos-surulere', name: 'Surulere & Iganmu', zone: 'Mainland', lat: 6.4972, lng: 3.3566, radiusKm: 2.8, style: 'mainland_urban', palms: false, dropAlt: 320 },
+  { id: 'lagos-ikeja', name: 'Ikeja · Allen & Alausa', zone: 'Mainland', lat: 6.6018, lng: 3.3515, radiusKm: 3.8, style: 'ikeja_capital', palms: false, dropAlt: 320 },
+  { id: 'lagos-oshodi', name: 'Oshodi & Maryland', zone: 'Mainland', lat: 6.5569, lng: 3.3489, radiusKm: 2.8, style: 'mainland_market', palms: false, dropAlt: 320 },
+  { id: 'lagos-ojota', name: 'Ojota & Ketu', zone: 'Mainland', lat: 6.5880, lng: 3.3820, radiusKm: 2.8, style: 'mainland_market', palms: false, dropAlt: 320 },
+  { id: 'lagos-festac', name: 'Festac Town & Amuwo', zone: 'Mainland', lat: 6.4664, lng: 3.2835, radiusKm: 3.6, style: 'mainland_urban', palms: false, dropAlt: 320 },
+  { id: 'lagos-ikorodu', name: 'Ikorodu', zone: 'Mainland', lat: 6.6194, lng: 3.5105, radiusKm: 6.0, style: 'mainland_market', palms: false, dropAlt: 320 },
+  { id: 'lagos-badagry', name: 'Badagry Coast', zone: 'West Lagos', lat: 6.4316, lng: 2.8876, radiusKm: 6.5, style: 'modern_estate', palms: true, dropAlt: 320 },
+  { id: 'lagos-epe', name: 'Epe Lagoon', zone: 'East Lagos', lat: 6.5841, lng: 3.9834, radiusKm: 6.5, style: 'mainland_urban', palms: true, dropAlt: 320 }
+]);
+
+// Style-specific architectural palettes derived from Nigeria_Game_References.zip
+export const LAGOS_STYLE_PALETTES = Object.freeze({
+  glass_cbd: {
+    walls: [0xf4f5f7, 0xe4e9ee, 0xd8e0e6, 0xedeae2, 0xcbd6de],
+    roofs: [0x3d4b58, 0x566470, 0x8f9285],
+    glassMinHeight: 11.5
+  },
+  glass_luxury: {
+    walls: [0xf6f5f0, 0xebe8df, 0xe2e7ec, 0xf2ede4, 0xd9e1e6],
+    roofs: [0x3b4856, 0x2f5a7a, 0x707880],
+    glassMinHeight: 12.5
+  },
+  marina_cbd: {
+    walls: [0xeae4d6, 0xdcd5c5, 0xcfd7dc, 0xe6decb, 0xd2c8b4],
+    roofs: [0x4c545c, 0x9c4f33, 0x2f5a7a],
+    glassMinHeight: 13.0
+  },
+  modern_estate: {
+    walls: [0xf5f4f0, 0xebe9e3, 0xe3e5e6, 0xf0ece2, 0xdadce0],
+    roofs: [0x37414a, 0x2f5a7a, 0x7f4432],
+    glassMinHeight: 15.0
+  },
+  ikeja_capital: {
+    walls: [0xe8dfc8, 0xd8cdb4, 0xf0ece2, 0xcfc4aa, 0xd7dfe2],
+    roofs: [0x9c4f33, 0x2f5a7a, 0x8f9285],
+    glassMinHeight: 14.0
+  },
+  mainland_urban: {
+    walls: [0xdfd2b8, 0xd2c3a6, 0xe6decb, 0xcab898, 0xd4d0c5],
+    roofs: [0x9c4f33, 0x8f9285, 0x2f5a7a],
+    glassMinHeight: 16.0
+  },
+  mainland_market: {
+    walls: [0xd9c8a6, 0xcbb896, 0xe0d4ba, 0xc4ae8a, 0xd4c7ad],
+    roofs: [0x9c4f33, 0x8a5a3a, 0x8f9285],
+    glassMinHeight: 18.0
+  },
+  lagoon_bridge: {
+    walls: [0xd8c8a8, 0xc2b292, 0xc9b08a, 0xdfd4be, 0xb8a484],
+    roofs: [0x9c4f33, 0x8f9285, 0x6f4a32],
+    glassMinHeight: 16.0
+  },
+  mainland_port: {
+    walls: [0xdad4c8, 0xc8c2b6, 0xe4dfd4, 0xc4ccd0, 0xd2c7b2],
+    roofs: [0x8f9285, 0x2f5a7a, 0x9c4f33],
+    glassMinHeight: 16.0
+  }
+});
+
+/** True if (lat, lng) lies inside Lagos State bounds. */
+export function isInLagosState(lat, lng) {
+  return lat >= 6.32 && lat <= 6.72 && lng >= 2.70 && lng <= 4.35;
+}
+
+/** Returns the closest Lagos district if inside Lagos State, otherwise null. */
+export function getLagosDistrictAt(lat, lng) {
+  if (!isInLagosState(lat, lng)) return null;
+  let best = LAGOS_DISTRICTS[0];
+  let bestD = Infinity;
+  for (let i = 0; i < LAGOS_DISTRICTS.length; i++) {
+    const d = LAGOS_DISTRICTS[i];
+    const km = Math.hypot((lat - d.lat) * 111.32, (lng - d.lng) * 110.5);
+    if (km < bestD) {
+      bestD = km;
+      best = d;
+    }
+  }
+  return best;
+}

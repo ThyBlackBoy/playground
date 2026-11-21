@@ -235,10 +235,84 @@ function buildKanoPalaceGate(mat) {
   return mesh;
 }
 
+/** 5. NECOM House & Marina CBD Tower (Lagos Island): iconic 140 m ribbed white skyscraper + spire. */
+function buildNecomMarinaTower(mat) {
+  const parts = [];
+  const WHITE = 0xf2efe8;
+  const GLASS = 0x3b6482;
+  const GOLD = PALETTE.goldAccent;
+
+  const podium = new THREE.BoxGeometry(38, 12, 34);
+  podium.translate(0, 6, 0);
+  parts.push(stripUvAndPaint(podium, 0xe4dfd4));
+
+  const shaft = new THREE.BoxGeometry(22, 118, 22);
+  shaft.translate(0, 71, 0);
+  parts.push(stripUvAndPaint(shaft, WHITE));
+
+  // Glass window recessed strips on all 4 facades
+  const glassX = new THREE.BoxGeometry(22.6, 108, 14);
+  glassX.translate(0, 71, 0);
+  parts.push(stripUvAndPaint(glassX, GLASS));
+  const glassZ = new THREE.BoxGeometry(14, 108, 22.6);
+  glassZ.translate(0, 71, 0);
+  parts.push(stripUvAndPaint(glassZ, GLASS));
+
+  // Iconic communications beacon crown + mast
+  const crown = new THREE.CylinderGeometry(8.5, 10.5, 9, 12);
+  crown.translate(0, 134, 0);
+  parts.push(stripUvAndPaint(crown, GOLD));
+
+  const spire = new THREE.CylinderGeometry(0.5, 1.2, 26, 6);
+  spire.translate(0, 151, 0);
+  parts.push(stripUvAndPaint(spire, WHITE));
+
+  const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** 6. Ikoyi Glass Sail Tower: sculptural tapered blue-glass corporate tower (from Modern_Glass_Building_Ikoyi.jpg). */
+function buildIkoyiGlassTower(mat) {
+  const parts = [];
+  const GLASS = 0x457596;
+  const SILVER = 0xdbe3ea;
+  const WHITE = 0xf4f2ec;
+
+  const lobby = new THREE.BoxGeometry(34, 8, 28);
+  lobby.translate(0, 4, 0);
+  parts.push(stripUvAndPaint(lobby, WHITE));
+
+  // Tapered sculptural glass sail core
+  const sail = new THREE.CylinderGeometry(11, 17, 74, 6);
+  sail.scale(1.15, 1, 0.72);
+  sail.translate(0, 45, 0);
+  parts.push(stripUvAndPaint(sail, GLASS));
+
+  // Angled architectural silver fin cladding
+  const fin = new THREE.BoxGeometry(5.5, 68, 22);
+  fin.rotateZ(0.14);
+  fin.translate(10.5, 42, 0);
+  parts.push(stripUvAndPaint(fin, SILVER));
+
+  const crown = new THREE.ConeGeometry(12.5, 14, 6);
+  crown.scale(1.15, 1, 0.72);
+  crown.translate(0, 89, 0);
+  parts.push(stripUvAndPaint(crown, SILVER));
+
+  const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 const HERO_SPECS = [
   { id: 'abuja-mosque', name: 'Abuja National Mosque', lat: 9.0609, lng: 7.4898, build: buildAbujaMosque },
   { id: 'lekki-bridge', name: 'Lekki–Ikoyi Link Bridge', lat: 6.4478, lng: 3.4492, build: buildLekkiBridgePylon },
   { id: 'national-theatre', name: 'National Theatre Lagos', lat: 6.4766, lng: 3.3688, build: buildNationalTheatre },
+  { id: 'necom-marina', name: 'NECOM House · Marina CBD', lat: 6.4531, lng: 3.3895, build: buildNecomMarinaTower },
+  { id: 'ikoyi-tower', name: 'Ikoyi Glass Sail Tower', lat: 6.4549, lng: 3.4346, build: buildIkoyiGlassTower },
   { id: 'kano-palace', name: "Kano Emir's Palace", lat: 11.9964, lng: 8.5167, build: buildKanoPalaceGate }
 ];
 
