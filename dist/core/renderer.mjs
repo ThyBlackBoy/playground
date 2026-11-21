@@ -124,21 +124,48 @@ export function updateEnvironmentUniforms(timeState, elapsedSeconds) {
   ENVIRONMENT_UNIFORMS.uEnvTime.value = elapsedSeconds || 0;
 }
 
-/** 3×1 toon step gradient texture (#9a9a9a, #d0d0d0, #ffffff) per §5.3. */
+/**
+ * 64×1 smooth physically-curved PBR diffuse wrap gradient (LinearFilter).
+ * Replaces the old 3-step cartoon cel-shader bands with continuous physical shading
+ * and soft shadow penumbra falloff while keeping 100% compatibility with all materials.
+ */
 export function getToonGradientMap() {
   if (sharedGradientMap) return sharedGradientMap;
-  const data = new Uint8Array([
-    0x9a, 0x9a, 0x9a, 255,
-    0xd0, 0xd0, 0xd0, 255,
-    0xff, 0xff, 0xff, 255
-  ]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
+  const N = 64;
+  const data = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1);
+    // Physically-inspired wrapped Oren-Nayar / half-Lambert diffuse curve with deep ambient shadow floor
+    const curved = Math.pow(t, 0.82);
+    const lum = Math.round((0.46 + 0.54 * curved) * 255);
+    data[i * 4] = lum;
+    data[i * 4 + 1] = lum;
+    data[i * 4 + 2] = lum;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, N, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
   sharedGradientMap = tex;
   return tex;
+}
+
+function inferPbrProfile(key = '') {
+  const k = String(key).toLowerCase();
+  if (k.includes('glass')) return { roughness: 0.12, envReflect: 0.58, specPower: 48.0, specStrength: 0.52 };
+  if (k.includes('water')) return { roughness: 0.15, envReflect: 0.46, specPower: 40.0, specStrength: 0.44 };
+  if (k.includes('danfo') || k.includes('keke') || k.includes('veh')) {
+    return { roughness: 0.26, envReflect: 0.30, specPower: 28.0, specStrength: 0.34 };
+  }
+  if (k.includes('road') || k.includes('asphalt')) {
+    return { roughness: 0.64, envReflect: 0.14, specPower: 14.0, specStrength: 0.16 };
+  }
+  if (k.includes('wall') || k.includes('concrete') || k.includes('roof')) {
+    return { roughness: 0.72, envReflect: 0.12, specPower: 10.0, specStrength: 0.12 };
+  }
+  return { roughness: 0.78, envReflect: 0.10, specPower: 8.0, specStrength: 0.08 };
 }
 
 /**
@@ -166,7 +193,11 @@ export function createToonRimMaterial(key, {
   });
 
   const rimVec = new THREE.Color(rimColor);
+  const pbr = inferPbrProfile(key);
   const useEnvFx = Boolean(groundDetail || map);
+  const envRefStr = pbr.envReflect.toFixed(3);
+  const specPowStr = pbr.specPower.toFixed(1);
+  const specStrStr = pbr.specStrength.toFixed(3);
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = { value: rimVec };
     shader.uniforms.uRimAlpha = { value: rimAlpha };
@@ -202,8 +233,25 @@ export function createToonRimMaterial(key, {
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
-      `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
-       float rimEdge = smoothstep(0.32, 0.06, ndv);${groundDetail ? GROUND_DETAIL_BODY : ''}${useEnvFx ? `
+      `vec3 gwN = normalize(vNormal);
+       vec3 gwV = normalize(vViewPosition);
+       float ndv = clamp(dot(gwN, gwV), 0.0, 1.0);
+       float omNdv = 1.0 - ndv;
+       float fresnel = omNdv * omNdv * omNdv;
+       vec3 skyEnv = mix(vec3(0.96, 0.89, 0.76), vec3(0.46, 0.68, 0.90), clamp(gwN.y * 0.5 + 0.5, 0.0, 1.0));
+       float specBase = clamp(dot(gwN, vec3(0.42, 0.82, 0.38)), 0.0, 1.0) * ndv;
+       float specLobe = specBase * specBase * specBase * specBase;
+       gl_FragColor.rgb = mix(gl_FragColor.rgb, skyEnv, clamp(fresnel * ${envRefStr}, 0.0, 0.62));
+       gl_FragColor.rgb += vec3(1.0, 0.96, 0.86) * (specLobe * ${specStrStr});
+       gl_FragColor.rgb *= (1.0 - fresnel * omNdv * 0.14);${groundDetail ? GROUND_DETAIL_BODY : ''}${useEnvFx ? `
+       if (abs(vGWWorldNrm.y) < 0.45) {
+         gl_FragColor.rgb *= mix(0.76, 1.0, smoothstep(0.0, 3.2, vGWWorldPos.y));
+       }
+       float aerialDist = smoothstep(180.0, 2400.0, length(vViewPosition));
+       if (aerialDist > 0.005) {
+         vec3 aerialCol = mix(vec3(0.76, 0.85, 0.94), vec3(0.95, 0.88, 0.75), clamp(1.0 - vGWWorldNrm.y * 0.5, 0.0, 1.0));
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, aerialCol, aerialDist * 0.38);
+       }
        if (uSnow + uRain + uNight > 0.01) {
          if (uSnow > 0.01) {
            float snowUp = smoothstep(0.50, 0.85, vGWWorldNrm.y);
@@ -229,11 +277,10 @@ export function createToonRimMaterial(key, {
            gl_FragColor.rgb = mix(gl_FragColor.rgb, glowCol, inWin * lit * uNight * 0.78);
          }
        }` : ''}
-       gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimColor, rimEdge * uRimAlpha);
        #include <dithering_fragment>`
     );
   };
-  mat.customProgramCacheKey = () => `toon-rim-${rimAlpha}-${map ? 'map' : 'nomap'}-${groundDetail ? 'gd' : 'plain'}`;
+  mat.customProgramCacheKey = () => `pbr-rim-${rimAlpha}-${map ? 'map' : 'nomap'}-${groundDetail ? 'gd' : 'plain'}`;
 
   materialCache.set(cacheKey, mat);
   return mat;

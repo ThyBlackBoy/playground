@@ -86,6 +86,19 @@ export function buildExactPolygonBuilding(pts, gy, height, wallHex, roofHex) {
     }
 
     const wallGeo = paintGeometry(extrude, wallHex);
+    // Bake ground-contact & roof-eave Ambient Occlusion (AO) into building wall vertex colors
+    const wPos = wallGeo.attributes.position;
+    const wCol = wallGeo.attributes.color;
+    if (wPos && wCol) {
+      for (let i = 0; i < wPos.count; i++) {
+        const relY = Math.max(0, wPos.getY(i) - (gy - 0.35));
+        const baseAo = 0.74 + 0.26 * Math.min(1, relY / 2.6);
+        const topAo = relY > height - 0.8 ? 0.90 : 1.0;
+        const ao = baseAo * topAo;
+        wCol.setXYZ(i, wCol.getX(i) * ao, wCol.getY(i) * ao, wCol.getZ(i) * ao);
+      }
+      wCol.needsUpdate = true;
+    }
 
     // Flat architectural roof slab matching exact polygon footprint
     const roofShapeGeo = new THREE.ShapeGeometry(shape);

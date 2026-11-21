@@ -108,6 +108,7 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
 
   // 2. Real OSM road ribbons along Unity Road, Toyin Street, Oriyomi Street & Ezekiel Street
   const roadSegments = [];
+  const streetJunctions = new Set();
   for (const r of osm.roads) {
     if (!r.p || r.p.length < 4) continue;
     for (let i = 0; i < r.p.length - 2; i += 2) {
@@ -127,7 +128,22 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
       const segGeo = applyRoadBoxUVs(new THREE.BoxGeometry(rw, 0.24, len + 0.6), len + 0.6);
       segGeo.rotateY(yaw);
       segGeo.translate(mx, my - 0.1, mz);
-      roadGeos.push(colorAttrForGeo(segGeo, PALETTE.asphaltWarm));
+      roadGeos.push(colorAttrForGeo(segGeo, 0xc8ccd2));
+
+      // Seamless rounded ash-grey intersection junction cap at road vertices (deduplicated)
+      for (const [jx, jz] of [[x1, z1], [x2, z2]]) {
+        const jKey = `${Math.round(jx)},${Math.round(jz)}`;
+        if (streetJunctions.has(jKey)) continue;
+        streetJunctions.add(jKey);
+        const disc = new THREE.CylinderGeometry(rw * 0.5, rw * 0.5, 0.23, 8);
+        const uv = disc.attributes.uv;
+        if (uv) {
+          for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.35, 0.5);
+          uv.needsUpdate = true;
+        }
+        disc.translate(jx, my - 0.105, jz);
+        roadGeos.push(colorAttrForGeo(disc, 0xc8ccd2));
+      }
 
       roadSegments.push({ x1, z1, x2, z2, mx, mz, len, yaw, rw, name: r.n || 'Unity Road' });
     }

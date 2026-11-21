@@ -38,7 +38,8 @@ const COL_GRASS_LIT = srgbToLinear(0x6aa04a);
 const COL_GRASS_MID = srgbToLinear(0x2f6b42);
 const COL_EARTH_DRY = srgbToLinear(0xb99a63);
 const COL_EARTH_WET = srgbToLinear(0x6b5334);
-const COL_LATERITE = srgbToLinear(0xc0764a);
+const COL_LATERITE = srgbToLinear(0x5c6066); // Clean ash-grey asphalt road
+const COL_ROAD_LINE = srgbToLinear(0xf4f6f8); // Crisp white center road line
 const COL_GRANITE = srgbToLinear(0x7d6b57);
 const COL_GRANITE_DARK = srgbToLinear(0x453a2c);
 
@@ -134,8 +135,14 @@ export function buildCellData(terrain, cx, cz, segments = TIER0_SEGMENTS) {
         if (relH < 30) mix3(colA, colA, COL_GRASS_MID, ((30 - relH) / 30) * 0.32);
       }
       if (lateriteMask > 0.01) {
-        mix3(colB, colA, COL_LATERITE, lateriteMask * 0.88);
+        const roadEdge = Math.min(1, lateriteMask * 1.45);
+        mix3(colB, colA, COL_LATERITE, roadEdge * 0.94);
         colA[0] = colB[0]; colA[1] = colB[1]; colA[2] = colB[2];
+        // Crisp dashed white center line along the ash-grey road
+        if (lateriteMask > 0.87 && (Math.floor((wx + wz) * 0.16) % 2 === 0)) {
+          mix3(colB, colA, COL_ROAD_LINE, 0.85);
+          colA[0] = colB[0]; colA[1] = colB[1]; colA[2] = colB[2];
+        }
       }
 
       colors[p] = colA[0];
