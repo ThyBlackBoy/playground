@@ -335,9 +335,31 @@ function stepSimulation(dt) {
     }
   }
 
+  const toggleFly = input.consumeFlyToggle();
   const toggleWingsuit = input.consumeWingsuitToggle();
   const toggleChute = input.consumeChuteToggle();
   input.consumeLookDelta(_lookDelta);
+
+  // Press F anytime on the ground or in mid-air to launch/toggle Charlie-style Power-Boost Flight!
+  if (toggleFly && !activeVehicle) {
+    if (!aerial.state.active) {
+      aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
+      camRig.setMode('TP', true);
+      hud.showToast('Power-Boost Flight engaged! Hold Shift for Sonic Boost · Space/C to Climb/Dive · F to land');
+    } else if (aerial.state.mode !== 'FLIGHT') {
+      aerial.setAerialMode('FLIGHT');
+      hud.showToast('Power-Boost Flight engaged! Hold Shift for Sonic Boost');
+    } else if (aerial.state.agl < 18) {
+      const gy = terrain.height(loco.root.position.x, loco.root.position.z);
+      loco.root.position.y = gy;
+      aerial.update(0.016, { descend: true });
+      camRig.snapImmediate(loco.root.position, loco.state);
+      hud.showToast('Touchdown!');
+    } else {
+      aerial.setAerialMode('FREEFALL');
+      hud.showToast('Flight disengaged — Freefall!');
+    }
+  }
 
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
@@ -346,17 +368,17 @@ function stepSimulation(dt) {
   }
 
   if (aerial.state.active) {
-    if (toggleWingsuit) {
+    if (toggleWingsuit && (aerial.state.mode !== 'FLIGHT' || input.state.lastWingsuitCode === 'KeyQ')) {
       const next = aerial.state.mode === 'WINGSUIT' ? 'FREEFALL' : 'WINGSUIT';
       aerial.setAerialMode(next);
       hud.showToast(next === 'WINGSUIT' ? 'Wingsuit deployed! Bank with A/D, dive/flare with W/S' : 'Wingsuit tucked — Freefall!');
     }
-    if (toggleChute) {
+    if (toggleChute && aerial.state.mode !== 'FLIGHT') {
       const next = aerial.state.mode === 'CHUTE' ? 'WINGSUIT' : 'CHUTE';
       aerial.setAerialMode(next);
       hud.showToast(next === 'CHUTE' ? 'Parachute deployed!' : 'Cut away — Wingsuit!');
     }
-    aerial.update(dt, input.state);
+    aerial.update(dt, input.state, camRig.state.pitch);
     if (aerial.state.active) {
       camRig.updateAerial(dt, loco.root.position, aerial.state, _lookDelta);
     } else {

@@ -414,17 +414,34 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(lookDelta.x || 0) > 0.5) {
       state.yaw -= lookDelta.x * 0.0045;
+      if (aerialState.mode === 'FLIGHT') {
+        aerialState.yaw = state.yaw + Math.PI;
+      }
     } else {
       state.yaw += diff * (1 - Math.exp(-4.5 * safeDt));
     }
 
     const mode = aerialState.mode;
-    const spdFrac = clamp((aerialState.airspeed - 12) / 34, 0, 1);
-    const wantPitch = mode === 'FREEFALL' ? 0.56 : mode === 'CHUTE' ? 0.18 : 0.16;
-    const wantDist = mode === 'CHUTE' ? 9.6 : mode === 'FREEFALL' ? 7.8 + spdFrac * 1.4 : 6.8 + spdFrac * 2.4;
-    const wantFov = mode === 'CHUTE' ? 64 : 66 + spdFrac * 12;
+    const spdFrac = clamp((aerialState.airspeed - 12) / 48, 0, 1);
+    const wantPitch = mode === 'FREEFALL'
+      ? 0.56
+      : mode === 'FLIGHT'
+        ? clamp(state.pitch + (lookDelta.y || 0) * 0.0035, -0.55, 0.55)
+        : mode === 'CHUTE' ? 0.18 : 0.16;
+    const wantDist = mode === 'CHUTE'
+      ? 9.6
+      : mode === 'FLIGHT'
+        ? (aerialState.boosting ? 5.6 : 4.8 + spdFrac * 0.8)
+        : mode === 'FREEFALL' ? 7.8 + spdFrac * 1.4 : 6.8 + spdFrac * 2.4;
+    const wantFov = mode === 'CHUTE'
+      ? 64
+      : mode === 'FLIGHT'
+        ? (aerialState.boosting ? 76 : 63 + spdFrac * 10)
+        : 66 + spdFrac * 12;
 
-    state.pitch = expSpring(state.pitch, wantPitch, 4.5, safeDt);
+    state.pitch = mode === 'FLIGHT' && Math.abs(lookDelta.y || 0) > 0.2
+      ? wantPitch
+      : expSpring(state.pitch, mode === 'FLIGHT' ? 0.14 - aerialState.pitch * 0.35 : wantPitch, 4.5, safeDt);
     state.currentDistance = expSpring(state.currentDistance, wantDist, 5.0, safeDt);
     camera.fov = expSpring(camera.fov, wantFov, 5.5, safeDt);
     camera.near = 0.1;
@@ -443,8 +460,10 @@ export function createCameraRig({ scene, camera, terrain, colliders = [], player
     const minGroundY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.35;
     if (_tpDesiredPos.y < minGroundY) _tpDesiredPos.y = minGroundY;
 
-    state.currentPos.lerp(_tpDesiredPos, 1 - Math.exp(-10.0 * safeDt));
-    state.currentLook.lerp(_pivot, 1 - Math.exp(-14.0 * safeDt));
+    const posK = mode === 'FLIGHT' ? 26.0 : 10.0;
+    const lookK = mode === 'FLIGHT' ? 30.0 : 14.0;
+    state.currentPos.lerp(_tpDesiredPos, 1 - Math.exp(-posK * safeDt));
+    state.currentLook.lerp(_pivot, 1 - Math.exp(-lookK * safeDt));
 
     const postGroundY = terrain.height(state.currentPos.x, state.currentPos.z) + SPHERE_RADIUS;
     if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;

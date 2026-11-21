@@ -37,6 +37,47 @@ export const NIGERIA_PLACES = Object.freeze([
   { id: 'kaduna-centre', name: 'Kaduna Central', region: 'Kaduna State', lat: 10.5105, lng: 7.4165, dropAlt: 340, kind: 'city' }
 ]);
 
+// All 36 Nigerian States + FCT Abuja (37 ADM1 territories matching ng-0..3.json shapeISO / shapeName)
+export const NIGERIA_STATES = Object.freeze([
+  { id: 'state-abia', iso: 'NG-AB', name: 'Abia', capital: 'Umuahia', zone: 'South-East', lat: 5.5320, lng: 7.4860 },
+  { id: 'state-adamawa', iso: 'NG-AD', name: 'Adamawa', capital: 'Yola', zone: 'North-East', lat: 9.2035, lng: 12.4954 },
+  { id: 'state-akwa-ibom', iso: 'NG-AK', name: 'Akwa Ibom', capital: 'Uyo', zone: 'South-South', lat: 5.0377, lng: 7.9128 },
+  { id: 'state-anambra', iso: 'NG-AN', name: 'Anambra', capital: 'Awka', zone: 'South-East', lat: 6.2105, lng: 7.0723 },
+  { id: 'state-bauchi', iso: 'NG-BA', name: 'Bauchi', capital: 'Bauchi', zone: 'North-East', lat: 10.3158, lng: 9.8442 },
+  { id: 'state-bayelsa', iso: 'NG-BY', name: 'Bayelsa', capital: 'Yenagoa', zone: 'South-South', lat: 4.9267, lng: 6.2676 },
+  { id: 'state-benue', iso: 'NG-BE', name: 'Benue', capital: 'Makurdi', zone: 'North-Central', lat: 7.7322, lng: 8.5391 },
+  { id: 'state-borno', iso: 'NG-BO', name: 'Borno', capital: 'Maiduguri', zone: 'North-East', lat: 11.8311, lng: 13.1510 },
+  { id: 'state-cross-river', iso: 'NG-CR', name: 'Cross River', capital: 'Calabar', zone: 'South-South', lat: 5.8702, lng: 8.5988 },
+  { id: 'state-delta', iso: 'NG-DE', name: 'Delta', capital: 'Asaba', zone: 'South-South', lat: 5.7040, lng: 6.1300 },
+  { id: 'state-ebonyi', iso: 'NG-EB', name: 'Ebonyi', capital: 'Abakaliki', zone: 'South-East', lat: 6.2649, lng: 8.0137 },
+  { id: 'state-edo', iso: 'NG-ED', name: 'Edo', capital: 'Benin City', zone: 'South-South', lat: 6.5244, lng: 5.8987 },
+  { id: 'state-ekiti', iso: 'NG-EK', name: 'Ekiti', capital: 'Ado-Ekiti', zone: 'South-West', lat: 7.6211, lng: 5.2214 },
+  { id: 'state-enugu', iso: 'NG-EN', name: 'Enugu', capital: 'Enugu', zone: 'South-East', lat: 6.4584, lng: 7.5464 },
+  { id: 'state-fct', iso: 'NG-FC', name: 'FCT Abuja', capital: 'Abuja', zone: 'North-Central', lat: 9.0609, lng: 7.4898 },
+  { id: 'state-gombe', iso: 'NG-GO', name: 'Gombe', capital: 'Gombe', zone: 'North-East', lat: 10.2897, lng: 11.1711 },
+  { id: 'state-imo', iso: 'NG-IM', name: 'Imo', capital: 'Owerri', zone: 'South-East', lat: 5.4836, lng: 7.0333 },
+  { id: 'state-jigawa', iso: 'NG-JI', name: 'Jigawa', capital: 'Dutse', zone: 'North-West', lat: 11.7562, lng: 9.3389 },
+  { id: 'state-kaduna', iso: 'NG-KD', name: 'Kaduna', capital: 'Kaduna', zone: 'North-West', lat: 10.5105, lng: 7.4165 },
+  { id: 'state-kano', iso: 'NG-KN', name: 'Kano', capital: 'Kano', zone: 'North-West', lat: 12.0022, lng: 8.5920 },
+  { id: 'state-katsina', iso: 'NG-KT', name: 'Katsina', capital: 'Katsina', zone: 'North-West', lat: 12.9816, lng: 7.6223 },
+  { id: 'state-kebbi', iso: 'NG-KE', name: 'Kebbi', capital: 'Birnin Kebbi', zone: 'North-West', lat: 12.4539, lng: 4.1975 },
+  { id: 'state-kogi', iso: 'NG-KO', name: 'Kogi', capital: 'Lokoja', zone: 'North-Central', lat: 7.8023, lng: 6.7333 },
+  { id: 'state-kwara', iso: 'NG-KW', name: 'Kwara', capital: 'Ilorin', zone: 'North-Central', lat: 8.4966, lng: 4.5421 },
+  { id: 'state-lagos', iso: 'NG-LA', name: 'Lagos', capital: 'Ikeja', zone: 'South-West', lat: 6.5244, lng: 3.3792 },
+  { id: 'state-nasarawa', iso: 'NG-NA', name: 'Nasarawa', capital: 'Lafia', zone: 'North-Central', lat: 8.5060, lng: 8.5227 },
+  { id: 'state-niger', iso: 'NG-NI', name: 'Niger', capital: 'Minna', zone: 'North-Central', lat: 9.6139, lng: 6.5569 },
+  { id: 'state-ogun', iso: 'NG-OG', name: 'Ogun', capital: 'Abeokuta', zone: 'South-West', lat: 7.1557, lng: 3.3451 },
+  { id: 'state-ondo', iso: 'NG-ON', name: 'Ondo', capital: 'Akure', zone: 'South-West', lat: 7.2526, lng: 5.1931 },
+  { id: 'state-osun', iso: 'NG-OS', name: 'Osun', capital: 'Osogbo', zone: 'South-West', lat: 7.7827, lng: 4.5418 },
+  { id: 'state-oyo', iso: 'NG-OY', name: 'Oyo', capital: 'Ibadan', zone: 'South-West', lat: 7.8500, lng: 3.9333 },
+  { id: 'state-plateau', iso: 'NG-PL', name: 'Plateau', capital: 'Jos', zone: 'North-Central', lat: 9.8965, lng: 8.8583 },
+  { id: 'state-rivers', iso: 'NG-RI', name: 'Rivers', capital: 'Port Harcourt', zone: 'South-South', lat: 4.8156, lng: 7.0098 },
+  { id: 'state-sokoto', iso: 'NG-SO', name: 'Sokoto', capital: 'Sokoto', zone: 'North-West', lat: 13.0059, lng: 5.2476 },
+  { id: 'state-taraba', iso: 'NG-TA', name: 'Taraba', capital: 'Jalingo', zone: 'North-East', lat: 8.8937, lng: 11.3596 },
+  { id: 'state-yobe', iso: 'NG-YO', name: 'Yobe', capital: 'Damaturu', zone: 'North-East', lat: 11.7470, lng: 11.9608 },
+  { id: 'state-zamfara', iso: 'NG-ZA', name: 'Zamfara', capital: 'Gusau', zone: 'North-West', lat: 12.1702, lng: 6.6641 }
+]);
+
 /** Converts WGS84 (lat, lng) into local tangent-plane meters (+X East, +Z South) around origin. */
 export function latLngToLocal(lat, lng, origin) {
   const cosLat = Math.cos((origin.lat * Math.PI) / 180);

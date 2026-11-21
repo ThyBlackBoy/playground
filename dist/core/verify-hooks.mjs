@@ -363,10 +363,41 @@ export function installVerifyHooks({
       }
       const landedGrounded = !aerial.state.active && loco.state.grounded;
 
+      // 5. Verify Charlie-style Ground-to-Air Power-Boost Flight (KeyF + Shift Sonic Boost, no map needed!)
+      input.clear();
+      const startFlightX = loco.root.position.x;
+      const startFlightZ = loco.root.position.z;
+      input.setKey('KeyF', true);
+      stepSimulation(fixedDt);
+      input.setKey('KeyF', false);
+      const flightStarted = aerial.state.active && aerial.state.mode === 'FLIGHT';
+
+      input.setKey('KeyW', true);
+      input.setKey('ShiftLeft', true);
+      input.setKey('Space', true);
+      let maxFlightSpeed = 0;
+      let maxFlightAgl = 0;
+      let boostAuraShown = false;
+      for (let i = 0; i < 120; i++) {
+        stepSimulation(fixedDt);
+        if (aerial.state.airspeed > maxFlightSpeed) maxFlightSpeed = aerial.state.airspeed;
+        if (aerial.state.agl > maxFlightAgl) maxFlightAgl = aerial.state.agl;
+        if (aerial.powerBoostGroup?.visible) boostAuraShown = true;
+      }
+      const flightDist = Math.hypot(loco.root.position.x - startFlightX, loco.root.position.z - startFlightZ);
+      input.clear();
+      // Dive back down & land cleanly
+      input.setKey('KeyC', true);
+      for (let i = 0; i < 360 && aerial.state.active; i++) stepSimulation(fixedDt);
+      input.clear();
+
+      const statesCount = worldMap.states?.length || 0;
+
       return {
         mapOpened,
         geoAccurate,
         nigeriaPlacesCount: NIGERIA_PLACES.length,
+        statesCount,
         dropAgl: Number(dropAgl.toFixed(1)),
         startedFreefall,
         swoopDist: Number(swoopDist.toFixed(1)),
@@ -375,10 +406,16 @@ export function installVerifyHooks({
         chuteSinkRate: Number(chuteSinkRate.toFixed(2)),
         chuteCanopyShown,
         landedGrounded,
+        flightStarted,
+        boostAuraShown,
+        maxFlightSpeed: Number(maxFlightSpeed.toFixed(1)),
+        maxFlightAgl: Number(maxFlightAgl.toFixed(1)),
+        flightDist: Number(flightDist.toFixed(1)),
         passed:
           mapOpened &&
           geoAccurate &&
           NIGERIA_PLACES.length >= 18 &&
+          statesCount === 37 &&
           dropAgl >= 300 &&
           startedFreefall &&
           swoopDist >= 160 &&
@@ -386,7 +423,12 @@ export function installVerifyHooks({
           wingsuitMeshShown &&
           chuteCanopyShown &&
           chuteSinkRate <= 6.2 &&
-          landedGrounded
+          landedGrounded &&
+          flightStarted &&
+          boostAuraShown &&
+          maxFlightSpeed >= 55 &&
+          maxFlightAgl >= 30 &&
+          flightDist >= 90
       };
     },
     verifyCameraPath: (targetMeters = 300) => {

@@ -41,7 +41,13 @@ export function createHud({
 
     if (aerialElement) {
       if (aerialState && aerialState.active) {
-        const text = `ALT ${Math.round(aerialState.agl)} m · ${aerialState.mode} · ${Math.round(aerialState.airspeed)} m/s  |  [Shift/Q] Wingsuit · [Space] Parachute`;
+        const modeLabel = aerialState.mode === 'FLIGHT'
+          ? (aerialState.boosting ? '⚡ SONIC POWER BOOST' : '✈️ POWER FLIGHT')
+          : aerialState.mode;
+        const controlsLabel = aerialState.mode === 'FLIGHT'
+          ? '[Shift] Power Boost · [Space/C] Climb/Dive · [Q] Wingsuit · [F] Land'
+          : '[F] Power Flight · [Shift/Q] Wingsuit · [Space] Parachute';
+        const text = `ALT ${Math.round(aerialState.agl)} m · ${modeLabel} · ${Math.round(aerialState.airspeed)} m/s  |  ${controlsLabel}`;
         if (text !== lastAerialText) {
           aerialElement.textContent = text;
           lastAerialText = text;

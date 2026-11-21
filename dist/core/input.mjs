@@ -6,7 +6,8 @@
 const MOVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT', 'KeyM', 'KeyQ'
+  'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT', 'KeyM', 'KeyQ',
+  'KeyF', 'KeyC', 'ControlLeft', 'ControlRight'
 ]);
 
 export function createInput({ target = window, canvas = null } = {}) {
@@ -16,12 +17,14 @@ export function createInput({ target = window, canvas = null } = {}) {
     right: 0,
     run: false,
     jump: false,
+    descend: false,
     toggleViewPending: false,
     interactPending: false,
     teleportPending: false,
     mapTogglePending: false,
     wingsuitTogglePending: false,
     chuteTogglePending: false,
+    flyTogglePending: false,
     lookDeltaX: 0,
     lookDeltaY: 0
   };
@@ -39,6 +42,7 @@ export function createInput({ target = window, canvas = null } = {}) {
     state.right = r;
     state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight');
     state.jump = pressed.has('Space');
+    state.descend = pressed.has('KeyC') || pressed.has('ControlLeft') || pressed.has('ControlRight');
   }
 
   function onKeyDown(e) {
@@ -48,8 +52,12 @@ export function createInput({ target = window, canvas = null } = {}) {
       if (e.code === 'KeyE') state.interactPending = true;
       if (e.code === 'KeyT') state.teleportPending = true;
       if (e.code === 'KeyM' || e.code === 'Escape') state.mapTogglePending = e.code === 'KeyM' ? true : state.mapTogglePending;
-      if (e.code === 'KeyQ' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.wingsuitTogglePending = true;
+      if (e.code === 'KeyQ' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        state.wingsuitTogglePending = true;
+        state.lastWingsuitCode = e.code;
+      }
       if (e.code === 'Space') state.chuteTogglePending = true;
+      if (e.code === 'KeyF') state.flyTogglePending = true;
     }
     pressed.add(e.code);
     recomputeAxes();
@@ -106,14 +114,23 @@ export function createInput({ target = window, canvas = null } = {}) {
           if (code === 'KeyV') state.toggleViewPending = true;
           if (code === 'KeyE') state.interactPending = true;
           if (code === 'KeyM') state.mapTogglePending = true;
-          if (code === 'KeyQ' || code === 'ShiftLeft' || code === 'ShiftRight') state.wingsuitTogglePending = true;
+          if (code === 'KeyQ' || code === 'ShiftLeft' || code === 'ShiftRight') {
+            state.wingsuitTogglePending = true;
+            state.lastWingsuitCode = code;
+          }
           if (code === 'Space') state.chuteTogglePending = true;
+          if (code === 'KeyF') state.flyTogglePending = true;
         }
         pressed.add(code);
       } else {
         pressed.delete(code);
       }
       recomputeAxes();
+    },
+    consumeFlyToggle() {
+      const v = state.flyTogglePending;
+      state.flyTogglePending = false;
+      return v;
     },
     consumeMapToggle() {
       const v = state.mapTogglePending;

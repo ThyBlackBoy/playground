@@ -115,6 +115,45 @@ function buildParachuteMesh() {
   };
 }
 
+/** Builds the 3D Power-Boost Sonic Aura (golden shockwave ring + twin jet cones, 0 new materials). */
+function buildPowerBoostMesh() {
+  const group = new THREE.Group();
+  group.visible = false;
+
+  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
+  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.5 });
+
+  // Sonic shockwave ring around torso during Power Boost
+  const ringGeo = new THREE.TorusGeometry(0.66, 0.042, 8, 20);
+  const ring = new THREE.Mesh(ringGeo, goldMat);
+  ring.position.set(0, 1.05, 0);
+  ring.rotation.x = Math.PI * 0.5;
+
+  // Twin golden/emerald jet boost plumes trailing behind feet
+  const plumeGeo = new THREE.ConeGeometry(0.18, 1.45, 7);
+  const leftPlume = new THREE.Mesh(plumeGeo, goldMat);
+  leftPlume.position.set(-0.14, -0.45, -0.05);
+  leftPlume.rotation.x = Math.PI;
+  const rightPlume = new THREE.Mesh(plumeGeo, goldMat);
+  rightPlume.position.set(0.14, -0.45, -0.05);
+  rightPlume.rotation.x = Math.PI;
+
+  const corePlume = new THREE.Mesh(plumeGeo, greenMat);
+  corePlume.position.set(0, -0.25, -0.08);
+  corePlume.scale.set(1.3, 1.15, 1.3);
+  corePlume.rotation.x = Math.PI;
+
+  group.add(ring, leftPlume, rightPlume, corePlume);
+  return {
+    group,
+    ring,
+    dispose() {
+      ringGeo.dispose();
+      plumeGeo.dispose();
+    }
+  };
+}
+
 /** Instanced high-speed airflow streaks around the player during Freefall & Wingsuit (1 draw call). */
 function buildWindStreaks(scene) {
   const geo = new THREE.BoxGeometry(0.025, 0.025, 2.4);
@@ -179,14 +218,17 @@ function buildWindStreaks(scene) {
 export function createAerialController({ scene, loco, terrain }) {
   const wingsuit = buildWingsuitMesh();
   const parachute = buildParachuteMesh();
+  const powerBoost = buildPowerBoostMesh();
   loco.root.add(wingsuit.group);
   loco.root.add(parachute.group);
+  loco.root.add(powerBoost.group);
 
   const windStreaks = buildWindStreaks(scene);
 
   const state = {
     active: false,
-    mode: 'NONE', // 'NONE' | 'FREEFALL' | 'WINGSUIT' | 'CHUTE'
+    mode: 'NONE', // 'NONE' | 'FREEFALL' | 'WINGSUIT' | 'CHUTE' | 'FLIGHT'
+    boosting: false,
     yaw: 0,
     pitch: 0,
     bank: 0,
@@ -200,6 +242,39 @@ export function createAerialController({ scene, loco, terrain }) {
     horizontalCovered: 0,
     maxBankObserved: 0
   };
+
+  /** Launches straight from the ground or mid-air into Charlie-style Power-Boost Flight (no map needed!). */
+  function startFlight({ yaw = loco.root.rotation.y } = {}) {
+    const pos = loco.root.position;
+    const groundY = terrain.height(pos.x, pos.z);
+    const onGround = pos.y <= groundY + 0.5;
+    if (onGround) {
+      pos.y = groundY + 1.8;
+      loco.emitLandingBurst?.(pos.x, groundY, pos.z, 10);
+    }
+    loco.root.rotation.set(0, yaw, 0);
+    loco.model.rotation.set(0, 0, 0);
+    loco.model.position.set(0, 0, 0);
+
+    state.active = true;
+    state.mode = 'FLIGHT';
+    state.boosting = false;
+    state.yaw = yaw;
+    state.pitch = 0.18;
+    state.bank = 0;
+    state.vx = Math.sin(yaw) * 14;
+    state.vy = onGround ? 15.0 : Math.max(4.0, state.vy);
+    state.vz = Math.cos(yaw) * 14;
+    state.airspeed = Math.hypot(state.vx, state.vy, state.vz);
+    state.agl = Math.max(1.8, pos.y - groundY);
+
+    loco.state.grounded = false;
+    loco.state.mode = 'FLIGHT';
+    wingsuit.group.visible = false;
+    parachute.group.visible = false;
+    powerBoost.group.visible = false;
+    return true;
+  }
 
   function startSkyDrop({ x, z, altitude = SKY_DROP_ALTITUDE, yaw = 0 }) {
     const groundY = terrain.height(x, z);
@@ -230,7 +305,7 @@ export function createAerialController({ scene, loco, terrain }) {
 
   function setAerialMode(nextMode) {
     if (!state.active) return false;
-    if (nextMode !== 'FREEFALL' && nextMode !== 'WINGSUIT' && nextMode !== 'CHUTE') return false;
+    if (nextMode !== 'FREEFALL' && nextMode !== 'WINGSUIT' && nextMode !== 'CHUTE' && nextMode !== 'FLIGHT') return false;
     state.mode = nextMode;
     loco.state.mode = nextMode;
     if (nextMode === 'CHUTE') {
@@ -257,27 +332,60 @@ export function createAerialController({ scene, loco, terrain }) {
 
     state.active = false;
     state.mode = 'NONE';
+    state.boosting = false;
     state.bank = 0;
     state.pitch = 0;
     wingsuit.group.visible = false;
     parachute.group.visible = false;
+    powerBoost.group.visible = false;
     windStreaks.inst.visible = false;
     loco.emitLandingBurst?.(loco.root.position.x, groundY, loco.root.position.z, 8);
   }
 
   let airClock = 0;
 
-  function update(dt, inputState) {
+  function update(dt, inputState, cameraPitch = 0) {
     if (!state.active) return false;
     const safeDt = clamp(dt, 0.0005, 0.05);
     airClock += safeDt;
-    const { forward = 0, right = 0 } = inputState || {};
+    const { forward = 0, right = 0, run = false, jump = false, descend = false } = inputState || {};
 
     const pos = loco.root.position;
     const prevX = pos.x;
     const prevZ = pos.z;
 
-    if (state.mode === 'FREEFALL') {
+    if (state.mode === 'FLIGHT') {
+      // Charlie-style Power-Boost Flight: hover in mid-air, steer in 3D, hold Shift for Sonic Power Boost!
+      const isMoving = Math.abs(forward) > 0.05 || Math.abs(right) > 0.05 || jump || descend;
+      state.boosting = Boolean(run && (forward >= 0 || jump));
+      const wantBank = clamp(-right * 0.76, -0.76, 0.76);
+      state.bank = expSpring(state.bank, wantBank, 7.0, safeDt);
+      state.yaw += (state.bank * 1.85 - right * 0.65) * safeDt;
+
+      const maxFlightSpd = state.boosting ? 84.0 : 32.0;
+      const targetFwdSpd = forward > 0.05
+        ? maxFlightSpd * forward
+        : forward < -0.05
+          ? -10.0
+          : state.boosting ? 56.0 : 0.0;
+
+      // Vertical climb/dive from Space (climb), C/Ctrl (dive), or camera pitch when flying forward
+      let targetVy = Math.sin(airClock * 2.6) * 0.65; // gentle mid-air hover bob
+      if (jump) targetVy = state.boosting ? 28.0 : 17.5;
+      else if (descend) targetVy = state.boosting ? -28.0 : -17.5;
+      else if (Math.abs(targetFwdSpd) > 2.0) {
+        targetVy = clamp(-cameraPitch * Math.abs(targetFwdSpd) * 0.65, -26.0, 26.0);
+      }
+
+      const wantPitch = clamp(targetVy / Math.max(18.0, Math.abs(targetFwdSpd) + 8.0), -0.75, 0.75);
+      state.pitch = expSpring(state.pitch, wantPitch, 6.5, safeDt);
+
+      const accelK = state.boosting ? 6.0 : isMoving ? 4.8 : 5.5;
+      state.vx = expSpring(state.vx, Math.sin(state.yaw) * targetFwdSpd, accelK, safeDt);
+      state.vz = expSpring(state.vz, Math.cos(state.yaw) * targetFwdSpd, accelK, safeDt);
+      state.vy = expSpring(state.vy, targetVy, 6.0, safeDt);
+    } else if (state.mode === 'FREEFALL') {
+      state.boosting = false;
       const turnRate = -right * 1.45;
       state.yaw += turnRate * safeDt;
       const wantBank = clamp(-right * 0.42, -0.45, 0.45);
@@ -331,22 +439,41 @@ export function createAerialController({ scene, loco, terrain }) {
     const groundY = terrain.height(pos.x, pos.z);
     state.agl = Math.max(0, pos.y - groundY);
 
-    // Auto-deploy safety parachute if diving fast below AUTO_CHUTE_AGL so landings feel heroic
-    if (state.mode !== 'CHUTE' && state.agl <= AUTO_CHUTE_AGL) {
+    // Auto-deploy safety parachute if diving fast below AUTO_CHUTE_AGL in FREEFALL/WINGSUIT
+    // (FLIGHT mode can skim right above rooftops/roads without force-deploying a chute!)
+    if (state.mode !== 'CHUTE' && state.mode !== 'FLIGHT' && state.agl <= AUTO_CHUTE_AGL) {
       setAerialMode('CHUTE');
     }
 
     if (pos.y <= groundY + 0.15) {
-      finishLanding(groundY);
-      return true;
+      if (state.mode === 'FLIGHT' && state.vy > -1.0 && !descend) {
+        // Skim cleanly above the terrain while flying horizontally!
+        pos.y = groundY + 0.85;
+        state.vy = Math.max(0, state.vy);
+        state.agl = 0.85;
+      } else {
+        finishLanding(groundY);
+        return true;
+      }
     }
 
     // Visual body orientation & gear meshes
     loco.root.rotation.set(0, state.yaw, 0);
     wingsuit.group.visible = state.mode === 'WINGSUIT';
     parachute.group.visible = state.mode === 'CHUTE';
+    const horizSpd = Math.hypot(state.vx, state.vz);
+    powerBoost.group.visible = state.mode === 'FLIGHT' && (state.boosting || horizSpd > 24);
 
-    if (state.mode === 'FREEFALL') {
+    if (state.mode === 'FLIGHT') {
+      const flyBlend = clamp((horizSpd - 3.0) / 14.0, 0, 1);
+      const flutter = Math.sin(airClock * (state.boosting ? 34 : 18)) * 0.016;
+      const pitchBody = flyBlend * (Math.PI * 0.45 - state.pitch * 0.55) + (1 - flyBlend) * 0.10 + flutter;
+      loco.model.rotation.set(pitchBody, 0, state.bank);
+      powerBoost.group.rotation.copy(loco.model.rotation);
+      const pulse = 1.0 + Math.sin(airClock * 36) * 0.22;
+      powerBoost.group.scale.set(1, state.boosting ? pulse * 1.35 : 0.75, 1);
+      powerBoost.ring.visible = state.boosting;
+    } else if (state.mode === 'FREEFALL') {
       const flutter = Math.sin(airClock * 22) * 0.025;
       loco.model.rotation.set(Math.PI * 0.46 + state.pitch * 0.25 + flutter, 0, state.bank);
     } else if (state.mode === 'WINGSUIT') {
@@ -369,8 +496,25 @@ export function createAerialController({ scene, loco, terrain }) {
     actions.JumpAir?.setEffectiveWeight(0.9);
     loco.state.mixer.update(safeDt * 0.6);
 
-    // Spread arms outward for wingsuit / skydiving silhouette
-    if (state.mode === 'FREEFALL' || state.mode === 'WINGSUIT') {
+    // Expressive limb poses per aerial mode
+    if (state.mode === 'FLIGHT') {
+      if (horizSpd > 8) {
+        // Superhero Sonic Flight pose: right arm punched forward, left arm swept back, head looking ahead
+        if (bones.rightArm) {
+          bones.rightArm.rotation.x -= 2.35;
+          bones.rightArm.rotation.z -= 0.15;
+        }
+        if (bones.leftArm) {
+          bones.leftArm.rotation.x += 0.45;
+          bones.leftArm.rotation.z -= 0.25;
+        }
+        if (bones.head) bones.head.rotation.x -= 0.55;
+      } else {
+        // Mid-air floating hover pose
+        if (bones.leftArm) bones.leftArm.rotation.z -= 0.35;
+        if (bones.rightArm) bones.rightArm.rotation.z += 0.35;
+      }
+    } else if (state.mode === 'FREEFALL' || state.mode === 'WINGSUIT') {
       if (bones.leftArm) bones.leftArm.rotation.z -= 0.72;
       if (bones.rightArm) bones.rightArm.rotation.z += 0.72;
     } else if (state.mode === 'CHUTE') {
@@ -382,7 +526,9 @@ export function createAerialController({ scene, loco, terrain }) {
     // Wind streaks intensity
     const streakIntensity = state.mode === 'CHUTE'
       ? 0
-      : clamp((state.airspeed - 16) / 28, 0.15, 1.0);
+      : state.mode === 'FLIGHT' && state.boosting
+        ? 1.0
+        : clamp((state.airspeed - 16) / 28, 0.0, 1.0);
     windStreaks.update(safeDt, pos, state.vx, state.vy, state.vz, streakIntensity);
     return true;
   }
@@ -391,12 +537,15 @@ export function createAerialController({ scene, loco, terrain }) {
     state,
     wingsuitGroup: wingsuit.group,
     parachuteGroup: parachute.group,
+    powerBoostGroup: powerBoost.group,
     startSkyDrop,
+    startFlight,
     setAerialMode,
     update,
     dispose() {
       wingsuit.dispose();
       parachute.dispose();
+      powerBoost.dispose();
       windStreaks.dispose();
     }
   };

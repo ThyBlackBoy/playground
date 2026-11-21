@@ -128,6 +128,22 @@
       white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
     }
     .map-pin:hover { background: var(--orange); color: #fff; }
+    .map-state-label {
+      background: rgba(244, 235, 217, 0.90); color: var(--ink);
+      border: 1.5px solid var(--ink); border-radius: 6px;
+      padding: 2px 6px; font-size: 10px; font-weight: 800; cursor: pointer;
+      white-space: nowrap; letter-spacing: 0.02em;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    }
+    .map-state-label:hover, .map-state-label.active {
+      background: var(--gold); color: var(--ink); border-color: var(--ink);
+      transform: scale(1.08);
+    }
+    .map-state-select {
+      border: 2px solid var(--ink); background: #fff8ea; color: var(--ink);
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      cursor: pointer; outline: none;
+    }
     .map-reticle {
       width: 24px; height: 24px; border-radius: 50%;
       border: 3px solid var(--orange); background: rgba(242, 183, 5, 0.32);
@@ -148,13 +164,16 @@
   <div id="waypointHud" hidden></div>
   <div id="interactPrompt" hidden>Press E · Interact</div>
   <div id="interactToast" hidden></div>
-  <div id="controlsHint">WASD: Move/Steer · Shift/Q: Run / Wingsuit · Space: Jump / Brake / Parachute · M: Nigeria Map &amp; Sky-Drop · E: Vehicle/Interact · V: TP/FP</div>
+  <div id="controlsHint">WASD: Move/Steer · F: Power-Boost Flight (Shift: Sonic Boost · Space/C: Climb/Dive) · Q: Wingsuit · M: Nigeria 36-State Map · E: Vehicle/Interact · V: TP/FP</div>
 
   <div id="mapOverlay" hidden>
     <div id="mapContainer"></div>
     <canvas id="mapFallbackCanvas" hidden></canvas>
     <div class="map-top-bar">
       <span class="map-brand">GREAT WIDE NAIJA · 36 STATES + FCT</span>
+      <select id="mapStateSelect" class="map-state-select" title="Jump to any of Nigeria's 36 States + FCT">
+        <option value="">All 36 States + FCT (37)…</option>
+      </select>
       <div id="mapPlacesBar"></div>
       <button id="mapTiltBtn" class="map-pill subtle" type="button">3D Tilt</button>
       <button id="mapCloseBtn" class="map-pill subtle" type="button">Close (M)</button>
