@@ -364,7 +364,7 @@ try {
     }
   }
 
-  // Check #7: Save/load IndexedDB round-trip byte-identical (Stub at M0 per HANDOFF.md: lands in M8)
+  // Check #7: Save/load IndexedDB round-trip byte-identical (M8)
   const hasSaveDB = await page.evaluate(() => Boolean(window.__gw.hasPersistenceDB));
   if (!hasSaveDB) {
     recordCheck(
@@ -375,7 +375,24 @@ try {
       false
     );
   } else {
-    recordCheck(7, 'Persistence: IndexedDB save/load byte-identical round-trip', 'PASS', 'Active', false);
+    const dbRes = await page.evaluate(() => window.__gw.verifyPersistence());
+    if (dbRes && dbRes.passed) {
+      recordCheck(
+        7,
+        'Persistence: IndexedDB save/load byte-identical round-trip',
+        'PASS',
+        `byte-identical round-trip (${dbRes.bytes} bytes)`,
+        true
+      );
+    } else {
+      recordCheck(
+        7,
+        'Persistence: IndexedDB save/load byte-identical round-trip',
+        'FAIL',
+        JSON.stringify(dbRes),
+        true
+      );
+    }
   }
 
   // Check #8: Screenshot diff across 6 canonical viewpoints (< 2% pixel delta vs baseline)
@@ -443,8 +460,8 @@ const requiredFailed = results.filter((r) => r.requiredAtM0 && r.status !== 'PAS
 const passCount = results.filter((r) => r.status === 'PASS').length;
 const stubCount = results.filter((r) => !r.requiredAtM0 && r.status === 'STUB_FAIL').length;
 console.log(
-  `\nVERIFY SUMMARY: ${passCount}/7 reachable checks PASS, ` +
-  `${stubCount}/1 future milestone checks stubbed failing as specified.`
+  `\nVERIFY SUMMARY: ${passCount}/8 checks PASS` +
+  (stubCount > 0 ? `, ${stubCount} future milestone checks stubbed.` : ' — ALL 8 CHECKS GREEN!')
 );
 
 if (requiredFailed.length > 0) {

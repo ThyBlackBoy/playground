@@ -1,0 +1,216 @@
+// Unified coordinator for the 10 Charlie Expansion Features.
+//
+// Keeps dist/main.mjs lean and well under the 700-line ceiling while wiring:
+//  1. First-Person Cockpit / Flight Helmet HUD (V in vehicle/flight)
+//  2. Dynamic Night City Lights & Vehicle Headlights
+//  3. Walkable & Drivable Bridges + Overhead Pedestrian Footbridges
+//  4. Character Wardrobe & Outfits (O key + Phone)
+//  5. Sky-Ring Aerial Time Trials & Personal-Best Ghost Trail
+//  6. Interactive Street Props (kickable footballs, cones, swaying umbrellas)
+//  7. In-Game Naija Phone & Procedural Afrobeats Radio (N key)
+//  8. Ground Snow Accumulation & Wet Rain Puddles (shader uniforms)
+//  9. Extra Authored Nigerian Landmarks & Wildlife (Olumo, Obudu, Idanre, Yankari, BRT/Ferry)
+// 10. IndexedDB Save/Load & GPS Bookmarks (Check #7)
+
+import { updateEnvironmentUniforms } from './renderer.mjs';
+import { createPersistence } from './persistence.mjs';
+import { createNightLights } from '../world/night-lights.mjs';
+import { createBridges } from '../world/bridges.mjs';
+import { createWardrobe } from '../char/wardrobe.mjs';
+import { createSkyRings } from '../world/sky-rings.mjs';
+import { createStreetProps } from '../world/street-props.mjs';
+import { createExtraNigerianLandmarks } from '../world/landmarks/nigeria-extra.mjs';
+import { createRadio } from '../audio/radio.mjs';
+import { createNaijaPhone } from '../ui/phone.mjs';
+import { localToLatLng } from '../world/geo.mjs';
+
+export function createFeaturesHub({
+  scene,
+  terrain,
+  rig,
+  loco,
+  aerial,
+  camRig,
+  time,
+  hud,
+  vehicles,
+  triggerRealNigeriaSkyDrop,
+  getActiveVehicle
+}) {
+  const persistence = createPersistence();
+  const radio = createRadio();
+  const nightLights = createNightLights({ scene, terrain });
+  const bridges = createBridges({ scene, terrain });
+  const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
+  const streetProps = createStreetProps({ scene, terrain });
+
+  // Swap terrain.height ONLY when real-mode bridges actually exist (zero overhead in sandbox!)
+  const rawTerrainHeight = terrain.height;
+  function bridgeAwareHeight(x, z) {
+    const base = rawTerrainHeight(x, z);
+    const refY = loco && loco.root ? loco.root.position.y + 1.5 : base + 20;
+    const deck = bridges.sampleDeckHeight(x, z, refY);
+    return deck > base ? deck : base;
+  }
+
+  const wardrobe = createWardrobe({
+    rig,
+    aerial,
+    onSelect: (outfit) => {
+      persistence.save({ outfit: outfit.id });
+      hud.showToast(`Outfit: ${outfit.name}`);
+    }
+  });
+
+  const skyRings = createSkyRings({
+    scene,
+    terrain,
+    onRingPass: (idx, total, sec) => {
+      radio.playRingChime(idx);
+      hud.showToast(`Ring ${idx}/${total} · ${sec.toFixed(1)}s`);
+    },
+    onCourseComplete: (courseId, sec) => {
+      radio.playRingChime(8);
+      const isPB = persistence.recordRingTime(courseId, sec);
+      hud.showToast(`Course Complete (${courseId}): ${sec.toFixed(2)}s${isPB ? ' — NEW PERSONAL BEST!' : ''}`);
+    }
+  });
+
+  const _gpsTmp = { lat: 6.4281, lng: 3.4219 };
+  const phone = createNaijaPhone({
+    radio,
+    wardrobe,
+    persistence,
+    skyRings,
+    getCurrentGps: () => {
+      if (terrain.realMode && terrain.origin) {
+        const p = loco.root.position;
+        localToLatLng(p.x, p.z, terrain.origin, _gpsTmp);
+        return { lat: _gpsTmp.lat, lng: _gpsTmp.lng, name: terrain.origin.name };
+      }
+      return { lat: 9.1306, lng: 7.2336, name: 'Zuma Rock' };
+    },
+    onTeleportBookmark: (bm) => {
+      triggerRealNigeriaSkyDrop({ lat: bm.lat, lng: bm.lng, name: bm.name });
+      hud.showToast(`Sky-Dropping into ${bm.name}…`);
+    },
+    onStartRings: () => {
+      const p = loco.root.position;
+      skyRings.startCourseAtPlayer(p);
+      if (!aerial.state.active) {
+        aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
+        camRig.setMode('TP', true);
+      }
+      hud.showToast('Sky-Ring Time Trial active! Fly through the golden rings!');
+    },
+    onToast: (msg) => hud.showToast(msg)
+  });
+
+  // Minimal Cockpit / Flight Helmet HUD reticle (only shown when V = FP inside vehicle or flight)
+  const cockpitEl = document.createElement('div');
+  cockpitEl.id = 'cockpitHud';
+  cockpitEl.hidden = true;
+  cockpitEl.style.cssText = [
+    'position:fixed', 'inset:0', 'pointer-events:none', 'z-index:5',
+    'display:flex', 'align-items:center', 'justify-content:center'
+  ].join(';');
+  cockpitEl.innerHTML = `
+    <div style="width:120px;height:120px;border:2px solid rgba(242,183,5,0.75);border-radius:50%;position:relative;box-shadow:0 0 18px rgba(0,0,0,0.22);">
+      <div style="position:absolute;left:50%;top:50%;width:14px;height:2px;background:#f2b705;transform:translate(-50%,-50%);"></div>
+      <div style="position:absolute;left:50%;top:50%;width:2px;height:14px;background:#f2b705;transform:translate(-50%,-50%);"></div>
+      <div id="cockpitReadout" style="position:absolute;bottom:-28px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 11px ui-monospace,monospace;color:#fff8ea;background:rgba(28,31,34,0.78);padding:3px 9px;border-radius:999px;border:1.5px solid #f2b705;"></div>
+    </div>`;
+  document.body.appendChild(cockpitEl);
+  const cockpitReadout = cockpitEl.querySelector('#cockpitReadout');
+
+  // Keyboard shortcut: O to cycle outfits
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyO' && !e.repeat && document.activeElement?.tagName !== 'INPUT') {
+      wardrobe.cycleOutfit();
+    }
+  });
+
+  // Load saved profile from IndexedDB asynchronously on boot
+  persistence.load().then((prof) => {
+    if (prof && prof.outfit) wardrobe.setOutfitById(prof.outfit, false);
+  });
+
+  let envClock = 0;
+  let lastOriginKey = '';
+  let canonicalMode = false;
+  let lastCockpitHidden = true;
+
+  function onOriginChanged() {
+    const key = terrain.realMode && terrain.origin
+      ? `${terrain.origin.lat.toFixed(3)},${terrain.origin.lng.toFixed(3)}`
+      : 'sandbox';
+    if (key === lastOriginKey) return;
+    lastOriginKey = key;
+    bridges.rebuildForOrigin(terrain.origin);
+    terrain.height = bridges.spanCount > 0 ? bridgeAwareHeight : rawTerrainHeight;
+    extraLandmarks.rebuildForOrigin(terrain.origin);
+  }
+
+  function update(dt, focusPos, focusVel) {
+    envClock += dt;
+    updateEnvironmentUniforms(time.state, envClock);
+    onOriginChanged();
+
+    nightLights.update(dt, focusPos, time.state, vehicles);
+    extraLandmarks.update(dt);
+    skyRings.update(dt, focusPos);
+    streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
+    radio.update(dt);
+
+    // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
+    const veh = getActiveVehicle ? getActiveVehicle() : null;
+    const inCockpit = camRig.state.mode === 'FP' && (Boolean(veh) || (aerial.state.active && (aerial.state.mode === 'FLIGHT' || aerial.state.mode === 'WINGSUIT')));
+    if (lastCockpitHidden !== !inCockpit) {
+      lastCockpitHidden = !inCockpit;
+      cockpitEl.hidden = lastCockpitHidden;
+    }
+    if (inCockpit && cockpitReadout) {
+      if (veh) {
+        const kph = Math.round(Math.abs(veh.state.speed || 0) * 3.6);
+        cockpitReadout.textContent = `COCKPIT · ${veh.state.label || 'VEHICLE'} · ${kph} KM/H`;
+      } else {
+        const kph = Math.round((aerial.state.airspeed || 0) * 3.6);
+        const agl = Math.max(0, Math.round(aerial.state.agl || 0));
+        cockpitReadout.textContent = `HELMET HUD · ${kph} KM/H · ALT ${agl}m`;
+      }
+    }
+  }
+
+  function setCanonicalMode(isCanonical) {
+    canonicalMode = Boolean(isCanonical);
+    skyRings.setCanonicalHidden(canonicalMode);
+    if (canonicalMode) {
+      envClock = 0;
+      updateEnvironmentUniforms(time.state, 0);
+      streetProps.group.visible = false;
+      nightLights.group.visible = false;
+      cockpitEl.hidden = true;
+    }
+  }
+
+  return {
+    persistence,
+    radio,
+    wardrobe,
+    skyRings,
+    bridges,
+    extraLandmarks,
+    nightLights,
+    streetProps,
+    phone,
+    update,
+    setCanonicalMode,
+    dispose() {
+      nightLights.dispose();
+      bridges.dispose();
+      extraLandmarks.dispose();
+      skyRings.dispose();
+      streetProps.dispose();
+    }
+  };
+}

@@ -32,6 +32,7 @@ import { createDanfo } from './vehicles/danfo.mjs';
 import { createKeke } from './vehicles/keke.mjs';
 import { createHelicopter } from './vehicles/heli.mjs';
 import { createLagoonBoat } from './vehicles/boat.mjs';
+import { createFeaturesHub } from './core/features-hub.mjs';
 import { installVerifyHooks } from './core/verify-hooks.mjs';
 
 const MAX_DT = 0.05;
@@ -201,7 +202,7 @@ let photoMode = false;
 
 function togglePhotoMode() {
   photoMode = !photoMode;
-  const hideIds = ['budgetHud', 'viewBadge', 'weatherToggleBtn', 'weatherDrawer', 'aerialHud', 'waypointHud', 'interactPrompt'];
+  const hideIds = ['budgetHud', 'viewBadge', 'weatherToggleBtn', 'weatherDrawer', 'phoneToggleBtn', 'naijaPhone', 'aerialHud', 'waypointHud', 'interactPrompt'];
   for (const id of hideIds) {
     const el = document.getElementById(id);
     if (el) el.style.visibility = photoMode ? 'hidden' : '';
@@ -212,11 +213,12 @@ function togglePhotoMode() {
 function snapPhotoDownload() {
   try {
     const url = canvas.toDataURL('image/png');
+    features?.phone?.addPhoto(url);
     const a = document.createElement('a');
     a.href = url;
     a.download = `great-wide-naija-${Date.now()}.png`;
     a.click();
-    hud.showToast('📸 Saved snapshot!');
+    hud.showToast('📸 Saved snapshot to downloads & Phone Gallery!');
   } catch {}
 }
 
@@ -416,8 +418,11 @@ function stepSimulation(dt) {
     return;
   }
 
-  if (input.consumeToggleView() && !activeVehicle && !aerial.state.active) {
+  if (input.consumeToggleView()) {
     camRig.toggleMode();
+    if (activeVehicle || aerial.state.active) {
+      hud.showToast(camRig.state.mode === 'FP' ? 'Cockpit / Helmet First-Person View (V)' : 'Third-Person Chase View (V)');
+    }
   }
   if (input.consumeTeleport()) {
     if (terrain.realMode) returnToZumaSandbox();
@@ -568,6 +573,7 @@ function stepSimulation(dt) {
   sound.update(dt, aerial.state, time.state);
   life.update(dt, focusPos);
   windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
+  features.update(dt, focusPos, _focusVel);
   weatherPanel.update();
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
@@ -588,6 +594,12 @@ function stepSimulation(dt) {
   _hudState.playerPos = focusPos;
   hud.update(dt, _hudState);
 }
+
+// 10 Charlie Expansion Features Hub (Cockpit HUD, Night Lights, Bridges, Wardrobe, Sky Rings, Props, Phone/Radio, Weather Shaders, Extra Landmarks, IndexedDB)
+const features = createFeaturesHub({
+  scene, terrain, rig, loco, aerial, camRig, time, hud, vehicles,
+  triggerRealNigeriaSkyDrop, getActiveVehicle: () => activeVehicle
+});
 
 // Initial warm-up
 cells.primeAround(loco.root.position.x, loco.root.position.z);
@@ -616,6 +628,7 @@ installVerifyHooks({
   sky,
   life,
   windGrass,
+  features,
   cells,
   street,
   zuma,

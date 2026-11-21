@@ -377,6 +377,29 @@ export function createCameraRig({
     const vState = vehicle.state;
     const spd = Math.abs(vState.speed);
 
+    // First-Person Cockpit View (V key inside Danfo, Keke, Chopper, or Boat!)
+    if (state.mode === 'FP') {
+      setBodyShadowOnly(true);
+      fpLimbs.setOpacity(0);
+      const vYaw = vehicle.root.rotation.y;
+      const fx = Math.sin(vYaw);
+      const fz = Math.cos(vYaw);
+      const seatY = vState.kind === 'heli' ? 1.85 : vState.kind === 'boat' ? 1.35 : 1.72;
+      const fwdOff = vState.kind === 'heli' ? 0.85 : vState.kind === 'keke' ? 0.45 : 0.95;
+      camera.fov = expSpring(camera.fov, clamp(72 + (spd / 22) * 10, 72, 84), FOV_SPRING_K, safeDt);
+      camera.near = 0.08;
+      camera.updateProjectionMatrix();
+      camera.position.set(vPos.x + fx * fwdOff, vPos.y + seatY, vPos.z + fz * fwdOff);
+      state.currentLook.set(
+        camera.position.x + fx * 30,
+        camera.position.y - Math.sin(vState.slopePitch || 0) * 14,
+        camera.position.z + fz * 30
+      );
+      camera.lookAt(state.currentLook);
+      camera.rotateZ((vState.bodyRoll || 0) * 0.45);
+      return;
+    }
+
     // Ensure third-person full body visibility when switching to vehicle chase cam
     setBodyShadowOnly(false);
     fpLimbs.setOpacity(0);
@@ -460,6 +483,37 @@ export function createCameraRig({
       }
     } else {
       state.yaw += diff * (1 - Math.exp(-4.5 * slow * safeDt));
+    }
+
+    // First-Person Flight Helmet View (V key in Flight / Wingsuit!)
+    if (state.mode === 'FP' && (aerialState.mode === 'FLIGHT' || aerialState.mode === 'WINGSUIT')) {
+      setBodyShadowOnly(true);
+      fpLimbs.setOpacity(0);
+      if (Math.abs(lookDelta.x || 0) > 0.3) {
+        aerialState.yaw -= lookDelta.x * 0.0042;
+      }
+      state.yaw = aerialState.yaw + Math.PI;
+      const fYaw = aerialState.yaw;
+      const fx = Math.sin(fYaw);
+      const fz = Math.cos(fYaw);
+      const turb = aerialState.turbulence || 0;
+      const wantFov = aerialState.boosting ? 86 : 74 + clamp((aerialState.airspeed - 12) / 50, 0, 1) * 10;
+      camera.fov = expSpring(camera.fov, wantFov, 7.0, safeDt);
+      camera.near = 0.08;
+      camera.updateProjectionMatrix();
+      camera.position.set(
+        playerPos.x + fx * 0.65 + (turb > 0.04 ? Math.sin(state.idleTime * 28) * turb * 0.05 : 0),
+        playerPos.y + 1.52 + (turb > 0.04 ? Math.cos(state.idleTime * 35) * turb * 0.05 : 0),
+        playerPos.z + fz * 0.65
+      );
+      state.currentLook.set(
+        camera.position.x + fx * 40,
+        camera.position.y + Math.sin(aerialState.pitch || 0) * 28,
+        camera.position.z + fz * 40
+      );
+      camera.lookAt(state.currentLook);
+      camera.rotateZ((aerialState.bank || 0) * 0.42);
+      return;
     }
 
     const mode = aerialState.mode;

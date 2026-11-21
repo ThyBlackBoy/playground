@@ -108,18 +108,19 @@ function buildMonolithGeometry(terrain) {
     if (hFrac > 0.58) tmp.lerp(colCrown, Math.min(1, (hFrac - 0.58) * 1.8));
     if (hFrac < 0.14) tmp.lerp(colFoot, ((0.14 - hFrac) / 0.14) * 0.75);
 
-    // South face (pz > 0, angle near +PI/2): dark eyes/nose/mouth natural rock clefts
-    if (pz > 0.45 && hFrac > 0.32 && hFrac < 0.74) {
-      const fx = px; // -1 .. +1 across south face
-      const eyeL = Math.hypot((fx + 0.22) * 3.8, (hFrac - 0.58) * 9.0);
-      const eyeR = Math.hypot((fx - 0.22) * 3.8, (hFrac - 0.58) * 9.0);
-      const nose = Math.hypot(fx * 7.5, (hFrac - 0.48) * 5.2);
-      const mouth = Math.hypot(fx * 2.6, (hFrac - 0.38) * 14.0);
-      const faceShadow = Math.min(eyeL, eyeR, nose, mouth);
-      if (faceShadow < 1.0) {
-        tmp.lerp(colFace, (1 - faceShadow) * 0.85);
-      }
+    // South face (pz > 0): real inselbergs weather into narrow vertical clefts and gullies
+    // where runoff concentrates — they do not wear drawn features. A few thin dark fissure
+    // bands plus a broad runoff stain read as the traditional "face" at a glance, while
+    // holding up as believable rock texture from every other angle and distance.
+    if (pz > 0.55) {
+      const faceMask = Math.min(1, (pz - 0.55) / 0.3);
+      const cleft = Math.sin(px * 6.4 + 1.05) * Math.sin(px * 2.1 - 0.4);
+      if (cleft > 0.45) tmp.lerp(colFace, ((cleft - 0.45) / 0.55) * 0.55 * faceMask);
+      const stain = Math.max(0, 1 - Math.abs(hFrac - 0.26) / 0.22);
+      tmp.lerp(colDark, stain * 0.22 * faceMask);
     }
+    // Ground contact darkening: the foot of the rock sits in its own cast shadow.
+    if (hFrac < 0.09) tmp.lerp(colDark, (1 - hFrac / 0.09) * 0.45);
 
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;

@@ -155,11 +155,13 @@ function buildPowerBoostMesh() {
     const joint = new THREE.Group();
     joint.position.set(0, i === 0 ? 0 : -0.34, 0);
     const panel = new THREE.Mesh(segGeo, i === 3 ? goldMat : greenMat);
+    panel.userData.isCape = true;
     panel.position.set(0, -0.17, 0);
     panel.scale.set(1 + i * 0.12, 1, 1);
     joint.add(panel);
     if (i === 0) {
       const collar = new THREE.Mesh(trimGeo, goldMat);
+      collar.userData.isCape = true;
       collar.position.set(0, 0.0, 0.01);
       joint.add(collar);
     }
@@ -174,6 +176,8 @@ function buildPowerBoostMesh() {
     ring,
     plumes: [leftPlume, rightPlume, corePlume],
     capeSegs,
+    greenMat,
+    goldMat,
     dispose() {
       ringGeo.dispose();
       plumeGeo.dispose();
@@ -620,6 +624,10 @@ export function createAerialController({ scene, loco, terrain }) {
     startSkyDrop,
     startFlight,
     setAerialMode,
+    setCapeColors(mainHex, trimHex) {
+      if (powerBoost.greenMat) powerBoost.greenMat.color.setHex(mainHex);
+      if (powerBoost.goldMat) powerBoost.goldMat.color.setHex(trimHex);
+    },
     update,
     // Used by the canonical-view harness so a screenshot never inherits mist
     // drift, live contrails or wake from whatever ran before it.

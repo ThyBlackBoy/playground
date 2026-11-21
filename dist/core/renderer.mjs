@@ -98,6 +98,32 @@ const GROUND_DETAIL_BODY = `
 let sharedGradientMap = null;
 const materialCache = new Map();
 
+/** Shared dynamic environment shader uniforms (Snow frost, Rain wet puddles, Night glow). */
+export const ENVIRONMENT_UNIFORMS = {
+  uSnow: { value: 0 },
+  uRain: { value: 0 },
+  uNight: { value: 0 },
+  uEnvTime: { value: 0 }
+};
+
+export function updateEnvironmentUniforms(timeState, elapsedSeconds) {
+  if (!timeState) return;
+  const sw = timeState.seasonWeights;
+  const snowTarget = sw ? (sw.snow || 0) : 0;
+  const rainTarget = sw ? (sw.rainy || 0) : 0;
+  const hour = timeState.hour ?? 17.5;
+  let night = 0;
+  if (hour >= 18.2 || hour <= 5.8) {
+    if (hour >= 18.2 && hour < 19.6) night = (hour - 18.2) / 1.4;
+    else if (hour > 4.6 && hour <= 5.8) night = (5.8 - hour) / 1.2;
+    else night = 1.0;
+  }
+  ENVIRONMENT_UNIFORMS.uSnow.value = snowTarget;
+  ENVIRONMENT_UNIFORMS.uRain.value = rainTarget;
+  ENVIRONMENT_UNIFORMS.uNight.value = night;
+  ENVIRONMENT_UNIFORMS.uEnvTime.value = elapsedSeconds || 0;
+}
+
 /** 3×1 toon step gradient texture (#9a9a9a, #d0d0d0, #ffffff) per §5.3. */
 export function getToonGradientMap() {
   if (sharedGradientMap) return sharedGradientMap;
@@ -140,11 +166,16 @@ export function createToonRimMaterial(key, {
   });
 
   const rimVec = new THREE.Color(rimColor);
+  const useEnvFx = Boolean(groundDetail || map);
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = { value: rimVec };
     shader.uniforms.uRimAlpha = { value: rimAlpha };
+    if (useEnvFx) {
+      shader.uniforms.uSnow = ENVIRONMENT_UNIFORMS.uSnow;
+      shader.uniforms.uRain = ENVIRONMENT_UNIFORMS.uRain;
+      shader.uniforms.uNight = ENVIRONMENT_UNIFORMS.uNight;
+      shader.uniforms.uEnvTime = ENVIRONMENT_UNIFORMS.uEnvTime;
 
-    if (groundDetail) {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
         `#include <common>
@@ -163,12 +194,41 @@ export function createToonRimMaterial(key, {
       '#include <common>',
       `#include <common>
        uniform vec3 uRimColor;
-       uniform float uRimAlpha;${groundDetail ? GROUND_DETAIL_DECL : ''}`
+       uniform float uRimAlpha;${useEnvFx ? `
+       uniform float uSnow;
+       uniform float uRain;
+       uniform float uNight;
+       uniform float uEnvTime;${GROUND_DETAIL_DECL}` : ''}`
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
       `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
-       float rimEdge = smoothstep(0.32, 0.06, ndv);${groundDetail ? GROUND_DETAIL_BODY : ''}
+       float rimEdge = smoothstep(0.32, 0.06, ndv);${groundDetail ? GROUND_DETAIL_BODY : ''}${useEnvFx ? `
+       if (uSnow + uRain + uNight > 0.01) {
+         if (uSnow > 0.01) {
+           float snowUp = smoothstep(0.50, 0.85, vGWWorldNrm.y);
+           float snowDrift = gwVNoise(vGWWorldPos.xz * 0.14);
+           float snowCov = clamp(uSnow * snowUp * (0.72 + 0.45 * snowDrift), 0.0, 0.92);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.96, 1.0), snowCov);
+         }
+         if (uRain > 0.01) {
+           float rainUp = smoothstep(0.72, 0.95, vGWWorldNrm.y);
+           float puddle = smoothstep(0.56, 0.72, gwVNoise(vGWWorldPos.xz * 0.18));
+           float wet = uRain * rainUp;
+           gl_FragColor.rgb *= mix(1.0, 0.78, wet * 0.65);
+           float glint = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5) * puddle * wet;
+           float ripple = 0.85 + 0.15 * sin(uEnvTime * 6.0 + vGWWorldPos.x * 2.1 + vGWWorldPos.z * 2.3);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.66, 0.78, 0.88), clamp(glint * 0.58 * ripple, 0.0, 0.55));
+         }
+         if (uNight > 0.01 && abs(vGWWorldNrm.y) < 0.35 && vGWWorldPos.y > 2.2) {
+           vec2 winCell = vec2(floor((vGWWorldPos.x + vGWWorldPos.z) * 0.38), floor(vGWWorldPos.y * 0.32));
+           vec2 winUv = fract(vec2((vGWWorldPos.x + vGWWorldPos.z) * 0.38, vGWWorldPos.y * 0.32));
+           float inWin = step(0.24, winUv.x) * step(winUv.x, 0.76) * step(0.26, winUv.y) * step(winUv.y, 0.74);
+           float lit = step(0.48, gwHash21(winCell));
+           vec3 glowCol = mix(vec3(1.0, 0.82, 0.45), vec3(0.78, 0.92, 1.0), step(0.82, gwHash21(winCell + 7.1)));
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, glowCol, inWin * lit * uNight * 0.78);
+         }
+       }` : ''}
        gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimColor, rimEdge * uRimAlpha);
        #include <dithering_fragment>`
     );
@@ -181,6 +241,18 @@ export function createToonRimMaterial(key, {
 
 export function getMaterialCount() {
   return materialCache.size;
+}
+
+/**
+ * Returns an existing cached toon-rim material matching the given key prefix
+ * (so expansion modules reuse materials and stay strictly under the <= 28 budget).
+ */
+export function getCachedToonMaterial(keyPrefix, fallbackOpts = {}) {
+  const prefix = `${keyPrefix}:`;
+  for (const [k, mat] of materialCache.entries()) {
+    if (k.startsWith(prefix)) return mat;
+  }
+  return createToonRimMaterial(keyPrefix, fallbackOpts);
 }
 
 export function createRenderer({ canvas }) {

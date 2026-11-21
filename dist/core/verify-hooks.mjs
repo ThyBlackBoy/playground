@@ -22,6 +22,7 @@ export function installVerifyHooks({
   sky,
   life,
   windGrass,
+  features,
   cells,
   street,
   zuma,
@@ -59,7 +60,9 @@ export function installVerifyHooks({
     hasZumaLandmark: true,
     hasVehicles: true,
     hasOpenMapSkyDrop: true,
-    hasPersistenceDB: false,
+    hasPersistenceDB: true,
+    verifyPersistence: () => features?.persistence?.verifyRoundTrip?.(),
+    features,
     spawnHill,
     zumaInfo: {
       anchor: ZUMA_ANCHOR,
@@ -468,6 +471,7 @@ export function installVerifyHooks({
       worldMap.setOpen(false);
       const v = canonicalViews[index % canonicalViews.length];
       if (v.skyMode) {
+        features?.setCanonicalMode?.(true);
         triggerSkyDrop({ x: v.pos.x, z: v.pos.z, dropAlt: v.dropAlt || 240, yaw: v.yaw });
         aerial.setAerialMode(v.skyMode);
         aerial.state.bank = v.bank || 0;
@@ -475,11 +479,13 @@ export function installVerifyHooks({
         cells.primeAround(v.pos.x, v.pos.z);
         time.setHarmattan(v.harmattan);
         time.setHour(v.hour);
+        features?.setCanonicalMode?.(true);
         sky.resetCloudDrift?.();
         sky.update(0, time.state, loco.root.position);
         windGrass?.resetVisualPhase?.();
         windGrass?.update(0, loco.root.position, true);
-        aerial.resetEffects();
+        features?.setCanonicalMode?.(true);
+      aerial.resetEffects();
         aerial.update(1 / 60, { forward: 0.4, right: v.bank ? -0.6 : 0 });
         camRig.snapAerialImmediate(loco.root.position, aerial.state);
         rendererCore.update();
@@ -493,6 +499,7 @@ export function installVerifyHooks({
         aerial.parachuteGroup.visible = false;
         loco.model.rotation.set(0, 0, 0);
       }
+      features?.setCanonicalMode?.(true);
       aerial.resetEffects();
       const wx = v.pos.x, wz = v.pos.z, wy = terrain.height(wx, wz);
       loco.root.position.set(wx, wy, wz);
@@ -518,6 +525,7 @@ export function installVerifyHooks({
       camRig.state.idleTime = 0;
       time.setHarmattan(v.harmattan);
       time.setHour(v.hour);
+      features?.setCanonicalMode?.(true);
       cells.primeAround(wx, wz);
       street.update(0, loco.root.position);
       sky.resetCloudDrift?.();
