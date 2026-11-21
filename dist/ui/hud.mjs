@@ -1,6 +1,27 @@
 // Lightweight DOM HUD controller for interact prompts, aerial flight telemetry,
 // navigation waypoint readout, and camera view pill (§3, §14).
 
+// 16-point compass so a bearing reads instantly at a glance mid-flight.
+const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+
+function compassPoint(bearingDeg) {
+  const i = Math.round(((bearingDeg % 360) / 22.5)) % 16;
+  return COMPASS[i < 0 ? i + 16 : i];
+}
+
+function formatDistance(distM) {
+  if (distM < 1000) return `${Math.max(1, Math.round(distM))} m`;
+  if (distM < 10000) return `${(distM / 1000).toFixed(1)} km`;
+  return `${Math.round(distM / 1000)} km`;
+}
+
+// Live GPS pill: "🧭 Lekki · 1.2 km · NNE". Out of pillar range it adds the honest
+// hint that the target is only on the map, not in the scene.
+function waypointText(waypoint) {
+  const head = `🧭 ${waypoint.name} · ${formatDistance(waypoint.distM)} · ${compassPoint(waypoint.bearingDeg)}`;
+  return waypoint.inRange ? head : `${head} · OUT OF RANGE (M)`;
+}
+
 export function createHud({
   promptElement = document.getElementById('interactPrompt'),
   toastElement = document.getElementById('interactToast'),
@@ -59,9 +80,8 @@ export function createHud({
     }
 
     if (waypointElement) {
-      if (waypoint && playerPos) {
-        const dist = Math.round(Math.hypot(waypoint.x - playerPos.x, waypoint.z - playerPos.z));
-        const text = `🧭 ${waypoint.name} · ${dist} m`;
+      if (waypoint && waypoint.active) {
+        const text = waypointText(waypoint);
         if (text !== lastWaypointText) {
           waypointElement.textContent = text;
           lastWaypointText = text;
@@ -69,6 +89,7 @@ export function createHud({
         waypointElement.hidden = false;
       } else {
         waypointElement.hidden = true;
+        lastWaypointText = '';
       }
     }
 

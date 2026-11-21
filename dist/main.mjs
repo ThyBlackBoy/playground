@@ -9,6 +9,8 @@ import { createDebug } from './core/debug.mjs';
 import { createTerrain, SEED, ZUMA_ANCHOR } from './world/terrain.mjs';
 import { createElevationService } from './world/real-elevation.mjs';
 import { createLiveNigeriaTiles } from './world/live-tiles.mjs';
+import { createWaypointBeacon } from './world/waypoint.mjs';
+import { localToLatLng } from './world/geo.mjs';
 import { createSky } from './world/sky.mjs';
 import { createWindGrass } from './world/grass.mjs';
 import { createWorldCells } from './world/cells.mjs';
@@ -53,6 +55,10 @@ const sky = createSky({ scene, renderer });
 const cells = createWorldCells({ scene, terrain: rawTerrain, radiusCells: 2 });
 const liveTiles = createLiveNigeriaTiles({ scene, elevation: terrain });
 const hud = createHud();
+
+// Sky-pillar waypoint beacon + ground route ribbon for map navigation (§4 polish pass).
+const beacon = createWaypointBeacon({ scene, terrain });
+const _playerGps = { lat: 0, lng: 0 };
 
 const spawnHill = rawTerrain.findHill(520, 16);
 
@@ -246,6 +252,7 @@ function returnToZumaSandbox() {
   camRig.state.pitch = -0.14;
   camRig.snapImmediate(loco.root.position, loco.state);
   hud.showToast('Returned to Zuma Rock & Ikeja Sandbox');
+  beacon.clear();
 }
 
 const worldMap = createWorldMap({
@@ -256,7 +263,10 @@ const worldMap = createWorldMap({
   time,
   onRealSkyDrop: (target) => triggerRealNigeriaSkyDrop(target),
   onSandboxReturn: () => returnToZumaSandbox(),
-  onNavigate: (wp) => hud.showToast(`Navigating to ${wp.name}`),
+  onNavigate: (wp) => {
+    beacon.set(wp);
+    hud.showToast(`Navigating to ${wp.name}`);
+  },
   onTimeChange: (delta) => {
     if (delta === 'golden') time.setHour(GOLDEN_HOUR);
     else time.setHour(time.getHour() + delta);
@@ -458,6 +468,11 @@ function stepSimulation(dt) {
   _hudState.fpBlend = activeVehicle ? 0 : camRig.state.fpBlend;
   _hudState.aerialState = aerial.state;
   _hudState.waypoint = null;
+  if (beacon.state.active && terrain.realMode) {
+    localToLatLng(focusPos.x, focusPos.z, terrain.origin, _playerGps);
+    beacon.update(dt, focusPos, _playerGps.lat, _playerGps.lng);
+    if (beacon.state.inRange) _hudState.waypoint = beacon.state;
+  }
   _hudState.playerPos = focusPos;
   hud.update(dt, _hudState);
 }
@@ -497,6 +512,7 @@ installVerifyHooks({
   aerial,
   worldMap,
   liveTiles,
+  beacon,
   vehicles,
   danfoSuleja,
   kekeSuleja,

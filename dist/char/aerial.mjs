@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import { createAerialEffects } from './aerial-effects.mjs';
 
 export const SKY_DROP_ALTITUDE = 340;
 export const AUTO_CHUTE_AGL = 18;
@@ -224,6 +225,7 @@ export function createAerialController({ scene, loco, terrain }) {
   loco.root.add(powerBoost.group);
 
   const windStreaks = buildWindStreaks(scene);
+  const effects = createAerialEffects(scene);
 
   const state = {
     active: false,
@@ -237,6 +239,7 @@ export function createAerialController({ scene, loco, terrain }) {
     vz: 0,
     airspeed: 0,
     agl: 0,
+    mistDepth: 0,
     chuteScale: 0,
     chuteSway: 0,
     horizontalCovered: 0,
@@ -530,6 +533,10 @@ export function createAerialController({ scene, loco, terrain }) {
         ? 1.0
         : clamp((state.airspeed - 16) / 28, 0.0, 1.0);
     windStreaks.update(safeDt, pos, state.vx, state.vy, state.vz, streakIntensity);
+
+    // Cloud-deck mist, boost contrails, and the low-altitude surface wake.
+    effects.update(safeDt, pos, state.vx, state.vy, state.vz, state.boosting === true, state.agl, groundY);
+    state.mistDepth = effects.state.mistDepth;
     return true;
   }
 
@@ -542,11 +549,17 @@ export function createAerialController({ scene, loco, terrain }) {
     startFlight,
     setAerialMode,
     update,
+    // Used by the canonical-view harness so a screenshot never inherits mist
+    // drift, live contrails or wake from whatever ran before it.
+    resetEffects() {
+      effects.reset();
+    },
     dispose() {
       wingsuit.dispose();
       parachute.dispose();
       powerBoost.dispose();
       windStreaks.dispose();
+      effects.dispose();
     }
   };
 }

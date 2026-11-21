@@ -30,6 +30,7 @@ export function installVerifyHooks({
   aerial,
   worldMap,
   liveTiles,
+  beacon,
   vehicles,
   danfoSuleja,
   kekeSuleja,
@@ -91,6 +92,9 @@ export function installVerifyHooks({
     realSkyDropAt: (opts) => triggerRealNigeriaSkyDrop(opts),
     returnToSandbox: () => returnToZumaSandbox(),
     liveTileStats: () => liveTiles.getStats(),
+    beaconState: () => ({ ...beacon.state }),
+    setWaypoint: (wp) => beacon.set(wp),
+    clearWaypoint: () => beacon.clear(),
     nigeriaPlaces: NIGERIA_PLACES,
     clearInput: () => {
       input.clear();
@@ -474,6 +478,7 @@ export function installVerifyHooks({
         sky.update(0, time.state, loco.root.position);
         windGrass?.resetVisualPhase?.();
         windGrass?.update(0, loco.root.position, true);
+        aerial.resetEffects();
         aerial.update(1 / 60, { forward: 0.4, right: v.bank ? -0.6 : 0 });
         camRig.snapAerialImmediate(loco.root.position, aerial.state);
         rendererCore.update();
@@ -487,6 +492,7 @@ export function installVerifyHooks({
         aerial.parachuteGroup.visible = false;
         loco.model.rotation.set(0, 0, 0);
       }
+      aerial.resetEffects();
       const wx = v.pos.x, wz = v.pos.z, wy = terrain.height(wx, wz);
       loco.root.position.set(wx, wy, wz);
       loco.root.rotation.y = v.yaw + Math.PI;

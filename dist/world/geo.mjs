@@ -86,12 +86,16 @@ export function latLngToLocal(lat, lng, origin) {
   return { x, z };
 }
 
-/** Converts local meters (+X East, +Z South) back into WGS84 (lat, lng). */
-export function localToLatLng(x, z, origin) {
+/**
+ * Converts local meters (+X East, +Z South) back into WGS84 (lat, lng).
+ * Pass `out` to write into an existing object: the frame loop calls this every tick and
+ * must not allocate, so callers reuse one scratch object.
+ */
+export function localToLatLng(x, z, origin, out = { lat: 0, lng: 0 }) {
   const cosLat = Math.cos((origin.lat * Math.PI) / 180);
-  const lat = origin.lat - z / METERS_PER_DEG_LAT;
-  const lng = origin.lng + x / (METERS_PER_DEG_LAT * Math.max(0.01, cosLat));
-  return { lat, lng };
+  out.lat = origin.lat - z / METERS_PER_DEG_LAT;
+  out.lng = origin.lng + x / (METERS_PER_DEG_LAT * Math.max(0.01, cosLat));
+  return out;
 }
 
 /** Slippy-map Web Mercator tile coordinates (tx, ty) for a given (lat, lng, zoom). */
