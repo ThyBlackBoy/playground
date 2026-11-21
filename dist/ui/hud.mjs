@@ -2,6 +2,7 @@
 // navigation waypoint readout, and camera view pill (§3, §14).
 
 import { getLagosDistrictAt } from '../world/lagos-districts.mjs';
+import { detectPortHarcourtDistrict } from '../world/city-life-venues.mjs';
 
 // 16-point compass so a bearing reads instantly at a glance mid-flight.
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -84,17 +85,23 @@ export function createHud({
 
     if (waypointElement) {
       const lagosDist = playerGps ? getLagosDistrictAt(playerGps.lat, playerGps.lng) : null;
+      const phDist = !lagosDist && playerGps ? detectPortHarcourtDistrict(playerGps.lat, playerGps.lng) : null;
+      const districtLabel = lagosDist
+        ? `${lagosDist.name} · ${lagosDist.zone} Lagos`
+        : phDist
+          ? phDist.name
+          : null;
       if (waypoint && waypoint.active) {
-        const text = lagosDist
-          ? `📍 ${lagosDist.name}  |  ${waypointText(waypoint)}`
+        const text = districtLabel
+          ? `📍 ${districtLabel}  |  ${waypointText(waypoint)}`
           : waypointText(waypoint);
         if (text !== lastWaypointText) {
           waypointElement.textContent = text;
           lastWaypointText = text;
         }
         waypointElement.hidden = false;
-      } else if (lagosDist) {
-        const text = `📍 ${lagosDist.name} · ${lagosDist.zone} Lagos`;
+      } else if (districtLabel) {
+        const text = `📍 ${districtLabel}`;
         if (text !== lastWaypointText) {
           waypointElement.textContent = text;
           lastWaypointText = text;

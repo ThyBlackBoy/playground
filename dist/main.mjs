@@ -383,7 +383,7 @@ function activeInteractable() {
     _vehPrompt.prompt = `Press E · Drive ${nearVeh.name}`;
     return _vehPrompt;
   }
-  if (terrain.realMode) return null;
+  if (terrain.realMode) return features?.cityLife?.findNearestInteractable(loco.root.position) || null;
   return zuma.findNearestInteractable(loco.root.position) || street.getActivePrompt();
 }
 
@@ -451,7 +451,10 @@ function stepSimulation(dt) {
       const nearVeh = findNearestVehicle(loco.root.position);
       if (nearVeh) {
         enterVehicle(nearVeh);
-      } else if (!terrain.realMode) {
+      } else if (terrain.realMode) {
+        const venue = features?.cityLife?.findNearestInteractable(loco.root.position);
+        if (venue) hud.showToast(venue.reply, 4.5);
+      } else {
         const item = zuma.findNearestInteractable(loco.root.position) || street.triggerInteract(loco.root.position);
         if (item) hud.showToast(item.reply);
       }

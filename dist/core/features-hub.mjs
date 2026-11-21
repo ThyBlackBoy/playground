@@ -20,6 +20,7 @@ import { createWardrobe } from '../char/wardrobe.mjs';
 import { createSkyRings } from '../world/sky-rings.mjs';
 import { createStreetProps } from '../world/street-props.mjs';
 import { createExtraNigerianLandmarks } from '../world/landmarks/nigeria-extra.mjs';
+import { createCityLifeVenues } from '../world/city-life-venues.mjs';
 import { createRadio } from '../audio/radio.mjs';
 import { createNaijaPhone } from '../ui/phone.mjs';
 import { localToLatLng } from '../world/geo.mjs';
@@ -42,6 +43,7 @@ export function createFeaturesHub({
   const nightLights = createNightLights({ scene, terrain });
   const bridges = createBridges({ scene, terrain });
   const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
+  const cityLife = createCityLifeVenues({ scene, terrain });
   const streetProps = createStreetProps({ scene, terrain });
 
   // Swap terrain.height ONLY when real-mode bridges actually exist (zero overhead in sandbox!)
@@ -149,6 +151,7 @@ export function createFeaturesHub({
     bridges.rebuildForOrigin(terrain.origin);
     terrain.height = bridges.spanCount > 0 ? bridgeAwareHeight : rawTerrainHeight;
     extraLandmarks.rebuildForOrigin(terrain.origin);
+    cityLife.rebuildForOrigin(terrain.origin);
   }
 
   function update(dt, focusPos, focusVel) {
@@ -158,6 +161,7 @@ export function createFeaturesHub({
 
     nightLights.update(dt, focusPos, time.state, vehicles);
     extraLandmarks.update(dt);
+    cityLife.update(dt);
     skyRings.update(dt, focusPos);
     streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
     radio.update(dt);
@@ -200,6 +204,7 @@ export function createFeaturesHub({
     skyRings,
     bridges,
     extraLandmarks,
+    cityLife,
     nightLights,
     streetProps,
     phone,

@@ -1,0 +1,265 @@
+// Lagos Life & PH Life (Port Harcourt Life) — Authentic City Districts,
+// Real-GPS Iconic Venues, and Authored 3D Landmark Hubs.
+//
+// Zero new materials: reuses getCachedToonMaterial(...) so materialCount stays <= 28.
+
+import * as THREE from 'three';
+import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
+import { latLngToLocal } from './geo.mjs';
+
+export const LAGOS_LIFE_VENUES = Object.freeze([
+  { id: 'amala-shitta', city: 'lagos', name: 'Amala Shitta', district: 'Surulere (Mainland)', category: 'Food', lat: 6.4972, lng: 3.3568, style: 'canopy', reply: 'Hot amala, ewedu & gbegiri at Amala Shitta, Surulere — energy fully restored!' },
+  { id: 'new-afrika-shrine', city: 'lagos', name: 'New Afrika Shrine', district: 'Ikeja (Mainland)', category: 'Nightlife', lat: 6.6184, lng: 3.3596, style: 'hall', reply: 'Afrobeat horns blasting at the New Afrika Shrine, Ikeja — Lagos never sleeps!' },
+  { id: 'computer-village', city: 'lagos', name: 'Computer Village', district: 'Ikeja (Mainland)', category: 'Market', lat: 6.5947, lng: 3.3418, style: 'market', reply: 'Browsing phones, laptops & gadgets in Computer Village, Otigba Street!' },
+  { id: 'cchub-yaba', city: 'lagos', name: 'CcHub (Co-Creation Hub)', district: 'Yaba (Mainland)', category: 'Tech', lat: 6.5095, lng: 3.3711, style: 'tower', reply: 'Shipping code & pitching startups at CcHub, Silicon Lagoon Yaba!' },
+  { id: 'oga-sunday-viewing', city: 'lagos', name: 'Oga Sunday Viewing Centre', district: 'Surulere (Mainland)', category: 'Leisure', lat: 6.5025, lng: 3.3612, style: 'canopy', reply: 'Packed matchday crowd roaring at Oga Sunday Viewing Centre, Surulere!' },
+  { id: 'balogun-market', city: 'lagos', name: 'Balogun Market', district: 'Lagos Island', category: 'Market', lat: 6.4549, lng: 3.3886, style: 'market', reply: 'Bustling fabrics, trade & hustle across Balogun Market, Lagos Island!' },
+  { id: 'marina-towers', city: 'lagos', name: 'Marina Corporate Towers', district: 'Marina CBD (Island)', category: 'Work', lat: 6.4478, lng: 3.3942, style: 'tower', reply: 'High-rise finance & ocean views along Marina CBD!' },
+  { id: 'lagos-central-mosque', city: 'lagos', name: 'Lagos Central Mosque', district: 'Lagos Island', category: 'Civic', lat: 6.4567, lng: 3.3897, style: 'dome', reply: 'Peaceful reflection beneath the golden domes of Lagos Central Mosque.' },
+  { id: 'quilox-vi', city: 'lagos', name: 'Quilox Nightclub', district: 'Victoria Island', category: 'Nightlife', lat: 6.4316, lng: 3.4342, style: 'hall', reply: 'VIP lights & Afrobeats DJ set spinning at Quilox, Ozumba Mbadiwe VI!' },
+  { id: 'eko-hotels', city: 'lagos', name: 'Eko Hotels & Suites', district: 'Victoria Island', category: 'Leisure', lat: 6.4258, lng: 3.4304, style: 'tower', reply: 'Oceanfront breeze & luxury skyline views at Eko Hotels & Suites, VI!' },
+  { id: 'ifitness-ikoyi', city: 'lagos', name: 'i-Fitness & Ikoyi Golf Club', district: 'Ikoyi (Island)', category: 'Fitness', lat: 6.4518, lng: 3.4355, style: 'park', reply: 'Morning workout & green fairways at Ikoyi Club!' },
+  { id: 'the-palms-lekki', city: 'lagos', name: 'The Palms Shopping Mall', district: 'Lekki (Island)', category: 'Shopping', lat: 6.4359, lng: 3.4513, style: 'hall', reply: 'Shopping, cinema & coffee runs at The Palms Mall, Lekki!' },
+  { id: 'lekki-billboard-row', city: 'lagos', name: 'Lekki Billboard Row', district: 'Lekki Phase 1', category: 'Business', lat: 6.4426, lng: 3.4728, style: 'billboard', reply: 'Prime Lekki-Epe Expressway billboard corridor glowing over traffic!' },
+  { id: 'elegushi-beach', city: 'lagos', name: 'Elegushi Royal Beach', district: 'Lekki Waterfront', category: 'Beach', lat: 6.4214, lng: 3.4892, style: 'jetty', reply: 'Atlantic waves, suya grills & beach music at Elegushi Royal Beach!' },
+  { id: 'tarkwa-bay', city: 'lagos', name: 'Tarkwa Bay Waterfront', district: 'Lagos Harbour', category: 'Beach', lat: 6.4018, lng: 3.3958, style: 'jetty', reply: 'Sheltered turquoise bay & surfboard waves at Tarkwa Bay!' },
+  { id: 'mma-airport', city: 'lagos', name: 'Murtala Muhammed Airport', district: 'Ikeja Transit Hub', category: 'Transit', lat: 6.5774, lng: 3.3212, style: 'airport', reply: 'Cleared for takeoff! Open Phone (N) to hop straight to Port Harcourt Airport.' }
+]);
+
+export const PH_LIFE_VENUES = Object.freeze([
+  { id: 'ph-pleasure-park', city: 'ph', name: 'Port Harcourt Pleasure Park', district: 'Rumuola / Aba Road', category: 'Leisure', lat: 4.8327, lng: 7.0185, style: 'pleasure-park', reply: 'Climbing tower, lake pedal boats & Kada Cinema at PH Pleasure Park!' },
+  { id: 'mama-ibiba-bole', city: 'ph', name: "Mama Ibiba's Bole Spot", district: 'Rumuokoro', category: 'Food', lat: 4.8672, lng: 6.9992, style: 'canopy', reply: 'Smoky roasted plantain (Bole), grilled fish & pepper sauce at Rumuokoro!' },
+  { id: 'mile-one-market', city: 'ph', name: 'Mile One Market & Flyover', district: 'Diobu / Mile 1', category: 'Market', lat: 4.7918, lng: 6.9996, style: 'market', reply: 'Vibrant trading stalls beneath the iconic Mile One Flyover, Diobu!' },
+  { id: 'garrison-flyover', city: 'ph', name: 'Garrison Junction & Flyover', district: 'Garrison / Aba Rd', category: 'Transit', lat: 4.8058, lng: 7.0079, style: 'billboard', reply: 'Heart of Aba Road — Garrison Flyover connecting Old Township to GRA!' },
+  { id: 'playhouse-gra', city: 'ph', name: 'Playhouse (King Perekule)', district: 'New GRA Phase 2', category: 'Nightlife', lat: 4.8195, lng: 6.9964, style: 'hall', reply: 'VIP tables, Afrobeats & Garden City nightlife at Playhouse, New GRA!' },
+  { id: 'orange-room-gra', city: 'ph', name: 'Orange Room Lounge', district: 'New GRA', category: 'Nightlife', lat: 4.8242, lng: 6.9918, style: 'hall', reply: 'Smooth sunset cocktails & live grooves at Orange Room Lounge, PH!' },
+  { id: 'stadium-road-hub', city: 'ph', name: 'Stadium Road Commercial Strip', district: 'Stadium Road', category: 'Business', lat: 4.8286, lng: 7.0112, style: 'tower', reply: 'Bustling cafés, banks & city energy along Stadium Road, Port Harcourt!' },
+  { id: 'brick-house-gra', city: 'ph', name: 'Rivers State Brick House', district: 'Old GRA', category: 'Civic', lat: 4.7834, lng: 7.0124, style: 'dome', reply: 'Historic Rivers State Government House ("Brick House") in tree-lined Old GRA.' },
+  { id: 'ph-golf-club', city: 'ph', name: 'Port Harcourt Golf Club', district: 'Old GRA (Forces Ave)', category: 'Leisure', lat: 4.7875, lng: 7.0172, style: 'park', reply: 'Lush 18-hole fairways along Forces Avenue, Old GRA!' },
+  { id: 'corpus-christi-dline', city: 'ph', name: 'Corpus Christi Cathedral', district: 'D-Line', category: 'Civic', lat: 4.8024, lng: 7.0038, style: 'dome', reply: 'Graceful sanctuary & community landmark in the heart of D-Line.' },
+  { id: 'isaac-boro-park', city: 'ph', name: 'Isaac Boro Park', district: 'Old Township', category: 'Leisure', lat: 4.7822, lng: 7.0056, style: 'park', reply: 'Standing by the historic monument in Isaac Boro Park, Old Township!' },
+  { id: 'creek-road-market', city: 'ph', name: 'Creek Road Market', district: 'Old Township', category: 'Market', lat: 4.7625, lng: 7.0195, style: 'market', reply: 'Fresh Niger Delta seafood, periwinkles & spices at Creek Road Market!' },
+  { id: 'abonnema-wharf', city: 'ph', name: 'Abonnema Wharf', district: 'Waterside', category: 'Waterfront', lat: 4.7695, lng: 6.9958, style: 'jetty', reply: 'River canoes & cool Delta breeze along Abonnema Wharf!' },
+  { id: 'bonny-jetty', city: 'ph', name: 'Bonny Jetty & Nembe Waterside', district: 'Waterside', category: 'Waterfront', lat: 4.7568, lng: 7.0226, style: 'jetty', reply: 'Speedboats boarding for Bonny Island at Nembe Waterside Jetty!' },
+  { id: 'ph-refinery', city: 'ph', name: 'Port Harcourt Refinery', district: 'Alesa-Eleme', category: 'Work', lat: 4.7732, lng: 7.0998, style: 'tower', reply: 'Industrial energy hub of Rivers State at Alesa-Eleme!' },
+  { id: 'ph-airport', city: 'ph', name: 'Port Harcourt Int\'l Airport', district: 'Omagwa Transit Hub', category: 'Transit', lat: 5.0155, lng: 6.9496, style: 'airport', reply: 'Garden City runway ready! Open Phone (N) to fly back to Lagos MMA.' }
+]);
+
+export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES]);
+
+export const PORT_HARCOURT_DISTRICTS = Object.freeze([
+  { id: 'ph-old-gra', name: 'Old GRA · Port Harcourt', lat: 4.785, lng: 7.014, radiusKm: 1.8 },
+  { id: 'ph-new-gra', name: 'New GRA · Port Harcourt', lat: 4.821, lng: 6.994, radiusKm: 2.2 },
+  { id: 'ph-dline', name: 'D-Line · Port Harcourt', lat: 4.803, lng: 7.004, radiusKm: 1.4 },
+  { id: 'ph-diobu', name: 'Diobu / Mile 1 · PH', lat: 4.792, lng: 6.998, radiusKm: 1.6 },
+  { id: 'ph-garrison', name: 'Garrison · Aba Road PH', lat: 4.807, lng: 7.010, radiusKm: 1.5 },
+  { id: 'ph-rumuola', name: 'Rumuola · Pleasure Park PH', lat: 4.833, lng: 7.018, radiusKm: 1.9 },
+  { id: 'ph-stadium', name: 'Stadium Road · PH', lat: 4.828, lng: 7.010, radiusKm: 1.5 },
+  { id: 'ph-rumuokoro', name: 'Rumuokoro · Port Harcourt', lat: 4.867, lng: 6.999, radiusKm: 2.4 },
+  { id: 'ph-township', name: 'Old Township & Waterside · PH', lat: 4.764, lng: 7.016, radiusKm: 2.2 },
+  { id: 'ph-eleme', name: 'Alesa-Eleme · Port Harcourt', lat: 4.775, lng: 7.100, radiusKm: 3.0 },
+  { id: 'ph-omagwa', name: 'Omagwa Airport · PH', lat: 5.015, lng: 6.950, radiusKm: 3.2 }
+]);
+
+export function detectPortHarcourtDistrict(lat, lng) {
+  if (lat < 4.65 || lat > 5.12 || lng < 6.82 || lng > 7.22) return null;
+  let best = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < PORT_HARCOURT_DISTRICTS.length; i++) {
+    const d = PORT_HARCOURT_DISTRICTS[i];
+    const km = Math.hypot((lat - d.lat) * 111.0, (lng - d.lng) * 110.5);
+    if (km <= d.radiusKm && km < bestDist) {
+      bestDist = km;
+      best = d;
+    }
+  }
+  return best || { id: 'ph-metro', name: 'Port Harcourt (Garden City)' };
+}
+
+export function createCityLifeVenues({ scene, terrain }) {
+  const group = new THREE.Group();
+  group.name = 'CityLifeVenues';
+  scene.add(group);
+
+  // Reuse existing cached material keys -> 0 new materials!
+  const goldMat = getCachedToonMaterial('danfoYellow', { color: PALETTE.goldAccent });
+  const greenMat = getCachedToonMaterial('propSign', { color: 0x0e7c47 });
+  const concreteMat = getCachedToonMaterial('concrete', { color: PALETTE.concrete });
+  const blueMat = getCachedToonMaterial('roofPaint', { color: PALETTE.roofPaint });
+  const roofMat = getCachedToonMaterial('zumaHero', { color: PALETTE.roofRust });
+
+  let built = [];
+  let activeVenues = [];
+  const _pt = { x: 0, z: 0 };
+  const _promptObj = { id: '', prompt: '', reply: '' };
+
+  function clear() {
+    for (const m of built) {
+      group.remove(m);
+      m.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    }
+    built = [];
+    activeVenues = [];
+  }
+
+  function buildVenueMesh(venue, x, y, z) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+
+    if (venue.style === 'pleasure-park') {
+      // Port Harcourt Pleasure Park: Climbing Tower + Cinema Dome + Lake Pavilion
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.2, 26, 6), goldMat);
+      tower.position.set(0, 13, 0);
+      g.add(tower);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(9.5, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), blueMat);
+      dome.position.set(18, 0, -10);
+      g.add(dome);
+      const pav = new THREE.Mesh(new THREE.ConeGeometry(8.5, 4.5, 8), greenMat);
+      pav.position.set(-15, 6.2, 8);
+      g.add(pav);
+    } else if (venue.style === 'canopy') {
+      // Warm Nigerian Bole / Amala food canopy with glowing trim
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.7, 7.5), roofMat);
+      roof.position.y = 4.2;
+      g.add(roof);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.3, 0.5), goldMat);
+      sign.position.set(0, 5.2, 3.8);
+      g.add(sign);
+      for (const px of [-4.8, 4.8]) {
+        for (const pz of [-3.2, 3.2]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 4.2, 0.35), concreteMat);
+          post.position.set(px, 2.1, pz);
+          g.add(post);
+        }
+      }
+    } else if (venue.style === 'market') {
+      // Bustling Nigerian market arcade (Balogun, Computer Village, Mile 1, Creek Road)
+      for (let i = -1; i <= 1; i++) {
+        const stall = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.6, 5.2), i === 0 ? goldMat : concreteMat);
+        stall.position.set(i * 8.2, 1.8, 0);
+        g.add(stall);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.5, 6.0), i === 0 ? greenMat : roofMat);
+        cap.position.set(i * 8.2, 3.85, 0);
+        g.add(cap);
+      }
+    } else if (venue.style === 'jetty') {
+      // Waterfront pier & moored Delta/Lagos speedboat shelter
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.2, 24), concreteMat);
+      pier.position.set(0, 0.6, 0);
+      g.add(pier);
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.9, 2.2), blueMat);
+      arch.position.set(0, 5.4, -10);
+      g.add(arch);
+    } else if (venue.style === 'billboard') {
+      // Iconic Lekki Billboard Row / Garrison Flyover gantry
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.75, 14, 6), concreteMat);
+      pole.position.y = 7;
+      g.add(pole);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(16, 6.5, 0.9), goldMat);
+      board.position.y = 14.5;
+      g.add(board);
+    } else if (venue.style === 'dome') {
+      // Civic / Cathedral / Brick House landmark
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(18, 9, 14), concreteMat);
+      hall.position.y = 4.5;
+      g.add(hall);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(6.5, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), goldMat);
+      dome.position.y = 9.0;
+      g.add(dome);
+    } else if (venue.style === 'airport') {
+      // Airport control tower & terminal canopy
+      const term = new THREE.Mesh(new THREE.BoxGeometry(28, 7.5, 14), concreteMat);
+      term.position.y = 3.75;
+      g.add(term);
+      const ctrl = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.2, 24, 8), blueMat);
+      ctrl.position.set(18, 12, -4);
+      g.add(ctrl);
+      const cab = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 2.6, 3.5, 8), goldMat);
+      cab.position.set(18, 25, -4);
+      g.add(cab);
+    } else if (venue.style === 'tower') {
+      // Modern Nigerian glass/concrete hub (CcHub, Eko Hotels, Marina, Stadium Rd)
+      const body = new THREE.Mesh(new THREE.BoxGeometry(14, 26, 12), blueMat);
+      body.position.y = 13;
+      g.add(body);
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(15, 1.8, 13), goldMat);
+      crown.position.y = 26.5;
+      g.add(crown);
+    } else {
+      // Nightlife / Hall / Park pavilion (New Afrika Shrine, Quilox, Playhouse, Palms, Golf Club)
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(16, 7.5, 12), venue.style === 'park' ? greenMat : blueMat);
+      hall.position.y = 3.75;
+      g.add(hall);
+      const marquee = new THREE.Mesh(new THREE.BoxGeometry(14, 1.5, 0.6), goldMat);
+      marquee.position.set(0, 6.2, 6.2);
+      g.add(marquee);
+    }
+
+    // Floating golden venue beacon diamond overhead so players spot Lagos/PH Life venues from the sky
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), goldMat);
+    beacon.position.y = venue.style === 'tower' || venue.style === 'pleasure-park' ? 32 : 13;
+    beacon.userData.isBeacon = true;
+    g.add(beacon);
+
+    return g;
+  }
+
+  function rebuildForOrigin(origin) {
+    clear();
+    if (!terrain.realMode || !origin) return;
+
+    for (let i = 0; i < ALL_CITY_LIFE_VENUES.length; i++) {
+      const v = ALL_CITY_LIFE_VENUES[i];
+      latLngToLocal(v.lat, v.lng, origin, _pt);
+      if (Math.hypot(_pt.x, _pt.z) > 22000) continue;
+      const y = terrain.height(_pt.x, _pt.z);
+      const mesh = buildVenueMesh(v, _pt.x, y, _pt.z);
+      group.add(mesh);
+      built.push(mesh);
+      activeVenues.push({ venue: v, x: _pt.x, y, z: _pt.z, mesh });
+    }
+  }
+
+  let phase = 0;
+  function update(dt) {
+    if (activeVenues.length === 0) return;
+    phase += dt;
+    for (let i = 0; i < activeVenues.length; i++) {
+      const m = activeVenues[i].mesh;
+      const last = m.children[m.children.length - 1];
+      if (last && last.userData.isBeacon) {
+        last.rotation.y = phase * 1.4 + i;
+      }
+    }
+  }
+
+  function findNearestInteractable(pos) {
+    let best = null;
+    let bestDist = 26;
+    for (let i = 0; i < activeVenues.length; i++) {
+      const av = activeVenues[i];
+      const d = Math.hypot(pos.x - av.x, pos.z - av.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = av;
+      }
+    }
+    if (!best) return null;
+    _promptObj.id = best.venue.id;
+    _promptObj.prompt = `Press E · Visit ${best.venue.name} (${best.venue.category})`;
+    _promptObj.reply = best.venue.reply;
+    return _promptObj;
+  }
+
+  return {
+    group,
+    rebuildForOrigin,
+    update,
+    findNearestInteractable,
+    get activeCount() { return activeVenues.length; },
+    dispose() {
+      clear();
+      scene.remove(group);
+    }
+  };
+}

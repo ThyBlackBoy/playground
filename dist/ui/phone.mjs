@@ -7,6 +7,8 @@
 //   3. Bookmarks (save current GPS spot + 1-click Sky-Drop, stored in IndexedDB)
 //   4. Rings & Photos (launch Sky-Ring Time Trial + view Photo Mode gallery)
 
+import { LAGOS_LIFE_VENUES, PH_LIFE_VENUES } from '../world/city-life-venues.mjs';
+
 export function createNaijaPhone({
   radio,
   wardrobe,
@@ -18,7 +20,8 @@ export function createNaijaPhone({
   onToast
 }) {
   let open = false;
-  let activeTab = 'radio';
+  let activeTab = 'cities';
+  let activeCity = 'lagos';
   const gallery = [];
 
   // Inject compact Phone button + drawer directly so index.html stays super clean
@@ -99,6 +102,7 @@ export function createNaijaPhone({
     const tabs = document.createElement('div');
     tabs.className = 'np-tabs';
     for (const [id, label] of [
+      ['cities', '🏙️ Life'],
       ['radio', '🎵 Radio'],
       ['wardrobe', '👕 Fits'],
       ['bookmarks', '📍 Spots'],
@@ -115,7 +119,30 @@ export function createNaijaPhone({
     const body = document.createElement('div');
     body.className = 'np-body';
 
-    if (activeTab === 'radio') {
+    if (activeTab === 'cities') {
+      const cityBar = document.createElement('div');
+      cityBar.className = 'np-row';
+      for (const [cid, label] of [['lagos', '🌆 Lagos Life (16)'], ['ph', '🌴 PH Life (16)']]) {
+        const b = document.createElement('button');
+        b.className = 'np-tab' + (activeCity === cid ? ' active' : '');
+        b.textContent = label;
+        b.onclick = () => { activeCity = cid; render(); };
+        cityBar.appendChild(b);
+      }
+      body.appendChild(cityBar);
+
+      const list = activeCity === 'ph' ? PH_LIFE_VENUES : LAGOS_LIFE_VENUES;
+      for (const v of list) {
+        const b = document.createElement('button');
+        b.className = 'np-item';
+        b.innerHTML = `<span>${v.name}<span class="np-sub">${v.district} · ${v.category}</span></span><span>🪂 Go</span>`;
+        b.onclick = () => {
+          setOpen(false);
+          if (onTeleportBookmark) onTeleportBookmark({ name: v.name, lat: v.lat, lng: v.lng });
+        };
+        body.appendChild(b);
+      }
+    } else if (activeTab === 'radio') {
       for (const st of radio.stations) {
         const b = document.createElement('button');
         b.className = 'np-item' + (radio.stationId === st.id ? ' active' : '');
