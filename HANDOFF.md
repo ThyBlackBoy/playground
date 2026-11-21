@@ -5,55 +5,83 @@ Paste this whole file in as your first message. It is self-contained: you have n
 ## Where things stand
 
 - **Repository:** https://github.com/ThyBlackBoy/playground (private) — branch `main`
-- **Commit to start from:** `717db8a` — "Add design and engineering doc for the Nigeria train game"
-- **The spec:** `GAME-DESIGN.md` in the repo root, ~667 lines. **Read it fully before writing code.** It is the source of truth for engine, palette, architecture, milestones and verification.
-- **Code written so far:** none. The repo contains `GAME-DESIGN.md`, `README.md`, `.gitignore` and nothing else.
+- **Commit to start from:** `2449f2b5a3f7d06ce7b0f7d11989aadd4097577f` — "Add CLAUDE.md workspace guide for multi-agent handoff"
+- **Workspace path:** `C:\Users\HomePC\playground`. Do not use the `.gemini\antigravity\scratch\playground` path directly — it is the same folder behind a directory junction, and tools skip hidden folders so `ripgrep`/`glob` miss files there.
+- **The spec:** `GAME-DESIGN.md` (~667 lines). Source of truth for engine, palette, architecture, milestones and verification. Read it before writing code.
+- **The workspace guide:** `CLAUDE.md` — live server, budgets, the current queued task. Read it second.
+- **Code written so far:** M0 through M4.5 are built and verified. 29 ES modules under `dist/`, plus `tools/`, `tests/` and vendored assets.
 
-The previous tool stopped after producing the design document. Its job is not done — the first milestone has not started. Do not re-plan, do not re-audit, do not rewrite the design doc. Start building.
+## What is already working
 
-## Your task: M0
+- **M0 — Skeleton.** Renderer, deterministic heightfield terrain, sky, toon/rim material factory, sun rig with shadow texel snapping, budget HUD, verify harness.
+- **M1 — The body.** Retargeted mocap clips (8), locomotion blend tree, foot pinning and two-bone IK, third-person camera with the five feel feedbacks.
+- **M2 — First person + one street.** TP/FP 0.35 s camera blend, 3-worker cell pool, Ikeja OSM street, 224 instanced props.
+- **M3 — Zuma Rock.** Monolith, climbable shoulder trail, Suleja village, Abuja skyline, 3.4 km horizon skirt.
+- **M4 — Wheels.** Raycast-suspension vehicle base, Danfo, Keke Napep, chase cam, per-surface grip, safe-door exit.
+- **M4.5 — Open world map.** Full 36-state + FCT MapLibre overview map, live AWS Terrarium DEM and OpenFreeMap MVT 3D tile streaming, sky-drop freefall, wingsuit and parachute.
+- **Beyond the milestone table:** real-Nigeria map foundation, textured facades and 3D clouds and wind-swayed grass, ground-to-air Power-Boost Flight.
 
-M0 is defined in `GAME-DESIGN.md` §17 and expanded in §20. Concretely:
+**Next milestone in the spec:** M5 — Life & sound (`GAME-DESIGN.md` §17).
 
-1. Create the project skeleton in `dist/` and `tools/` per the repo layout in §14.
-2. Write `core/renderer.mjs`, `core/time.mjs`, `core/input.mjs`, `core/debug.mjs`.
-3. Write `world/terrain.mjs` — a deterministically seeded heightfield. No `Math.random()` outside a seeded PRNG.
-4. Write `world/sky.mjs` with the light rig from §5.2.
-5. Stand up the toon/rim material factory (§5.3) and the sun rig **with texel snapping** (§4.4 — non-negotiable, it is what stops shadow shimmer).
-6. Add the `npm run verify` harness (§15) and get a green first run.
-7. Serve it, then commit.
+## Your task: the polish pass queued in `CLAUDE.md` §4
 
-**M0 is done when:** you can stand on a hill at golden hour at 60 fps, and `npm run verify` is green.
+Do these five in order, then M5. Each is scoped to named files — read them before editing.
+
+1. **Orbital map ↔ 3D sky-dive camera transition** (`dist/camera/rig.mjs`, `dist/main.mjs`) — smooth ~1.2 s dive from ~1,200 m orbital altitude through the cumulus deck, settling behind the character on drop or flight from the map.
+2. **Live Nigeria geocoder search bar** (`dist/index.html`, `dist/ui/map.mjs`) — search input in `.map-top-bar` matching all 37 `NIGERIA_STATES` and 18 `NIGERIA_PLACES`, plus live Nominatim (`https://nominatim.openstreetmap.org/search?format=json&countrycodes=ng&q=...`), so any street, town, university or village can be searched and flown or dropped to.
+3. **3×3 look-ahead tile streamer** (`dist/world/live-tiles.mjs`) — in `update(dt, playerPos, playerVel)`, stream the 3×3 `z14` grid around and ahead of the moving player, prune tiles more than 3 tile units away, so 84 m/s Power-Boost Flight crosses a city non-stop.
+4. **3D sky-pillar waypoint beacon, glowing ground route ribbon, live GPS pill** (`dist/ui/hud.mjs`, `dist/main.mjs`) — when `onNavigate(waypoint)` fires from the map, render a tall golden translucent sky-pillar and a ground chevron line in 3D, plus a live GPS state/location pill on the HUD.
+5. **Cloud-deck mist, wingtip contrails, low-altitude wake** (`dist/char/aerial.mjs`) — mist overlay at 220–450 m cloud altitude, hand/foot contrails during Sonic Power Boost (`Shift`), surface spray or dust wake skimming below 4 m AGL.
 
 ## Rules that are not optional
 
-- **ES modules, no bundler, no dependencies except `three`.** (§16)
-- **No file over 700 lines.** If it grows, split it.
-- Every module exports `create...()` returning `{ update(dt), dispose() }`.
-- No allocation in the frame loop — pre-allocate, reuse, `_tmp` scratch objects.
-- Frame-rate independent springs only: `1 - Math.exp(-k * dt)`, never `1 - k * dt`.
-- Deterministic worldgen — seeded PRNG only.
+- **Pure ES modules, no bundler.** Only runtime dependency is `three` `0.187.0`, mapped via `/vendor/three/`. MapLibre is vendored statically in `dist/assets/map/`.
+- **No file over 700 lines.** Split cleanly when one grows.
+- **Zero heap allocation in the frame loop.** Pre-allocate scratch objects and vectors at module scope.
+- **Frame-rate independent springs only:** `1 - Math.exp(-k * dt)`, never `1 - k * dt`.
+- **Deterministic worldgen** — seeded `mulberry32` / `hash3` only. Never `Math.random()` in world or prop generation.
+- **Sun rig keeps texel snapping** (`GAME-DESIGN.md` §4.4). It is what stops shadow shimmer. Do not remove it.
 - Comment *why*, not what. Named constants at the top of each file.
+
+## The live server
+
+Already running at **`http://127.0.0.1:8801`** (`node serve.mjs`). Do not start a second server on port 8801. `tests/verify.mjs` spins up its own ephemeral server when it needs one.
+
+On Windows PowerShell chain commands with `;`, not `&&`.
 
 ## Verification is the gate, not the claim
 
-A milestone counts as done only when `npm run verify` is green (§15). It asserts, headless via Playwright:
+Run before every commit:
 
-1. No console errors on boot and after 60 s of simulated input.
-2. Budget: draw calls ≤ 350, triangles ≤ 1.8 M, JS frame ≤ 4 ms (95th percentile over 300 frames).
-3. Locomotion: travel within ±6% of `speed × time` (catches foot slide).
-4. Streaming: walking 400 m fires ≤ 1 long task over 50 ms.
-5. Determinism: rebuild cell `("12,-4")` twice → identical vertex count and hash.
-6. Camera: never inside geometry over a 300 m scripted path.
-7. Save/load round-trips byte-identical.
-8. Screenshot diff: 6 canonical viewpoints, < 2% pixel delta from baseline.
+```powershell
+npm run verify
+```
 
-At M0 only 1, 2, 5 and 8 are reachable. Stub 3, 4, 6, 7 as failing tests you fix when their milestone lands — do not fake them green.
+Current state — **7/7 reachable checks PASS**:
+
+| # | Check | Result |
+|---|---|---|
+| 1 | No console errors on boot + 60 s simulated input | PASS — 0 errors, moved 151.5 m |
+| 2 | Frame budget & shadow texel snap (300 frames) | PASS — draws 38/350, tris 147,012/1.8 M, jsP95 0.4 ms/4.0 ms, materials 21/28, texel 0.04102 m |
+| 3 | Locomotion mocap speed-match (±6% stride) | PASS — walk 100.0%, run 100.0%, 8 clips |
+| 4 | Streaming, M2 street, M3 Zuma, M4 wheels, sky-drop | PASS — walk 400.1 m (0 long tasks), danfo 159 m, skyDrop 340 m → swoop, landed |
+| 5 | Determinism, cell `("12,-4")` rebuild | PASS — verts 1089, tris 2048, hash `229dba89` |
+| 6 | Camera spherecast collision, 300 m path | PASS — minClearance 0.38 m ≥ 0.33 m |
+| 7 | IndexedDB save/load round-trip | **STUB_FAIL — by design, lands at M8** |
+| 8 | Screenshot diff, 6 canonical viewpoints | PASS — maxDelta 1.52% |
+
+Check #7 stays stubbed failing until M8. Do not fake it green.
+
+If an intentional visual change pushes check #8 past 2%, re-baseline and re-verify:
+
+```powershell
+$env:UPDATE_BASELINES="1"; node tests/verify.mjs; Remove-Item Env:UPDATE_BASELINES; npm run verify
+```
 
 ## How to finish a turn
 
 - Commit at every green `verify`. Each milestone is independently shippable.
-- Push to `origin/main`. Never force-push. Never commit credentials, `node_modules`, raw data caches, or local screenshots.
+- Push to `origin/main`. Never force-push. Never commit credentials, `node_modules`, raw data caches or local screenshots.
 - Commit message body quotes the actual `verify` output. A green commit with no output pasted in is not verified.
 - After pushing, report the commit hash and a one-line statement of what visibly changed.
 - Keep changes small enough to check. Long files with no checkpoint are how the last project got stuck.
@@ -61,23 +89,10 @@ At M0 only 1, 2, 5 and 8 are reachable. Stub 3, 4, 6, 7 as failing tests you fix
 ## Do not
 
 - Do not rewrite `GAME-DESIGN.md`.
-- Do not build M1 or later content before M0 is green.
-- Do not add a bundler, a physics engine, or a React layer. §3 and §19 explain why.
-- Do not copy Great Big World's assets, style, or gear. Take its ambition, not its work. Everything placed is Nigerian and modelled from references.
-
-## After M0
-
-M1 is "The body" (§17): retargeted mocap, Idle/Walk/Run/Turn×2/Jump×3, blend tree, foot pinning and IK, third-person camera with all five feel feedbacks. M1 is done when walking in a circle for 30 s is *pleasant* and verify check #3 passes with no foot slide.
-
-Full milestone table M0–M8 is in §17. M8 onward is stacking content, not new systems.
-
-## Blockers
-
-Nothing blocks M0. Decisions still open, which you can make defaults on and confirm later (§19):
-
-1. **Clip set** — 20 mocap clips, or start with 8 and grow. Default: start with 8.
-2. **Landmark order** — default Zuma → Olumo → Lekki bridge → Third Mainland.
-3. **Feel over fidelity** — arcade vehicles, stylised foliage, no physics engine. Default: keep arcade.
+- Do not start M5 before the five queued polish items are done.
+- Do not add a bundler, a physics engine, or a React layer. `GAME-DESIGN.md` §3 and §19 explain why.
+- Do not copy Great Big World's assets, style or gear. Take its ambition, not its work. Everything placed is Nigerian and modelled from references.
+- Do not remove or weaken a passing verify check to make a change land.
 
 ---
-_Handed off from `commit 717db8a`. Spec: `GAME-DESIGN.md`._
+_Handed off from `commit 2449f2b`. Spec: `GAME-DESIGN.md`. Workspace guide: `CLAUDE.md`._
