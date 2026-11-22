@@ -518,15 +518,16 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
         }
         if (dropBtn) { dropBtn.disabled = false; dropBtn.style.opacity = '1'; }
         const st = (hitIso && NIGERIA_STATES.find((s) => s.iso === hitIso)) || findNearestState(lat, lng);
+        const snapCapital = map.getZoom() < 9.0;
         selectTarget({
-          id: 'custom',
+          id: snapCapital ? st.id : 'custom',
           iso: st.iso,
-          name: `${st.name} State · Live Drop Zone`,
+          name: snapCapital ? `${st.name} (${st.capital})` : `${st.name} State · Live Drop Zone`,
           region: `${st.zone} · Capital: ${st.capital}`,
-          lat,
-          lng,
+          lat: snapCapital ? st.lat : lat,
+          lng: snapCapital ? st.lng : lng,
           dropAlt: 340
-        }, false);
+        }, snapCapital);
       });
 
       map.on('error', () => {

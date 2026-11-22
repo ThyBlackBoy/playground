@@ -77,7 +77,7 @@ export const NIGERIA_STATES = Object.freeze([
   { id: 'state-kebbi', iso: 'NG-KE', name: 'Kebbi', capital: 'Birnin Kebbi', zone: 'North-West', lat: 12.4539, lng: 4.1975 },
   { id: 'state-kogi', iso: 'NG-KO', name: 'Kogi', capital: 'Lokoja', zone: 'North-Central', lat: 7.8023, lng: 6.7333 },
   { id: 'state-kwara', iso: 'NG-KW', name: 'Kwara', capital: 'Ilorin', zone: 'North-Central', lat: 8.4966, lng: 4.5421 },
-  { id: 'state-lagos', iso: 'NG-LA', name: 'Lagos', capital: 'Ikeja', zone: 'South-West', lat: 6.5244, lng: 3.3792 },
+  { id: 'state-lagos', iso: 'NG-LA', name: 'Lagos', capital: 'Ikeja · Marina CBD', zone: 'South-West', lat: 6.4531, lng: 3.3895 },
   { id: 'state-nasarawa', iso: 'NG-NA', name: 'Nasarawa', capital: 'Lafia', zone: 'North-Central', lat: 8.5060, lng: 8.5227 },
   { id: 'state-niger', iso: 'NG-NI', name: 'Niger', capital: 'Minna', zone: 'North-Central', lat: 9.6139, lng: 6.5569 },
   { id: 'state-ogun', iso: 'NG-OG', name: 'Ogun', capital: 'Abeokuta', zone: 'South-West', lat: 7.1557, lng: 3.3451 },

@@ -300,7 +300,7 @@ function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }
   lagoonBoat.root.position.set(-14, terrain.height(-14, 14), 14);
 
   loco.root.visible = true;
-  aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: 0 });
+  aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: 0, gentle: true });
   camRig.setMode('TP', true);
   sky.update(0, time.state, loco.root.position);
   camRig.snapOrbitalIntro(loco.root.position, aerial.state);

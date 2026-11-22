@@ -344,7 +344,7 @@ export function createAerialController({ scene, loco, terrain }) {
     return true;
   }
 
-  function startSkyDrop({ x, z, altitude = SKY_DROP_ALTITUDE, yaw = 0 }) {
+  function startSkyDrop({ x, z, altitude = SKY_DROP_ALTITUDE, yaw = 0, gentle = false }) {
     const groundY = terrain.height(x, z);
     loco.root.position.set(x, groundY + altitude, z);
     loco.root.rotation.set(0, yaw, 0);
@@ -356,9 +356,10 @@ export function createAerialController({ scene, loco, terrain }) {
     state.yaw = yaw;
     state.pitch = -0.75;
     state.bank = 0;
-    state.vx = Math.sin(yaw) * 10;
+    const fwdSpd = gentle ? 1.5 : 10;
+    state.vx = Math.sin(yaw) * fwdSpd;
     state.vy = -12;
-    state.vz = Math.cos(yaw) * 10;
+    state.vz = Math.cos(yaw) * fwdSpd;
     state.airspeed = Math.hypot(state.vx, state.vy, state.vz);
     // Opening state: clean 1G, no turbulence. update() springs these toward live
     // values from bank/airspeed/weather on the very next frame.

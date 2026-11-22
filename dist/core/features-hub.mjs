@@ -23,6 +23,7 @@ import { createExtraNigerianLandmarks } from '../world/landmarks/nigeria-extra.m
 import { createCityLifeVenues } from '../world/city-life-venues.mjs';
 import { createRadio } from '../audio/radio.mjs';
 import { createNaijaPhone } from '../ui/phone.mjs';
+import { createLiveMinimap } from '../ui/minimap.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -45,6 +46,9 @@ export function createFeaturesHub({
   const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
   const cityLife = createCityLifeVenues({ scene, terrain });
   const streetProps = createStreetProps({ scene, terrain });
+  const minimap = createLiveMinimap({
+    onOpenFullMap: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }))
+  });
 
   // Swap terrain.height ONLY when real-mode bridges actually exist (zero overhead in sandbox!)
   const rawTerrainHeight = terrain.height;
@@ -201,6 +205,13 @@ export function createFeaturesHub({
     skyRings.update(dt, focusPos);
     streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
     radio.update(dt);
+    minimap.update(dt, {
+      terrain,
+      focusPos,
+      headingYaw: aerial.state.active ? aerial.state.yaw : camRig.state.yaw + Math.PI,
+      isAerial: aerial.state.active,
+      agl: aerial.state.agl || 0
+    });
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;
@@ -224,6 +235,7 @@ export function createFeaturesHub({
   function setCanonicalMode(isCanonical) {
     canonicalMode = Boolean(isCanonical);
     skyRings.setCanonicalHidden(canonicalMode);
+    minimap.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
@@ -252,6 +264,7 @@ export function createFeaturesHub({
       extraLandmarks.dispose();
       skyRings.dispose();
       streetProps.dispose();
+      minimap.dispose();
     }
   };
 }

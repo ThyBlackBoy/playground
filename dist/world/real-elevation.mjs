@@ -11,6 +11,9 @@ import { latLngToTileFrac, localToLatLng } from './geo.mjs';
 
 const DEM_ZOOM = 12;
 const DEM_TILE_SIZE = 256;
+// Primary: Mapterhorn Terrarium WebP DEM (high-res global Copernicus/Mapterhorn terrain)
+// Fallback: AWS Mapzen Terrarium PNG DEM
+const MAPTERHORN_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 const TERRARIUM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const NORMAL_EPS = 1.5;
 
@@ -60,10 +63,19 @@ export function createElevationService(fallbackTerrain) {
         tileCache.set(key, 'error');
       }
     };
+    let triedFallback = false;
     img.onerror = () => {
+      if (!triedFallback) {
+        triedFallback = true;
+        img.src = TERRARIUM_URL
+          .replace('{z}', String(DEM_ZOOM))
+          .replace('{x}', String(tx))
+          .replace('{y}', String(ty));
+        return;
+      }
       tileCache.set(key, 'error');
     };
-    img.src = TERRARIUM_URL
+    img.src = MAPTERHORN_URL
       .replace('{z}', String(DEM_ZOOM))
       .replace('{x}', String(tx))
       .replace('{y}', String(ty));
