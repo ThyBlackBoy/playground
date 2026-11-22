@@ -39,6 +39,65 @@ function loadSatelliteTexture(z, tx, ty, onLoaded) {
 }
 
 /**
+ * Builds a crisp PBR vertex-colored Mapterhorn 3D elevation terrain mesh for local z14 tiles
+ * (using the cached PBR terrainMat with groundDetail micro-texture so ground never looks like
+ * a blurry stretched JPG up close during walking, driving, or supersonic flight!).
+ */
+export function buildCrispTerrainGroundMesh({ bounds, origin, elevation, biome, terrainMat, segs = 24 }) {
+  const verts = (segs + 1) * (segs + 1);
+  const positions = new Float32Array(verts * 3);
+  const colors = new Float32Array(verts * 3);
+  const indices = new Uint16Array(segs * segs * 6);
+  const colA = new THREE.Color(biome.ground);
+  const colB = new THREE.Color(biome.grassLit);
+  const colE = new THREE.Color(biome.earth);
+  const tmp = new THREE.Color();
+
+  let p = 0;
+  for (let iz = 0; iz <= segs; iz++) {
+    const lat = bounds.north - (iz / segs) * (bounds.north - bounds.south);
+    for (let ix = 0; ix <= segs; ix++) {
+      const lng = bounds.west + (ix / segs) * (bounds.east - bounds.west);
+      const { x, z: wz } = latLngToLocal(lat, lng, origin);
+      const y = elevation.height(x, wz);
+      positions[p] = x;
+      positions[p + 1] = y;
+      positions[p + 2] = wz;
+
+      const t = Math.min(1, Math.max(0, (y + 10) / 80));
+      tmp.copy(colA).lerp(colB, t);
+      if (y > 45) tmp.lerp(colE, Math.min(0.65, (y - 45) / 140));
+      colors[p] = tmp.r;
+      colors[p + 1] = tmp.g;
+      colors[p + 2] = tmp.b;
+      p += 3;
+    }
+  }
+
+  let k = 0;
+  const row = segs + 1;
+  for (let iz = 0; iz < segs; iz++) {
+    for (let ix = 0; ix < segs; ix++) {
+      const a = iz * row + ix;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices[k++] = a; indices[k++] = c; indices[k++] = b;
+      indices[k++] = b; indices[k++] = c; indices[k++] = d;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, terrainMat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
  * Builds a UV-mapped 3D elevation ground mesh for tile (tx, ty) at zoom z and streams
  * the exact matching real-world satellite imagery tile onto it.
  */
@@ -141,8 +200,10 @@ export function createRegionalSatelliteHorizon(parentGroup) {
     lastCenterKey = '';
   }
 
-  function updateForPosition(origin, lat, lng) {
+  function updateForPosition(origin, lat, lng, groundY = 0) {
     if (!origin) return;
+    const targetY = Math.min(-3.5, groundY - 14.0);
+    horizonGroup.position.y = targetY;
     const { tx: cx, ty: cy } = latLngToTile(lat, lng, REGIONAL_ZOOM);
     const centerKey = `${cx},${cy}`;
     if (centerKey === lastCenterKey) return;
@@ -167,7 +228,7 @@ export function createRegionalSatelliteHorizon(parentGroup) {
         geo.rotateX(-Math.PI * 0.5);
         const mat = new THREE.MeshBasicMaterial({ color: 0x3b6e4c });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set((nw.x + se.x) * 0.5, -3.5, (nw.z + se.z) * 0.5);
+        mesh.position.set((nw.x + se.x) * 0.5, 0, (nw.z + se.z) * 0.5);
         mesh.receiveShadow = false;
         horizonGroup.add(mesh);
         tiles.set(key, mesh);

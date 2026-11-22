@@ -26,12 +26,13 @@ import {
   applyBuildingBoxUVs
 } from './textures.mjs';
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
-import { buildSatelliteGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
+import { buildCrispTerrainGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
 import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
 
 const MVT_ZOOM = 14;
 const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
-const MAX_BUILDINGS_PER_TILE = 1800;
+const MAX_BUILDINGS_PER_TILE = 1200;
+const MAX_BUILDINGS_SUPERSONIC = 480;
 const MAX_TREES_PER_TILE = 260;
 
 // Look-ahead streaming: the 3×3 grid chases the point the player will be at in ~26 s,
@@ -176,8 +177,9 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     const tileColliders = [];
     const roadSpots = [];
 
-    // 1. Real Satellite-Draped Ground Surface (Esri World Imagery / EOX Sentinel-2 Cloudless)
-    tileGroup.add(buildSatelliteGroundMesh({ z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome, segs: 24 }));
+    // 1. Crisp PBR Mapterhorn 3D Elevation Terrain (zero blurry stretched JPGs up close!)
+    // Layered seamlessly over the rolling 95 km × 95 km regional satellite horizon carpet.
+    tileGroup.add(buildCrispTerrainGroundMesh({ bounds, origin, elevation, biome, terrainMat, segs: 24 }));
 
     // 2. Real OSM/OpenFreeMap Buildings (district-aware Lagos glass towers, modern duplexes & regional walls)
     const bLayer = layers.building;
@@ -220,7 +222,8 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         }
       }
       candidates.sort((a, b) => a.dist - b.dist);
-      const limit = Math.min(candidates.length, MAX_BUILDINGS_PER_TILE);
+      const isSupersonic = lastFlightSpeed > 140;
+      const limit = Math.min(candidates.length, isSupersonic ? MAX_BUILDINGS_SUPERSONIC : MAX_BUILDINGS_PER_TILE);
 
       for (let i = 0; i < limit; i++) {
         const c = candidates[i];
@@ -230,8 +233,8 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         const wallHex = isGlass ? 0xffffff : wallPal[i % wallPal.length];
         const roofHex = roofPal[i % roofPal.length];
 
-        // Extrude exact real-world OpenStreetMap polygon footprint so angled & L-shaped buildings match real streets!
-        const poly = c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
+        // At supersonic speeds use ultra-fast BoxGeometry overviews (<4 ms/tile); at cruise/walk extrude exact polygons!
+        const poly = !isSupersonic && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
         if (poly) {
           if (isGlass) glassGeos.push(poly.wallGeo);
           else wallGeos.push(poly.wallGeo);
@@ -594,8 +597,10 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     }
 
     const here = localToLatLng(playerPos.x, playerPos.z, activeOrigin);
-    // Keep the rolling 95 km × 95 km real satellite imagery carpet centered on your live GPS across all 36 states!
-    regionalHorizon.updateForPosition(activeOrigin, here.lat, here.lng);
+    const localGroundY = elevation.height(playerPos.x, playerPos.z);
+    horizonBase.position.set(playerPos.x, Math.min(-6.0, localGroundY - 22.0), playerPos.z);
+    // Keep the rolling 95 km × 95 km regional satellite horizon cleanly below local terrain elevation!
+    regionalHorizon.updateForPosition(activeOrigin, here.lat, here.lng, localGroundY);
     const hereTile = latLngToTile(here.lat, here.lng, MVT_ZOOM);
     const hereKey = `${hereTile.tx},${hereTile.ty}`;
     const ahead = localToLatLng(aheadX, aheadZ, activeOrigin);
