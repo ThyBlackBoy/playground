@@ -21,10 +21,10 @@ export function createLiveMinimap({ onOpenFullMap } = {}) {
   root.id = 'gwLiveMinimap';
   root.title = 'Live GPS Minimap — Click to open World Globe (M)';
   root.style.cssText = [
-    'position:fixed;left:14px;top:52px;width:148px;height:148px;z-index:18;',
+    'position:fixed;left:14px;top:52px;width:154px;height:154px;z-index:25;',
     'border-radius:14px;overflow:hidden;border:2.5px solid rgba(255,255,255,0.92);',
     'box-shadow:0 8px 24px rgba(10,18,28,0.45);background:#cfe4f2;cursor:pointer;',
-    'pointer-events:auto;user-select:none;display:none;'
+    'pointer-events:auto;user-select:none;display:block;'
   ].join('');
 
   const canvas = document.createElement('canvas');
@@ -63,9 +63,9 @@ export function createLiveMinimap({ onOpenFullMap } = {}) {
   const tileCache = new Map(); // "z/x/y" -> HTMLImageElement | 'loading' | 'error'
   const _gps = { lat: 9.1306, lng: 7.2336 };
 
-  let visible = false;
+  let visible = true;
   let canonicalHidden = false;
-  let redrawClock = 0;
+  let lastDrawWallMs = 0;
   let lastLabel = '';
 
   function getTileImage(z, tx, ty) {
@@ -146,22 +146,27 @@ export function createLiveMinimap({ onOpenFullMap } = {}) {
   }
 
   function update(dt, { terrain, focusPos, headingYaw, isAerial, agl }) {
-    const shouldShow = !canonicalHidden && Boolean(terrain && terrain.realMode && terrain.origin);
+    const shouldShow = !canonicalHidden;
     if (shouldShow !== visible) {
       visible = shouldShow;
       root.style.display = visible ? 'block' : 'none';
     }
     if (!visible) return;
 
-    redrawClock += dt;
-    if (redrawClock < 0.08) return; // ~12.5 Hz smooth minimap updates (zero frame overhead)
-    redrawClock = 0;
+    const nowMs = performance.now();
+    if (nowMs - lastDrawWallMs < 110) return; // ~9 Hz wall-clock updates (zero simulation-loop overhead)
+    lastDrawWallMs = nowMs;
 
-    localToLatLng(focusPos.x, focusPos.z, terrain.origin, _gps);
-    const zoom = isAerial && agl > 120 ? 13 : isAerial ? 14 : 15;
-    // Camera/player forward direction in map screen space (0 = North, +PI/2 = East)
+    if (terrain && terrain.realMode && terrain.origin) {
+      localToLatLng(focusPos.x, focusPos.z, terrain.origin, _gps);
+    } else {
+      // Sandbox Zuma Rock real GPS mapping
+      localToLatLng(focusPos.x - 520, focusPos.z + 340, { lat: 9.1306, lng: 7.2336 }, _gps);
+    }
+    const zoom = isAerial && agl > 160 ? 13 : isAerial ? 14 : 16;
     const mapHeading = Math.PI - (headingYaw || 0);
-    drawMap(_gps.lat, _gps.lng, zoom, mapHeading, terrain.origin.name || 'Nigeria');
+    const label = (terrain && terrain.realMode && terrain.origin?.name) || 'Zuma Rock · Suleja';
+    drawMap(_gps.lat, _gps.lng, zoom, mapHeading, label);
   }
 
   function setCanonicalHidden(hidden) {

@@ -3,8 +3,8 @@ import { NIGERIA_BOUNDS, NIGERIA_PLACES, NIGERIA_STATES, haversineMeters, localT
 import { ensureGazetteer } from './gazetteer.mjs';
 import { createMapSearch } from './map-search.mjs';
 import { mountWorldGlobeLabels } from './world-globe.mjs';
+import { MAP_GLYPHS_URL, attachLiveOpenFreeMapLayers } from './map-layers.mjs';
 
-const PLANET_SOURCE_URL = 'https://tiles.openfreemap.org/planet';
 const FIT_PADDING = { top: 96, bottom: 162, left: 48, right: 48 };
 
 // Apple Maps-inspired soft pastel regional palette for Nigeria's 36 States + FCT
@@ -24,6 +24,7 @@ const STATE_FILL_MATCH = [
 function buildNigeriaMapStyle(statesData, worldData) {
   return {
     version: 8,
+    glyphs: MAP_GLYPHS_URL,
     projection: { type: 'globe' },
     sky: {
       'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 0.72, 7, 0]
@@ -91,98 +92,6 @@ function buildNigeriaMapStyle(statesData, worldData) {
       }
     ]
   };
-}
-
-/** Asynchronously layers live OpenFreeMap Africa/world ocean, parks, borders, Apple-style roads & 3D buildings. */
-async function attachLiveOpenFreeMapLayers(mapInstance) {
-  try {
-    const res = await fetch(PLANET_SOURCE_URL);
-    if (!res.ok) return;
-    const tj = await res.json();
-    if (!mapInstance || !mapInstance.getStyle() || mapInstance.getSource('openmaptiles')) return;
-    mapInstance.addSource('openmaptiles', {
-      type: 'vector',
-      tiles: tj.tiles,
-      minzoom: tj.minzoom || 0,
-      maxzoom: tj.maxzoom || 14
-    });
-    mapInstance.addLayer({
-      id: 'om-landcover',
-      type: 'fill',
-      source: 'openmaptiles',
-      'source-layer': 'landcover',
-      minzoom: 3,
-      paint: { 'fill-color': '#cde4c5', 'fill-opacity': 0.55 }
-    }, 'ng-state-fill');
-    mapInstance.addLayer({
-      id: 'om-park',
-      type: 'fill',
-      source: 'openmaptiles',
-      'source-layer': 'park',
-      minzoom: 5,
-      paint: { 'fill-color': '#bce0b4', 'fill-opacity': 0.65 }
-    }, 'ng-state-fill');
-    mapInstance.addLayer({
-      id: 'om-water',
-      type: 'fill',
-      source: 'openmaptiles',
-      'source-layer': 'water',
-      paint: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 2, '#3474b0', 7, '#4d92ce', 12, '#6cb2e6'] }
-    }, 'ng-state-borders');
-    mapInstance.addLayer({
-      id: 'om-waterway',
-      type: 'line',
-      source: 'openmaptiles',
-      'source-layer': 'waterway',
-      paint: { 'line-color': '#5aa3dc', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.0, 14, 4.2] }
-    }, 'ng-state-borders');
-    mapInstance.addLayer({
-      id: 'om-boundary',
-      type: 'line',
-      source: 'openmaptiles',
-      'source-layer': 'boundary',
-      filter: ['==', ['get', 'admin_level'], 2],
-      paint: { 'line-color': '#8c969c', 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.9, 6, 1.5], 'line-opacity': 0.72 }
-    }, 'ng-state-borders');
-    mapInstance.addLayer({
-      id: 'om-roads-casing',
-      type: 'line',
-      source: 'openmaptiles',
-      'source-layer': 'transportation',
-      minzoom: 8,
-      paint: {
-        'line-color': '#c7c5be',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.8, 12, 3.8, 16, 8.5]
-      }
-    }, 'ng-state-borders');
-    mapInstance.addLayer({
-      id: 'om-roads',
-      type: 'line',
-      source: 'openmaptiles',
-      'source-layer': 'transportation',
-      minzoom: 5.5,
-      paint: {
-        'line-color': ['match', ['get', 'class'], 'motorway', '#f5a623', 'trunk', '#f5a623', 'primary', '#ffd56b', 'secondary', '#fff4cc', '#ffffff'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 5.5, 0.8, 12, 2.4, 16, 6.2]
-      }
-    }, 'ng-state-borders');
-    mapInstance.addLayer({
-      id: 'gwn-3d-buildings',
-      type: 'fill-extrusion',
-      source: 'openmaptiles',
-      'source-layer': 'building',
-      minzoom: 12.2,
-      paint: {
-        'fill-extrusion-color': '#e4e2dc',
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 7],
-        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.94,
-        'fill-extrusion-vertical-gradient': true
-      }
-    });
-  } catch {
-    // Offline fallback: 3D globe & 36 states + FCT polygons remain crisp and interactive
-  }
 }
 
 export function createWorldMap({
