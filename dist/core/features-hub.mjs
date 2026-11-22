@@ -27,6 +27,7 @@ import { createRadio } from '../audio/radio.mjs';
 import { createNaijaPhone } from '../ui/phone.mjs';
 import { createLiveMinimap } from '../ui/minimap.mjs';
 import { createProfilerOverlay } from '../ui/profiler.mjs';
+import { createPhotoMode } from '../ui/photo-mode.mjs';
 import { createBuildingInterior } from '../world/building-interior.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
@@ -73,6 +74,11 @@ export function createFeaturesHub({
     onQualityChanged: (preset) => hud.showToast(`Graphics Quality: ${preset.label}`)
   });
   const interior = createBuildingInterior({ scene, loco, camRig, hud });
+  const photoMode = createPhotoMode({
+    camera: rendererCore?.camera,
+    rendererCore,
+    onToast: (msg) => hud.showToast(msg)
+  });
 
   // Swap terrain.height ONLY when real-mode bridges actually exist (zero overhead in sandbox!)
   const rawTerrainHeight = terrain.height;
@@ -273,6 +279,7 @@ export function createFeaturesHub({
     minimap.setCanonicalHidden(canonicalMode);
     profiler.setCanonicalHidden(canonicalMode);
     weatherFronts.setCanonicalHidden(canonicalMode);
+    photoMode.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
@@ -286,6 +293,7 @@ export function createFeaturesHub({
     persistence,
     quality,
     profiler,
+    photoMode,
     interior,
     radio,
     wardrobe,
@@ -307,6 +315,7 @@ export function createFeaturesHub({
       streetProps.dispose();
       minimap.dispose();
       profiler.dispose();
+      photoMode.dispose();
       interior.dispose();
     }
   };

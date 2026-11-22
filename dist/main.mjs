@@ -425,6 +425,7 @@ function stepSimulation(dt) {
     worldMap.update(dt, loco.root.position, camRig.state.yaw);
     return;
   }
+  if (features?.photoMode?.isActive) { features.photoMode.update(dt); return; }
 
   if (input.consumeToggleView()) {
     camRig.toggleMode();
