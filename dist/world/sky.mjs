@@ -192,7 +192,7 @@ export function createSky({ scene, renderer }) {
   let lastSnapX = 0;
   let lastSnapZ = 0;
 
-  function update(dt, timeState, playerPos) {
+  function update(dt, timeState, playerPos, isRealNigeria = false) {
     const elev = THREE.MathUtils.degToRad(timeState.elevationDeg);
     const azim = THREE.MathUtils.degToRad(timeState.azimuthDeg);
     const cosE = Math.cos(elev);
@@ -249,7 +249,9 @@ export function createSky({ scene, renderer }) {
     hemi.intensity = timeState.hemiIntensity;
 
     scene.fog.color.copy(timeState.fogColor);
-    scene.fog.density = timeState.fogDensity;
+    // Keep high-altitude Real Nigeria flights crystal-clear (no solid orange fog wall at 200m+ AGL!)
+    const altClear = isRealNigeria && rawY > 55 ? Math.max(0.20, 1 / (1 + (rawY - 55) * 0.012)) : 1.0;
+    scene.fog.density = timeState.fogDensity * altClear;
     scene.background.copy(timeState.fogColor);
     if (renderer) renderer.toneMappingExposure = timeState.exposure;
 

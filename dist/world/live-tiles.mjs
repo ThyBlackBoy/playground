@@ -26,7 +26,7 @@ import {
   applyBuildingBoxUVs
 } from './textures.mjs';
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
-import { buildCrispTerrainGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
+import { buildSatelliteGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
 import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
 
 const MVT_ZOOM = 14;
@@ -177,9 +177,8 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     const tileColliders = [];
     const roadSpots = [];
 
-    // 1. Crisp PBR Mapterhorn 3D Elevation Terrain (zero blurry stretched JPGs up close!)
-    // Layered seamlessly over the rolling 95 km × 95 km regional satellite horizon carpet.
-    tileGroup.add(buildCrispTerrainGroundMesh({ bounds, origin, elevation, biome, terrainMat, segs: 24 }));
+    // 1. Real Satellite-Draped Mapterhorn 3D Ground Surface (Esri World Imagery / EOX Sentinel-2 Cloudless)
+    tileGroup.add(buildSatelliteGroundMesh({ z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome, segs: 24 }));
 
     // 2. Real OSM/OpenFreeMap Buildings (district-aware Lagos glass towers, modern duplexes & regional walls)
     const bLayer = layers.building;

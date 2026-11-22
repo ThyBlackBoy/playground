@@ -345,8 +345,16 @@ const worldMap = createWorldMap({
   onRealSkyDrop: (target) => triggerRealNigeriaSkyDrop(target),
   onSandboxReturn: () => returnToZumaSandbox(),
   onNavigate: (wp) => {
+    if (!terrain.realMode) {
+      setSandboxVisibility(false);
+      terrain.setRealOrigin(9.1306, 7.2336, 'Zuma Rock · Suleja');
+      liveTiles.activateRealNigeria(9.1306, 7.2336, 'Zuma Rock · Suleja');
+      heroLandmarks.syncForOrigin({ lat: 9.1306, lng: 7.2336, name: 'Zuma Rock · Suleja' });
+      syncActiveColliders();
+      loco.root.position.set(0, terrain.height(0, 0) + 1.2, 0);
+    }
     beacon.set(wp);
-    hud.showToast(`🧭 Guide set to ${wp.name} — Follow the golden sky beam & distance guide!`);
+    hud.showToast(`🧭 Live Nigeria Route set to ${wp.name} — Press F + B to fly there!`);
   },
   onTimeChange: (delta) => {
     if (delta === 'golden') time.setHour(GOLDEN_HOUR);
@@ -571,7 +579,7 @@ function stepSimulation(dt) {
     street.update(dt, focusPos);
     zuma.update(dt, focusPos);
   }
-  sky.update(dt, time.state, focusPos);
+  sky.update(dt, time.state, focusPos, terrain.realMode);
   weather.update(dt, focusPos, time.state);
   sound.update(dt, aerial.state, time.state);
   life.update(dt, focusPos);
