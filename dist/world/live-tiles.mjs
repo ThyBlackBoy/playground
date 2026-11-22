@@ -83,17 +83,28 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
         '#include <dithering_fragment>',
         `vec3 wV = normalize(vViewPosition);
          vec3 wN = normalize(vNormal);
-         float r1 = sin(vWaterPos.x * 0.045 + uWaterTime * 1.15) * cos(vWaterPos.z * 0.038 - uWaterTime * 0.85);
-         float r2 = sin((vWaterPos.x - vWaterPos.z) * 0.11 + uWaterTime * 1.9);
-         vec3 ripN = normalize(wN + vec3(r1 * 0.045, 0.0, r2 * 0.045));
+         float r1 = sin(vWaterPos.x * 0.055 + uWaterTime * 1.35) * cos(vWaterPos.z * 0.044 - uWaterTime * 0.95);
+         float r2 = sin((vWaterPos.x - vWaterPos.z) * 0.14 + uWaterTime * 2.15);
+         float r3 = cos((vWaterPos.x * 0.27 + vWaterPos.z * 0.21) - uWaterTime * 2.85);
+         vec3 ripN = normalize(wN + vec3((r1 * 0.055 + r3 * 0.025), 0.0, (r2 * 0.055 - r3 * 0.025)));
          float ndvW = clamp(dot(ripN, wV), 0.0, 1.0);
-         float fresW = pow(1.0 - ndvW, 2.8);
-         float swell = 0.5 + 0.5 * sin(vWaterPos.x * 0.015 + vWaterPos.z * 0.012 + uWaterTime * 0.55);
-         vec3 deepLagoon = mix(vec3(0.06, 0.22, 0.32), vec3(0.11, 0.33, 0.44), swell);
-         vec3 skyRefl = mix(vec3(0.56, 0.74, 0.88), vec3(0.95, 0.84, 0.68), fresW * 0.55);
+         float fresW = pow(1.0 - ndvW, 3.0);
+         float swell = 0.5 + 0.5 * sin(vWaterPos.x * 0.018 + vWaterPos.z * 0.014 + uWaterTime * 0.65);
+         float coastalBand = 0.5 + 0.5 * sin(vWaterPos.x * 0.008 - vWaterPos.z * 0.009);
+         vec3 deepOcean = vec3(0.03, 0.17, 0.29);
+         vec3 lagoonTeal = vec3(0.07, 0.36, 0.46);
+         vec3 shallowTurquoise = vec3(0.14, 0.52, 0.58);
+         vec3 waterCol = mix(deepOcean, lagoonTeal, swell);
+         waterCol = mix(waterCol, shallowTurquoise, coastalBand * 0.38);
+         vec3 skyRefl = mix(vec3(0.50, 0.74, 0.92), vec3(0.98, 0.88, 0.72), fresW * 0.55);
          vec3 sunTrackDir = normalize(vec3(0.45, 0.42, 0.78));
-         float sunSpec = pow(max(dot(reflect(-wV, ripN), sunTrackDir), 0.0), 28.0);
-         gl_FragColor.rgb = mix(deepLagoon, skyRefl, clamp(fresW * 0.72, 0.0, 0.68)) + vec3(1.0, 0.92, 0.74) * (sunSpec * 0.55);
+         float sunTight = pow(max(dot(reflect(-wV, ripN), sunTrackDir), 0.0), 48.0);
+         float sunBroad = pow(max(dot(reflect(-wV, ripN), sunTrackDir), 0.0), 10.0);
+         float foamCrest = smoothstep(0.76, 0.96, 0.5 + 0.5 * (r1 * 0.55 + r2 * 0.45)) * 0.22;
+         vec3 finalWater = mix(waterCol, skyRefl, clamp(fresW * 0.78, 0.0, 0.76));
+         finalWater += vec3(0.92, 0.96, 0.98) * foamCrest;
+         finalWater += vec3(1.0, 0.93, 0.76) * (sunTight * 0.78 + sunBroad * 0.16);
+         gl_FragColor.rgb = finalWater;
          #include <dithering_fragment>`
       );
   };
@@ -561,9 +572,9 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     const vz = playerVel ? playerVel.z : 0;
     const speed = Math.hypot(vx, vz);
     lastFlightSpeed = speed;
-    streamTimer = speed > 180 ? 0.14 : STREAM_INTERVAL;
+    streamTimer = speed > 100 ? 0.08 : speed > 35 ? 0.14 : STREAM_INTERVAL;
 
-    // Lead the grid along the flight path so a Supersonic boost never outruns the geometry.
+    // Lead the grid along the flight path so Supersonic flight never outruns loaded geometry.
     let aheadX = playerPos.x;
     let aheadZ = playerPos.z;
     if (speed > 12) {
@@ -592,6 +603,19 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
       ensureTile(hereTile.tx, hereTile.ty, activeOrigin, computeDesiredLod(hereTile.tx, hereTile.ty, hereTile.tx, hereTile.ty, speed));
     } else {
       promoteNearestTile(hereTile.tx, hereTile.ty);
+    }
+
+    // Supersonic forward-corridor prefetch: warm 2 tiles ahead of leadTile so transitions are seamless
+    if (speed > 45) {
+      const dirX = vx / speed;
+      const dirZ = vz / speed;
+      const farLatLng = localToLatLng(aheadX + dirX * 1800, aheadZ + dirZ * 1800, activeOrigin);
+      const farTile = latLngToTile(farLatLng.lat, farLatLng.lng, MVT_ZOOM);
+      const farKey = `${farTile.tx},${farTile.ty}`;
+      if (!loadedTiles.has(farKey)) {
+        wanted.add(farKey);
+        ensureTile(farTile.tx, farTile.ty, activeOrigin, 2);
+      }
     }
   }
 

@@ -1,14 +1,15 @@
-// Naija FM — 8-Song Selectable Afrobeats Background Jukebox & Sky-Ring Chimes.
+// Naija FM — Live Nigerian Afrobeats & Lagos FM Internet Radio + Offline Synth Fallback.
 //
-// Lets the player choose from 8 distinct Afrobeats, Amapiano, Highlife, Alte,
-// and Fela-inspired Afrobeat songs playing continuously in the background,
-// with Play/Pause, Next/Previous Song, and direct song selection from the Naija Phone.
+// Streams real live Afrobeats, Afrofusion, Amapiano & Lagos FM broadcasts directly via HTML5 Audio,
+// with automatic graceful fallback to the built-in groove synth if offline or blocked.
 
 export const AFROBEATS_SONGS = Object.freeze([
   {
-    id: 'lagos-midnight',
-    title: 'Lagos Midnight Cruise',
-    artist: 'Naija FM · Afrobeats Anthem',
+    id: 'softlife-afrofusion',
+    title: 'Softlife Afrofusion 24/7',
+    artist: 'Live Nigeria · Afrobeats & Amapiano',
+    streamUrl: 'https://a10.asurahosting.com:7540/radio.mp3',
+    live: true,
     bpm: 108,
     style: 'afrobeats',
     scale: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25],
@@ -16,9 +17,11 @@ export const AFROBEATS_SONGS = Object.freeze([
     leadType: 'triangle'
   },
   {
-    id: 'eko-logdrum',
-    title: 'Eko Log-Drum Bounce',
-    artist: 'VI Lounge · Afro-Amapiano',
+    id: 'cool-fm-lagos',
+    title: 'Cool FM 96.9 Lagos',
+    artist: 'Live Lagos FM · Top Afrobeats Hits',
+    streamUrl: 'https://coolfmlagos969-atunwadigital.streamguys1.com/coolfmlagos969',
+    live: true,
     bpm: 113,
     style: 'amapiano',
     scale: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00],
@@ -26,39 +29,11 @@ export const AFROBEATS_SONGS = Object.freeze([
     leadType: 'sine'
   },
   {
-    id: 'garden-city-ph',
-    title: 'Garden City Groove (PH)',
-    artist: 'Port Harcourt Life · Highlife',
-    bpm: 102,
-    style: 'highlife',
-    scale: [293.66, 329.63, 369.99, 440.00, 493.88, 587.33],
-    bass: [73.42, 98.00, 110.00, 73.42],
-    leadType: 'sine'
-  },
-  {
-    id: 'vi-lights',
-    title: 'Victoria Island Lights',
-    artist: 'Ozumba Mbadiwe · Alte Sunset',
-    bpm: 96,
-    style: 'alte',
-    scale: [246.94, 293.66, 329.63, 369.99, 440.00, 493.88],
-    bass: [61.74, 82.41, 73.42, 92.50],
-    leadType: 'triangle'
-  },
-  {
-    id: 'shrine-horns',
-    title: 'New Afrika Shrine Horns',
-    artist: 'Ikeja Live · Classic Afrobeat',
-    bpm: 118,
-    style: 'afrobeat-horns',
-    scale: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33],
-    bass: [73.42, 73.42, 87.31, 98.00],
-    leadType: 'sawtooth'
-  },
-  {
-    id: 'lekki-drive',
-    title: 'Lekki Link Bridge Drive',
-    artist: 'Island Breeze · Afro-Fusion',
+    id: 'rhythm-937-lagos',
+    title: 'Rhythm 93.7 FM Lagos',
+    artist: 'Live Lagos · Urban Afrobeats & Vibes',
+    streamUrl: 'https://rhythmfmlagos-atunwadigital.streamguys1.com/rhythmfmlagos',
+    live: true,
     bpm: 105,
     style: 'afrobeats',
     scale: [329.63, 392.00, 440.00, 493.88, 587.33, 659.25],
@@ -66,24 +41,40 @@ export const AFROBEATS_SONGS = Object.freeze([
     leadType: 'triangle'
   },
   {
-    id: 'abuja-night',
-    title: 'Abuja Night Express',
-    artist: 'Central District · Afro-LoFi',
-    bpm: 86,
-    style: 'lofi',
-    scale: [196.00, 220.00, 246.94, 293.66, 329.63, 392.00],
-    bass: [49.00, 65.41, 55.00, 73.42],
-    leadType: 'sine'
+    id: 'wazobia-951-lagos',
+    title: 'Wazobia FM 95.1 Lagos',
+    artist: 'Live Pidgin & Street Afrobeats',
+    streamUrl: 'https://wazobiafmlagos951-atunwadigital.streamguys1.com/wazobiafmlagos951',
+    live: true,
+    bpm: 116,
+    style: 'afrobeat-horns',
+    scale: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33],
+    bass: [73.42, 73.42, 87.31, 98.00],
+    leadType: 'sawtooth'
   },
   {
-    id: 'supersonic-eagles',
-    title: 'Super Eagles Supersonic',
-    artist: 'Mach 18 · Flight Mix',
-    bpm: 124,
-    style: 'amapiano',
-    scale: [329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
-    bass: [82.41, 98.00, 110.00, 65.41],
+    id: 'bigfm-afrobeats',
+    title: 'bigFM Afrobeats & Dancehall',
+    artist: '24/7 Non-Stop Popular Afrobeats',
+    streamUrl: 'https://stream.bigfm.de/dancehall/mp3-128/radio-browser',
+    live: true,
+    bpm: 110,
+    style: 'afrobeats',
+    scale: [246.94, 293.66, 329.63, 369.99, 440.00, 493.88],
+    bass: [61.74, 82.41, 73.42, 92.50],
     leadType: 'triangle'
+  },
+  {
+    id: 'afrofusion-gospel',
+    title: 'Afrofusion Gospel Radio',
+    artist: 'Live Nigeria · Afro-Gospel Praise',
+    streamUrl: 'https://a10.asurahosting.com:7120/radio.mp3',
+    live: true,
+    bpm: 102,
+    style: 'highlife',
+    scale: [293.66, 329.63, 369.99, 440.00, 493.88, 587.33],
+    bass: [73.42, 98.00, 110.00, 73.42],
+    leadType: 'sine'
   }
 ]);
 
@@ -93,6 +84,28 @@ export function createRadio() {
   let songIndex = 0;
   let stepIndex = 0;
   let stepAccum = 0;
+  let volume = 0.78;
+  let usingLiveStream = false;
+  let streamStatus = 'Off';
+
+  const audioEl = typeof Audio !== 'undefined' ? new Audio() : null;
+  if (audioEl) {
+    audioEl.preload = 'none';
+    audioEl.volume = volume;
+    audioEl.addEventListener('playing', () => {
+      usingLiveStream = true;
+      streamStatus = 'LIVE ON AIR';
+    });
+    audioEl.addEventListener('waiting', () => {
+      if (playing) streamStatus = 'Buffering live FM...';
+    });
+    audioEl.addEventListener('error', () => {
+      if (!playing) return;
+      usingLiveStream = false;
+      streamStatus = 'Offline Synth Fallback';
+      ensureCtx();
+    });
+  }
 
   function ensureCtx() {
     if (ctx) {
@@ -103,6 +116,47 @@ export function createRadio() {
     if (!AC) return null;
     ctx = new AC();
     return ctx;
+  }
+
+  function startCurrentStream() {
+    const song = AFROBEATS_SONGS[songIndex];
+    if (!song) return;
+    usingLiveStream = false;
+    if (audioEl && song.streamUrl) {
+      try {
+        audioEl.pause();
+        audioEl.src = song.streamUrl;
+        audioEl.volume = volume;
+        streamStatus = 'Connecting live FM...';
+        usingLiveStream = true; // Suppress synth while live stream connects
+        const p = audioEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (!playing) return;
+            usingLiveStream = false;
+            streamStatus = 'Offline Synth Fallback';
+            ensureCtx();
+          });
+        }
+        return;
+      } catch {
+        usingLiveStream = false;
+      }
+    }
+    streamStatus = 'Offline Synth Fallback';
+    ensureCtx();
+  }
+
+  function stopStream() {
+    usingLiveStream = false;
+    streamStatus = 'Off';
+    if (audioEl) {
+      try {
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.load();
+      } catch { /* ignore */ }
+    }
   }
 
   function playTone(freq, dur, type, gainPeak, pitchDrop = 0) {
@@ -117,7 +171,7 @@ export function createRadio() {
       osc.frequency.exponentialRampToValueAtTime(Math.max(28, freq * pitchDrop), now + dur);
     }
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(gainPeak, now + 0.014);
+    g.gain.linearRampToValueAtTime(gainPeak * volume, now + 0.014);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(g);
     g.connect(c.destination);
@@ -134,6 +188,7 @@ export function createRadio() {
   function playSongById(id) {
     if (id === 'off') {
       playing = false;
+      stopStream();
       return null;
     }
     const idx = AFROBEATS_SONGS.findIndex((s) => s.id === id);
@@ -141,13 +196,14 @@ export function createRadio() {
     playing = true;
     stepIndex = 0;
     stepAccum = 0;
-    ensureCtx();
+    startCurrentStream();
     return AFROBEATS_SONGS[songIndex];
   }
 
   function togglePlay() {
     playing = !playing;
-    if (playing) ensureCtx();
+    if (playing) startCurrentStream();
+    else stopStream();
     return playing;
   }
 
@@ -156,7 +212,7 @@ export function createRadio() {
     playing = true;
     stepIndex = 0;
     stepAccum = 0;
-    ensureCtx();
+    startCurrentStream();
     return AFROBEATS_SONGS[songIndex];
   }
 
@@ -165,12 +221,18 @@ export function createRadio() {
     playing = true;
     stepIndex = 0;
     stepAccum = 0;
-    ensureCtx();
+    startCurrentStream();
     return AFROBEATS_SONGS[songIndex];
   }
 
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (audioEl) audioEl.volume = volume;
+  }
+
   function update(dt) {
-    if (!playing || dt <= 0) return;
+    // Only synthesize fallback groove when playing AND live FM stream is unavailable
+    if (!playing || usingLiveStream || dt <= 0) return;
     const song = AFROBEATS_SONGS[songIndex];
     if (!song) return;
 
@@ -184,46 +246,17 @@ export function createRadio() {
     stepIndex++;
 
     const rootBass = song.bass[bar % song.bass.length];
-
-    // 1. Syncopated Nigerian Afrobeats / Amapiano Log-Drum & Kick
-    if (song.style === 'amapiano') {
-      if (s === 0 || s === 3 || s === 6 || s === 10 || s === 12 || s === 14) {
-        const mult = (s === 10 || s === 14) ? 2.2 : 1.6;
-        playTone(rootBass * mult, 0.19, 'sine', 0.13, 0.44);
-      }
-    } else if (song.style === 'highlife') {
-      if (s === 0 || s === 6 || s === 8 || s === 12) {
-        playTone(rootBass * 1.5, 0.22, 'sine', 0.11, 0.68);
-      }
-    } else {
-      // Classic 3-3-2 Afrobeats bounce
-      if (s === 0 || s === 6 || s === 10 || s === 14) {
-        playTone(rootBass * 1.75, 0.17, 'sine', 0.12, 0.48);
-      }
+    if (s === 0 || s === 6 || s === 10 || s === 14) {
+      playTone(rootBass * 1.75, 0.17, 'sine', 0.12, 0.48);
     }
-
-    // 2. Woodblock / Rimshot clave (signature Nigerian 3-2 clave pattern)
     if (s === 3 || s === 6 || s === 10 || s === 12) {
       playTone(620 + (bar % 2) * 80, 0.045, 'triangle', 0.042, 0.55);
     }
-
-    // 3. Warm Chord Pad on beat 0 and beat 8
     if (s === 0 || s === 8) {
       const c1 = song.scale[(bar * 2) % song.scale.length] * 0.5;
       const c2 = song.scale[(bar * 2 + 2) % song.scale.length] * 0.5;
       playTone(c1, 0.42, 'sine', 0.038);
       playTone(c2, 0.42, 'sine', 0.032);
-    }
-
-    // 4. Melodic Lead (Marimba / Guitar / Afrobeat Horns)
-    const hitPattern = song.style === 'afrobeat-horns'
-      ? (s === 0 || s === 2 || s === 4 || s === 7 || s === 10 || s === 13)
-      : (s === 0 || s === 4 || s === 7 || s === 9 || s === 12 || s === 15);
-    if (hitPattern) {
-      const noteIdx = (s * 2 + bar * 3 + (stepIndex >> 5)) % song.scale.length;
-      const freq = song.scale[noteIdx];
-      const gain = song.leadType === 'sawtooth' ? 0.032 : 0.058;
-      playTone(freq, 0.20, song.leadType, gain);
     }
   }
 
@@ -233,6 +266,9 @@ export function createRadio() {
     get isPlaying() { return playing; },
     get currentSong() { return AFROBEATS_SONGS[songIndex]; },
     get stationId() { return playing ? AFROBEATS_SONGS[songIndex].id : 'off'; },
+    get streamStatus() { return streamStatus; },
+    get volume() { return volume; },
+    setVolume,
     setStation: playSongById,
     playSongById,
     togglePlay,

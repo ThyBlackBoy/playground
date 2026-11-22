@@ -180,25 +180,41 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
   function resolveHorizontalColliders(nx, nz) {
     let x = nx;
     let z = nz;
-    for (let i = 0; i < colliders.length; i++) {
-      const c = colliders[i];
-      if (root.position.y >= c.maxY - 0.35) continue;
-      if (
-        x + PLAYER_RADIUS < c.minX ||
-        x - PLAYER_RADIUS > c.maxX ||
-        z + PLAYER_RADIUS < c.minZ ||
-        z - PLAYER_RADIUS > c.maxZ
-      ) continue;
-      const cx = Math.max(c.minX, Math.min(x, c.maxX));
-      const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
-      const dx = x - cx;
-      const dz = z - cz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= PLAYER_RADIUS * PLAYER_RADIUS) continue;
-      const d = Math.sqrt(d2) || 0.0001;
-      const push = (PLAYER_RADIUS - d) / d;
-      x += dx * push;
-      z += dz * push;
+    // Two relaxation passes cleanly eject from corner overlaps & inside-wall landings
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (root.position.y >= c.maxY - 0.35) continue;
+        if (
+          x + PLAYER_RADIUS < c.minX ||
+          x - PLAYER_RADIUS > c.maxX ||
+          z + PLAYER_RADIUS < c.minZ ||
+          z - PLAYER_RADIUS > c.maxZ
+        ) continue;
+        const cx = Math.max(c.minX, Math.min(x, c.maxX));
+        const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
+        const dx = x - cx;
+        const dz = z - cz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= PLAYER_RADIUS * PLAYER_RADIUS) continue;
+        if (d2 < 1e-8) {
+          // Player center landed inside building AABB -> eject out nearest wall cleanly
+          const dLeft = Math.abs(x - c.minX);
+          const dRight = Math.abs(c.maxX - x);
+          const dBack = Math.abs(z - c.minZ);
+          const dFront = Math.abs(c.maxZ - z);
+          const m = Math.min(dLeft, dRight, dBack, dFront);
+          if (m === dLeft) x = c.minX - PLAYER_RADIUS - 0.02;
+          else if (m === dRight) x = c.maxX + PLAYER_RADIUS + 0.02;
+          else if (m === dBack) z = c.minZ - PLAYER_RADIUS - 0.02;
+          else z = c.maxZ + PLAYER_RADIUS + 0.02;
+        } else {
+          const d = Math.sqrt(d2);
+          const push = (PLAYER_RADIUS - d) / d;
+          x += dx * push;
+          z += dz * push;
+        }
+      }
     }
     _colOut.x = x;
     _colOut.z = z;
@@ -314,10 +330,21 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       );
       root.position.x = res.x;
       root.position.z = res.z;
+    } else {
+      // Always eject from walls even when standing still or touching down from flight
+      const res = resolveHorizontalColliders(prevX, prevZ);
+      root.position.x = res.x;
+      root.position.z = res.z;
     }
 
     // Jump, ledge vaulting & gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)
-    const groundY = findSupportY(root.position.x, root.position.z, root.position.y);
+    const terrainY = terrain.height(root.position.x, root.position.z);
+    const groundY = Math.max(terrainY, findSupportY(root.position.x, root.position.z, root.position.y));
+    if (root.position.y < terrainY) {
+      root.position.y = terrainY;
+      if (state.vel.y < 0) state.vel.y = 0;
+      state.grounded = true;
+    }
     if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
       state.grounded = false;
       state.coyoteTimer = 0;

@@ -22,32 +22,77 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
   const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
   const glassMat = createToonRimMaterial('vehGlass', { color: PALETTE.waterSurface, rimAlpha: 0.22 });
 
+  const boatMeshGroup = new THREE.Group();
+  hullGroup.add(boatMeshGroup);
+
   const hullGeo = new THREE.BoxGeometry(2.3, 0.72, 5.4);
   const hull = new THREE.Mesh(hullGeo, whiteMat);
   hull.position.set(0, 0.38, 0);
   hull.castShadow = true;
-  hullGroup.add(hull);
+  boatMeshGroup.add(hull);
 
   const bowGeo = new THREE.ConeGeometry(1.45, 2.2, 4);
   bowGeo.rotateX(Math.PI * 0.5);
   bowGeo.rotateZ(Math.PI * 0.25);
   const bow = new THREE.Mesh(bowGeo, greenMat);
   bow.position.set(0, 0.42, 3.4);
-  hullGroup.add(bow);
+  boatMeshGroup.add(bow);
 
   const cabinGeo = new THREE.BoxGeometry(1.9, 1.1, 2.4);
   const cabin = new THREE.Mesh(cabinGeo, goldMat);
   cabin.position.set(0, 1.18, -0.35);
   cabin.castShadow = true;
-  hullGroup.add(cabin);
+  boatMeshGroup.add(cabin);
 
   const windGeo = new THREE.BoxGeometry(1.75, 0.55, 0.2);
   const windshield = new THREE.Mesh(windGeo, glassMat);
   windshield.position.set(0, 1.32, 0.85);
-  hullGroup.add(windshield);
+  boatMeshGroup.add(windshield);
+
+  // Sporty Lagos Beach Jetski mesh (0 new materials, crisp wave-runner silhouette)
+  const jetskiGroup = new THREE.Group();
+  jetskiGroup.visible = false;
+  hullGroup.add(jetskiGroup);
+
+  const skiBaseGeo = new THREE.BoxGeometry(1.12, 0.44, 2.85);
+  const skiBase = new THREE.Mesh(skiBaseGeo, whiteMat);
+  skiBase.position.set(0, 0.28, 0);
+  skiBase.castShadow = true;
+  jetskiGroup.add(skiBase);
+
+  const skiNoseGeo = new THREE.ConeGeometry(0.68, 1.15, 4);
+  skiNoseGeo.rotateX(Math.PI * 0.5);
+  skiNoseGeo.rotateZ(Math.PI * 0.25);
+  const skiNose = new THREE.Mesh(skiNoseGeo, goldMat);
+  skiNose.position.set(0, 0.32, 1.85);
+  jetskiGroup.add(skiNose);
+
+  const skiDeckGeo = new THREE.BoxGeometry(0.92, 0.28, 1.9);
+  const skiDeck = new THREE.Mesh(skiDeckGeo, greenMat);
+  skiDeck.position.set(0, 0.56, -0.15);
+  jetskiGroup.add(skiDeck);
+
+  const skiSeatGeo = new THREE.BoxGeometry(0.46, 0.26, 1.25);
+  const skiSeat = new THREE.Mesh(skiSeatGeo, glassMat);
+  skiSeat.position.set(0, 0.78, -0.38);
+  jetskiGroup.add(skiSeat);
+
+  const skiStemGeo = new THREE.BoxGeometry(0.24, 0.55, 0.22);
+  const skiStem = new THREE.Mesh(skiStemGeo, goldMat);
+  skiStem.position.set(0, 0.86, 0.58);
+  skiStem.rotation.x = -0.35;
+  jetskiGroup.add(skiStem);
+
+  const skiBarGeo = new THREE.BoxGeometry(0.86, 0.08, 0.08);
+  const skiBar = new THREE.Mesh(skiBarGeo, whiteMat);
+  skiBar.position.set(0, 1.12, 0.48);
+  jetskiGroup.add(skiBar);
+
+  let craftMode = 'boat'; // 'boat' | 'jetski'
 
   const state = {
     occupied: false,
+    craftMode: 'boat',
     speed: 0,
     vx: 0,
     vz: 0,
@@ -59,23 +104,36 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
     seatOffset: null
   };
 
+  function setCraftMode(mode = 'boat') {
+    craftMode = mode === 'jetski' ? 'jetski' : 'boat';
+    state.craftMode = craftMode;
+    boatMeshGroup.visible = craftMode === 'boat';
+    jetskiGroup.visible = craftMode === 'jetski';
+    state.camBaseDistance = craftMode === 'jetski' ? 6.2 : 9.2;
+    api.name = craftMode === 'jetski' ? 'Lagos Beach Jetski' : 'Lagos Lagoon Boat';
+    return craftMode;
+  }
+
   let bobClock = 0;
 
   function update(dt, inputState) {
     const safeDt = clamp(dt, 0.0005, 0.05);
     bobClock += safeDt;
+    const isSki = craftMode === 'jetski';
 
     if (state.occupied && inputState) {
       const { forward = 0, right = 0, run = false } = inputState;
-      const maxSpd = run ? 26 : 16;
-      state.speed = expSpring(state.speed, forward * maxSpd, 2.6, safeDt);
-      root.rotation.y -= right * (1.2 + Math.min(1, Math.abs(state.speed) / 14) * 0.6) * safeDt;
+      const maxSpd = isSki ? (run ? 38 : 24) : (run ? 26 : 16);
+      state.speed = expSpring(state.speed, forward * maxSpd, isSki ? 4.4 : 2.6, safeDt);
+      const turnRate = isSki ? (2.1 + Math.min(1, Math.abs(state.speed) / 14) * 1.1) : (1.2 + Math.min(1, Math.abs(state.speed) / 14) * 0.6);
+      root.rotation.y -= right * turnRate * safeDt;
       state.vx = Math.sin(root.rotation.y) * state.speed;
       state.vz = Math.cos(root.rotation.y) * state.speed;
       root.position.x += state.vx * safeDt;
       root.position.z += state.vz * safeDt;
-      state.bodyRoll = expSpring(state.bodyRoll, clamp(-right * 0.24, -0.26, 0.26), 5.0, safeDt);
-      state.slopePitch = expSpring(state.slopePitch, clamp(-state.speed * 0.009, -0.18, 0.08), 5.0, safeDt);
+      const maxRoll = isSki ? 0.42 : 0.26;
+      state.bodyRoll = expSpring(state.bodyRoll, clamp(-right * maxRoll, -maxRoll, maxRoll), isSki ? 7.5 : 5.0, safeDt);
+      state.slopePitch = expSpring(state.slopePitch, clamp(-state.speed * (isSki ? 0.011 : 0.009), -0.22, 0.08), 5.5, safeDt);
     } else {
       state.speed = expSpring(state.speed, 0, 3.0, safeDt);
       state.bodyRoll = expSpring(state.bodyRoll, 0, 4.0, safeDt);
@@ -83,7 +141,7 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
     }
 
     const wy = terrain.height(root.position.x, root.position.z);
-    root.position.y = wy + 0.08 + Math.sin(bobClock * 2.4) * 0.09;
+    root.position.y = wy + 0.08 + Math.sin(bobClock * (isSki ? 3.2 : 2.4)) * (isSki ? 0.11 : 0.09);
     hullGroup.rotation.set(state.slopePitch + Math.sin(bobClock * 1.8) * 0.025, 0, state.bodyRoll + Math.cos(bobClock * 2.1) * 0.03);
   }
 
@@ -95,16 +153,21 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
     return { side: 1, insideWall: false };
   }
 
-  return {
+  const api = {
     id,
     name: 'Lagos Lagoon Boat',
     root,
     state,
+    setCraftMode,
+    getCraftMode: () => craftMode,
     findSafeExitPosition,
     update,
     dispose() {
       hullGeo.dispose(); bowGeo.dispose(); cabinGeo.dispose(); windGeo.dispose();
+      skiBaseGeo.dispose(); skiNoseGeo.dispose(); skiDeckGeo.dispose();
+      skiSeatGeo.dispose(); skiStemGeo.dispose(); skiBarGeo.dispose();
       scene.remove(root);
     }
   };
+  return api;
 }

@@ -1,11 +1,26 @@
-// In-Game Naija Phone Overlay (Feature #7 Upgraded):
-//  - 🏙️ Life: 32 Lagos Life & PH Life real-GPS venues
-//  - 🎵 Naija FM: 8 selectable Afrobeats songs with Now Playing bar, Play/Pause & Prev/Next
-//  - ✈️ Air & Boost: Multi-Stage Supersonic/Hypersonic Boost Gears + Mid-Air Plane/Jet/Chopper Switcher
-//  - 👕 Fits: 5 visible 3D Nigerian costumes & outfits (auto-shows character in 3D view)
-//  - 📍 Spots & 💍 Rings: Bookmarked GPS spots + Sky-Ring Time Trials
+// GTA / Lagos Life Interactive Smartphone UI (N key):
+// Realistic smartphone bezel, 5G status bar, 3x3 app launcher, Supabase Profile,
+// Contacts (Friends + Room Codes + Join GPS), Live Chat & Emotes, Lagos Beaches & Jetski/Boat,
+// Live Afrobeats Naija FM, Air/Boost Rides, Outfits, City Trips & GPS Bookmarks.
 
-import { LAGOS_LIFE_VENUES, PH_LIFE_VENUES } from '../world/city-life-venues.mjs';
+import { LAGOS_LIFE_VENUES, PH_LIFE_VENUES, STATE_HOTSPOT_VENUES } from '../world/city-life-venues.mjs';
+
+const NIGERIA_STATES = [
+  'Lagos', 'Abuja FCT', 'Rivers', 'Kano', 'Oyo', 'Ogun', 'Enugu', 'Kaduna',
+  'Delta', 'Edo', 'Anambra', 'Akwa Ibom', 'Cross River', 'Imo', 'Kwara', 'Plateau'
+];
+
+const APPS = [
+  { id: 'profile', icon: '👤', label: 'Profile', bg: 'linear-gradient(135deg,#0e7c47,#17b96b)' },
+  { id: 'contacts', icon: '👥', label: 'Contacts', bg: 'linear-gradient(135deg,#2563eb,#38bdf8)' },
+  { id: 'chat', icon: '💬', label: 'Chat', bg: 'linear-gradient(135deg,#16a34a,#4ade80)' },
+  { id: 'beaches', icon: '🏖️', label: 'Beaches', bg: 'linear-gradient(135deg,#0284c7,#06b6d4)' },
+  { id: 'radio', icon: '🎵', label: 'Naija FM', bg: 'linear-gradient(135deg,#ea580c,#f59e0b)' },
+  { id: 'life', icon: '🏙️', label: 'City Life', bg: 'linear-gradient(135deg,#7c3aed,#c084fc)' },
+  { id: 'air', icon: '🛩️', label: 'Rides', bg: 'linear-gradient(135deg,#dc2626,#fb7185)' },
+  { id: 'outfits', icon: '👕', label: 'Fits', bg: 'linear-gradient(135deg,#d97706,#facc15)' },
+  { id: 'spots', icon: '📌', label: 'Spots', bg: 'linear-gradient(135deg,#0f766e,#2dd4bf)' }
+];
 
 export function createNaijaPhone({
   radio,
@@ -13,309 +28,651 @@ export function createNaijaPhone({
   persistence,
   skyRings,
   aerial,
+  multiplayer,
   getCurrentGps,
   onTeleportBookmark,
   onStartRings,
+  onSpawnWatercraft,
   onEnsureCharacterVisible,
   onToast
 }) {
   let open = false;
-  let activeTab = 'radio';
+  let activeApp = 'home';
   let activeCity = 'lagos';
-  const gallery = [];
+  let authMode = 'signup'; // 'signup' | 'signin'
+  let unreadChat = 0;
 
   const style = document.createElement('style');
   style.textContent = `
-    #phoneToggleBtn {
-      position: fixed; top: 12px; right: 472px;
-      padding: 7px 13px; background: rgba(244, 235, 217, 0.94); color: #1c1f22;
-      border: 2px solid #1c1f22; border-radius: 999px;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-      font-size: 12px; font-weight: 800; cursor: pointer;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.28); z-index: 7;
-    }
-    #phoneToggleBtn:hover { background: #f2b705; }
-    #naijaPhone {
-      position: fixed; bottom: 54px; right: 16px; width: 328px; max-height: 468px;
-      background: rgba(244, 235, 217, 0.97); color: #1c1f22;
-      border: 3px solid #1c1f22; border-radius: 22px; padding: 12px;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.42); z-index: 9;
-      display: flex; flex-direction: column; gap: 9px;
-    }
-    #naijaPhone[hidden] { display: none; }
-    .np-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 900; }
-    .np-tabs { display: flex; gap: 3px; flex-wrap: wrap; }
-    .np-tab {
-      flex: 1; border: 2px solid #1c1f22; background: #fff8ea; border-radius: 10px;
-      padding: 5px 4px; font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
-    }
-    .np-tab.active { background: #e87a38; color: #fff; }
-    .np-body { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 340px; }
-    .np-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 7px 10px; border: 2px solid #1c1f22; border-radius: 12px;
-      background: #fff8ea; cursor: pointer; font-size: 12px; font-weight: 800; text-align: left;
-    }
-    .np-item:hover { background: #f2b705; }
-    .np-item.active { background: #0e7c47; color: #fff; }
-    .np-sub { font-size: 10px; font-weight: 600; opacity: 0.85; display: block; }
-    .np-row { display: flex; gap: 5px; }
-    .np-input {
-      flex: 1; border: 2px solid #1c1f22; border-radius: 10px; padding: 6px 8px;
-      font-size: 12px; font-weight: 700; background: #fff;
-    }
-    .np-sec { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; color: #474d52; margin-top: 2px; }
-    .np-gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .np-thumb { width: 100%; border-radius: 8px; border: 2px solid #1c1f22; cursor: pointer; }
+    #phoneToggleBtn{position:fixed;top:12px;right:472px;padding:7px 13px;background:linear-gradient(135deg,#101820,#1c2c24);color:#f8f4e8;border:2px solid #f2b705;border-radius:999px;font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.34);z-index:7}
+    #phoneToggleBtn:hover{background:#f2b705;color:#101820}
+    #naijaPhone{position:fixed;bottom:50px;right:16px;width:312px;height:530px;background:#0d1318;color:#f4f6f8;border:4px solid #1f2933;border-radius:34px;padding:10px 11px;font-family:ui-sans-serif,system-ui,sans-serif;box-shadow:0 22px 52px rgba(0,0,0,.62),inset 0 0 0 1.5px rgba(255,255,255,.12);z-index:9;display:flex;flex-direction:column;overflow:hidden}
+    #naijaPhone[hidden]{display:none}
+    .np-notch{width:96px;height:14px;background:#050709;border-radius:0 0 12px 12px;margin:-10px auto 4px;display:flex;align-items:center;justify-content:center;gap:6px}
+    .np-speaker{width:34px;height:3px;border-radius:3px;background:#26313c}
+    .np-cam{width:6px;height:6px;border-radius:50%;background:#1e3a5f}
+    .np-status{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;color:#cbd5e1;padding:0 6px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+    .np-screen{flex:1;display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:8px 3px 6px;background:radial-gradient(circle at 20% 0%,rgba(14,124,71,.22),rgba(13,19,24,.96) 65%);border-radius:18px}
+    .np-appbar{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:rgba(255,255,255,.06);border-radius:12px;font-size:12.5px;font-weight:900;color:#f8fafc}
+    .np-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px 8px;padding:8px 6px}
+    .np-appicon{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:none;color:#f8fafc;cursor:pointer;padding:2px}
+    .np-appicon-box{width:58px;height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:25px;box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.35);transition:transform .12s ease;position:relative}
+    .np-appicon:hover .np-appicon-box{transform:scale(1.07)}
+    .np-appicon-lbl{font-size:10.5px;font-weight:700;color:#e2e8f0}
+    .np-badge{position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:9px;font-weight:900;border-radius:999px;padding:1px 5px}
+    .np-card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:9px 10px;display:flex;flex-direction:column;gap:5px}
+    .np-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.07);color:#f8fafc;cursor:pointer;font-size:11.5px;font-weight:800;text-align:left}
+    .np-item:hover{background:rgba(242,183,5,.22);border-color:#f2b705}
+    .np-item.active{background:#0e7c47;border-color:#4ade80;color:#fff}
+    .np-sub{font-size:10px;font-weight:600;color:#94a3b8;display:block;margin-top:1px}
+    .np-item.active .np-sub{color:#d1fae5}
+    .np-row{display:flex;gap:5px}
+    .np-input,.np-select{flex:1;border:1.5px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 9px;font-size:11.5px;font-weight:700;background:rgba(10,15,20,.85);color:#f8fafc;min-width:0}
+    .np-sec{font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;color:#f2b705;padding:2px 4px 0}
+    .np-nav{display:flex;align-items:center;justify-content:space-around;padding:6px 8px 2px;border-top:1px solid rgba(255,255,255,.08)}
+    .np-navbtn{background:rgba(255,255,255,.08);color:#e2e8f0;border:none;border-radius:999px;padding:5px 14px;font-size:11px;font-weight:800;cursor:pointer}
+    .np-navbtn:hover{background:#f2b705;color:#0d1318}
+    .np-chatlog{display:flex;flex-direction:column;gap:5px;max-height:225px;overflow-y:auto;padding:4px;background:rgba(0,0,0,.25);border-radius:12px}
+    .np-msg{background:rgba(255,255,255,.08);border-radius:10px;padding:6px 8px;font-size:11px;line-height:1.3}
+    .np-msg b{color:#f2b705}
   `;
   document.head.appendChild(style);
 
   const toggleBtn = document.createElement('button');
   toggleBtn.id = 'phoneToggleBtn';
   toggleBtn.type = 'button';
-  toggleBtn.textContent = '📱 Phone · FM · Jets (N)';
-  toggleBtn.title = 'Open Naija Phone: Afrobeats Songs, Supersonic Jets, Outfits & Lagos/PH Life';
+  toggleBtn.textContent = '📱 Naija Phone (N)';
+  toggleBtn.title = 'Open Interactive Naija Smartphone (Profile, Contacts, Chat, Beaches, FM, Rides)';
   document.body.appendChild(toggleBtn);
 
   const panel = document.createElement('div');
   panel.id = 'naijaPhone';
   panel.hidden = true;
+  panel.innerHTML = `
+    <div class="np-notch"><div class="np-speaker"></div><div class="np-cam"></div></div>
+    <div class="np-status">
+      <span id="npStatusLeft">5G NAIJA · 📶</span>
+      <span id="npClock">12:00 WAT</span>
+      <span id="npStatusRight">🔋 94%</span>
+    </div>
+    <div class="np-screen" id="npScreen"></div>
+    <div class="np-nav">
+      <button class="np-navbtn" id="npBackBtn" type="button">◀ Back</button>
+      <button class="np-navbtn" id="npHomeBtn" type="button">⌂ Home</button>
+      <button class="np-navbtn" id="npCloseBtn" type="button">✕ Close</button>
+    </div>
+  `;
   document.body.appendChild(panel);
 
-  function render() {
-    if (!open) return;
-    panel.innerHTML = '';
+  const screenEl = panel.querySelector('#npScreen');
+  const clockEl = panel.querySelector('#npClock');
+  const statusLeftEl = panel.querySelector('#npStatusLeft');
 
-    const head = document.createElement('div');
-    head.className = 'np-head';
-    const curSong = radio.currentSong;
-    head.innerHTML = `<span>🇳🇬 NAIJA PHONE ${radio.isPlaying ? '· 🎵 ' + curSong.title.slice(0, 16) : ''}</span>`;
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'np-tab';
-    closeBtn.style.flex = '0 0 auto';
-    closeBtn.style.padding = '3px 9px';
-    closeBtn.textContent = '✕';
-    closeBtn.onclick = () => setOpen(false);
-    head.appendChild(closeBtn);
-    panel.appendChild(head);
+  function updateStatusBar() {
+    const now = new Date();
+    clockEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} WAT`;
+    const peers = multiplayer?.onlinePeers?.length || 0;
+    statusLeftEl.textContent = `5G NAIJA · ${peers + 1} online`;
+  }
 
-    const tabs = document.createElement('div');
-    tabs.className = 'np-tabs';
-    for (const [id, label] of [
-      ['radio', '🎵 FM'],
-      ['air', '✈️ Air'],
-      ['wardrobe', '👕 Fits'],
-      ['cities', '🏙️ Life'],
-      ['bookmarks', '📍 Spots']
-    ]) {
-      const b = document.createElement('button');
-      b.className = 'np-tab' + (activeTab === id ? ' active' : '');
-      b.textContent = label;
-      b.onclick = () => { activeTab = id; render(); };
-      tabs.appendChild(b);
+  function appHeader(title, rightText = '') {
+    const h = document.createElement('div');
+    h.className = 'np-appbar';
+    h.innerHTML = `<span>${title}</span><span style="font-size:10px;color:#f2b705;">${rightText}</span>`;
+    screenEl.appendChild(h);
+  }
+
+  function renderHome() {
+    const prof = multiplayer?.profile;
+    const banner = document.createElement('div');
+    banner.className = 'np-card';
+    banner.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:13px;font-weight:900;color:#fff;">${prof ? prof.display_name : 'Naija Explorer (Guest)'}</div>
+          <div class="np-sub">${prof ? `${prof.home_state} · Code: ${prof.friend_code}` : 'Tap Profile to save & add friends'}</div>
+        </div>
+        <span style="font-size:10px;font-weight:800;background:#0e7c47;padding:3px 7px;border-radius:999px;">${multiplayer?.roomCode || 'LAGOS'}</span>
+      </div>
+    `;
+    screenEl.appendChild(banner);
+
+    const grid = document.createElement('div');
+    grid.className = 'np-grid';
+    for (const app of APPS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'np-appicon';
+      const badge = app.id === 'chat' && unreadChat > 0 ? `<span class="np-badge">${unreadChat}</span>` : '';
+      btn.innerHTML = `
+        <div class="np-appicon-box" style="background:${app.bg};">${app.icon}${badge}</div>
+        <span class="np-appicon-lbl">${app.label}</span>
+      `;
+      btn.addEventListener('click', () => {
+        activeApp = app.id;
+        if (app.id === 'chat') unreadChat = 0;
+        renderBody();
+      });
+      grid.appendChild(btn);
     }
-    panel.appendChild(tabs);
+    screenEl.appendChild(grid);
 
-    const body = document.createElement('div');
-    body.className = 'np-body';
+    const miniRadio = document.createElement('button');
+    miniRadio.type = 'button';
+    miniRadio.className = `np-item${radio.isPlaying ? ' active' : ''}`;
+    miniRadio.innerHTML = `<span>🎵 ${radio.currentSong.title}<span class="np-sub">${radio.isPlaying ? radio.streamStatus : 'Tap to play live Afrobeats FM'}</span></span><span>${radio.isPlaying ? '⏸' : '▶'}</span>`;
+    miniRadio.addEventListener('click', () => {
+      radio.togglePlay();
+      renderBody();
+    });
+    screenEl.appendChild(miniRadio);
+  }
 
-    if (activeTab === 'radio') {
-      // Top playback control bar (Prev / Play-Pause / Next)
-      const ctrlRow = document.createElement('div');
-      ctrlRow.className = 'np-row';
-      const prevBtn = document.createElement('button');
-      prevBtn.className = 'np-tab';
-      prevBtn.textContent = '⏮ Prev';
-      prevBtn.onclick = () => {
-        const s = radio.prevSong();
-        if (onToast) onToast(`🎵 Naija FM: "${s.title}" (${s.bpm} BPM)`);
-        render();
-      };
-      const playBtn = document.createElement('button');
-      playBtn.className = 'np-tab active';
-      playBtn.textContent = radio.isPlaying ? '⏸ Pause FM' : '▶ Play FM';
-      playBtn.onclick = () => {
-        const on = radio.togglePlay();
-        if (onToast) onToast(on ? `🎵 Playing "${radio.currentSong.title}"` : '🔇 Naija FM Paused');
-        render();
-      };
-      const nextBtn = document.createElement('button');
-      nextBtn.className = 'np-tab';
-      nextBtn.textContent = 'Next ⏭ (R)';
-      nextBtn.onclick = () => {
-        const s = radio.nextSong();
-        if (onToast) onToast(`🎵 Naija FM: "${s.title}" (${s.bpm} BPM)`);
-        render();
-      };
-      ctrlRow.append(prevBtn, playBtn, nextBtn);
-      body.appendChild(ctrlRow);
+  function renderProfile() {
+    appHeader('👤 My Naija Profile', multiplayer?.profile ? 'Cloud Synced' : 'Supabase');
+    const prof = multiplayer?.profile;
 
-      for (const song of radio.songs) {
-        const isCurrent = radio.isPlaying && radio.currentSong.id === song.id;
-        const b = document.createElement('button');
-        b.className = 'np-item' + (isCurrent ? ' active' : '');
-        b.innerHTML = `<span>${song.title}<span class="np-sub">${song.artist} · ${song.bpm} BPM</span></span><span>${isCurrent ? '🔊' : '▶'}</span>`;
-        b.onclick = () => {
-          radio.playSongById(song.id);
-          if (onToast) onToast(`🎵 Now Playing: "${song.title}" — ${song.artist}`);
-          render();
-        };
-        body.appendChild(b);
+    if (prof) {
+      const card = document.createElement('div');
+      card.className = 'np-card';
+      card.innerHTML = `
+        <div style="font-size:14px;font-weight:900;">${prof.display_name} <span style="color:#4ade80;font-size:11px;">@${prof.username}</span></div>
+        <div class="np-sub">Friend Code: <b style="color:#f2b705;">${prof.friend_code}</b> (Share with friends!)</div>
+        <div class="np-sub">Home State: ${prof.home_state} · Outfit: ${prof.outfit}</div>
+      `;
+      screenEl.appendChild(card);
+
+      const nameIn = document.createElement('input');
+      nameIn.className = 'np-input';
+      nameIn.value = prof.display_name || '';
+      nameIn.placeholder = 'Display Name';
+      const stateSel = document.createElement('select');
+      stateSel.className = 'np-select';
+      for (const st of NIGERIA_STATES) {
+        const opt = document.createElement('option');
+        opt.value = st; opt.textContent = st;
+        if (st === prof.home_state) opt.selected = true;
+        stateSel.appendChild(opt);
       }
-    } else if (activeTab === 'air') {
-      const av = aerial?.airVehicles;
-      if (av) {
-        const sec1 = document.createElement('div');
-        sec1.className = 'np-sec';
-        sec1.textContent = 'Mid-Air Transport Mode (Press X in Air)';
-        body.appendChild(sec1);
-        for (const m of av.modes) {
-          const isCur = av.currentMode.id === m.id;
-          const b = document.createElement('button');
-          b.className = 'np-item' + (isCur ? ' active' : '');
-          b.innerHTML = `<span>${m.icon} ${m.name}<span class="np-sub">Switch mid-air or launch now</span></span><span>${isCur ? 'ACTIVE' : 'Fly'}</span>`;
-          b.onclick = () => {
-            av.setAirCraftMode(m.id);
-            av.setBoostGear(m.defaultGear);
-            if (!aerial.state.active) aerial.startFlight({});
-            else aerial.setAerialMode('FLIGHT');
-            if (onToast) onToast(`${m.icon} Switched to ${m.name} (${av.currentGear.name})!`);
-            render();
-          };
-          body.appendChild(b);
-        }
-
-        const sec2 = document.createElement('div');
-        sec2.className = 'np-sec';
-        sec2.textContent = 'Supersonic Boost Speed Gear (Press B or 1–4)';
-        body.appendChild(sec2);
-        for (const g of av.gears) {
-          const isCur = av.currentGear.id === g.id;
-          const b = document.createElement('button');
-          b.className = 'np-item' + (isCur ? ' active' : '');
-          b.innerHTML = `<span>⚡ ${g.label}<span class="np-sub">Hold Shift + W in flight for ${g.boostSpd} m/s boost</span></span><span>${isCur ? '✓' : 'Set'}</span>`;
-          b.onclick = () => {
-            av.setBoostGear(g.id);
-            if (onToast) onToast(`⚡ Flight Speed: ${g.label}`);
-            render();
-          };
-          body.appendChild(b);
-        }
-      }
-    } else if (activeTab === 'wardrobe') {
-      const hint = document.createElement('div');
-      hint.className = 'np-sec';
-      hint.textContent = 'Select Costume & 3D Headgear (Press O anytime)';
-      body.appendChild(hint);
-      for (const fit of wardrobe.outfits) {
-        const isAct = wardrobe.current.id === fit.id;
-        const b = document.createElement('button');
-        b.className = 'np-item' + (isAct ? ' active' : '');
-        b.innerHTML = `<span>${fit.name}<span class="np-sub">${fit.desc}</span></span><span>${isAct ? '✓ Wearing' : 'Wear'}</span>`;
-        b.onclick = () => {
-          if (onEnsureCharacterVisible) onEnsureCharacterVisible();
-          wardrobe.setOutfitById(fit.id, true);
-          render();
-        };
-        body.appendChild(b);
-      }
-    } else if (activeTab === 'cities') {
-      const cityBar = document.createElement('div');
-      cityBar.className = 'np-row';
-      for (const [cid, label] of [['lagos', '🌆 Lagos Life (16)'], ['ph', '🌴 PH Life (16)']]) {
-        const b = document.createElement('button');
-        b.className = 'np-tab' + (activeCity === cid ? ' active' : '');
-        b.textContent = label;
-        b.onclick = () => { activeCity = cid; render(); };
-        cityBar.appendChild(b);
-      }
-      body.appendChild(cityBar);
-
-      const list = activeCity === 'ph' ? PH_LIFE_VENUES : LAGOS_LIFE_VENUES;
-      for (const v of list) {
-        const b = document.createElement('button');
-        b.className = 'np-item';
-        b.innerHTML = `<span>${v.name}<span class="np-sub">${v.district} · ${v.category}</span></span><span>🪂 Go</span>`;
-        b.onclick = () => {
-          setOpen(false);
-          if (onTeleportBookmark) onTeleportBookmark({ name: v.name, lat: v.lat, lng: v.lng });
-        };
-        body.appendChild(b);
-      }
-    } else if (activeTab === 'bookmarks') {
-      const launch = document.createElement('button');
-      launch.className = 'np-item active';
-      launch.innerHTML = `<span>💍 ${skyRings.active ? 'Restart Sky-Ring Course' : 'Start Sky-Ring Time Trial'}<span class="np-sub">8 golden aerial rings + ghost trail</span></span><span>⚡</span>`;
-      launch.onclick = () => {
-        setOpen(false);
-        if (onStartRings) onStartRings();
-      };
-      body.appendChild(launch);
-
-      const addRow = document.createElement('div');
-      addRow.className = 'np-row';
-      const inp = document.createElement('input');
-      inp.className = 'np-input';
-      inp.placeholder = 'Bookmark current GPS spot…';
+      const bioIn = document.createElement('input');
+      bioIn.className = 'np-input';
+      bioIn.value = prof.bio || '';
+      bioIn.placeholder = 'Short bio...';
       const saveBtn = document.createElement('button');
-      saveBtn.className = 'np-tab active';
-      saveBtn.style.flex = '0 0 auto';
-      saveBtn.style.padding = '6px 10px';
-      saveBtn.textContent = '+ Save';
-      saveBtn.onclick = () => {
-        const gps = getCurrentGps ? getCurrentGps() : { lat: 6.4281, lng: 3.4219, name: 'Saved Spot' };
-        const label = inp.value.trim() || gps.name || 'Saved Spot';
-        persistence.addBookmark(label, gps.lat, gps.lng);
-        if (onToast) onToast(`Bookmarked "${label}"!`);
-        render();
-      };
-      addRow.append(inp, saveBtn);
-      body.appendChild(addRow);
-
-      for (const bm of persistence.profile.bookmarks) {
-        const b = document.createElement('button');
-        b.className = 'np-item';
-        b.innerHTML = `<span>${bm.name}<span class="np-sub">${bm.lat.toFixed(4)}°N, ${bm.lng.toFixed(4)}°E</span></span><span>🪂 Go</span>`;
-        b.onclick = () => {
-          setOpen(false);
-          if (onTeleportBookmark) onTeleportBookmark(bm);
-        };
-        body.appendChild(b);
-      }
+      saveBtn.className = 'np-item active';
+      saveBtn.textContent = '💾 Save Profile to Supabase';
+      saveBtn.addEventListener('click', async () => {
+        const res = await multiplayer.updateProfile({
+          display_name: nameIn.value.trim() || prof.display_name,
+          home_state: stateSel.value,
+          bio: bioIn.value.trim()
+        });
+        onToast?.(res.error ? `Error: ${res.error}` : 'Profile saved to Supabase!');
+        renderBody();
+      });
+      const outBtn = document.createElement('button');
+      outBtn.className = 'np-item';
+      outBtn.textContent = '🚪 Sign Out';
+      outBtn.addEventListener('click', async () => {
+        await multiplayer.signOut();
+        onToast?.('Signed out');
+        renderBody();
+      });
+      screenEl.append(nameIn, stateSel, bioIn, saveBtn, outBtn);
+      return;
     }
 
-    panel.appendChild(body);
+    const modeRow = document.createElement('div');
+    modeRow.className = 'np-row';
+    for (const [id, lbl] of [['signup', 'Create Profile'], ['signin', 'Sign In']]) {
+      const b = document.createElement('button');
+      b.className = `np-item${authMode === id ? ' active' : ''}`;
+      b.style.flex = '1';
+      b.textContent = lbl;
+      b.addEventListener('click', () => { authMode = id; renderBody(); });
+      modeRow.appendChild(b);
+    }
+    screenEl.appendChild(modeRow);
+
+    const emailIn = document.createElement('input');
+    emailIn.className = 'np-input'; emailIn.type = 'email'; emailIn.placeholder = 'Email address';
+    const passIn = document.createElement('input');
+    passIn.className = 'np-input'; passIn.type = 'password'; passIn.placeholder = 'Password (6+ chars)';
+    screenEl.append(emailIn, passIn);
+
+    let nameIn = null; let stateSel = null;
+    if (authMode === 'signup') {
+      nameIn = document.createElement('input');
+      nameIn.className = 'np-input'; nameIn.placeholder = 'Display Name (e.g. LagosBoss)';
+      stateSel = document.createElement('select');
+      stateSel.className = 'np-select';
+      for (const st of NIGERIA_STATES) {
+        const opt = document.createElement('option');
+        opt.value = st; opt.textContent = `Home State: ${st}`;
+        stateSel.appendChild(opt);
+      }
+      screenEl.append(nameIn, stateSel);
+    }
+
+    const submit = document.createElement('button');
+    submit.className = 'np-item active';
+    submit.textContent = authMode === 'signup' ? '🚀 Create My Naija Profile' : '🔓 Sign In';
+    submit.addEventListener('click', async () => {
+      submit.textContent = 'Connecting...';
+      const res = authMode === 'signup'
+        ? await multiplayer.signUp({
+            email: emailIn.value.trim(),
+            password: passIn.value,
+            displayName: nameIn.value.trim(),
+            homeState: stateSel.value,
+            outfit: wardrobe.current?.id || 'explorer'
+          })
+        : await multiplayer.signIn({ email: emailIn.value.trim(), password: passIn.value });
+      if (res.error) onToast?.(res.error);
+      else onToast?.(`Welcome ${res.profile?.display_name || 'Explorer'}!`);
+      renderBody();
+    });
+    screenEl.appendChild(submit);
+  }
+
+  function renderContacts() {
+    appHeader('👥 Contacts & Rooms', multiplayer?.roomCode || 'LAGOS-PUBLIC');
+
+    const secRoom = document.createElement('div');
+    secRoom.className = 'np-sec';
+    secRoom.textContent = 'Public State Lobbies & Private Room Code';
+    screenEl.appendChild(secRoom);
+
+    const roomRow = document.createElement('div');
+    roomRow.className = 'np-row';
+    const roomIn = document.createElement('input');
+    roomIn.className = 'np-input';
+    roomIn.placeholder = 'Room code (e.g. CREW-4821)';
+    roomIn.value = multiplayer?.roomCode || '';
+    const joinBtn = document.createElement('button');
+    joinBtn.className = 'np-item active';
+    joinBtn.textContent = 'Join';
+    joinBtn.addEventListener('click', async () => {
+      const code = await multiplayer.joinRoom(roomIn.value);
+      onToast?.(`Joined Live Room: ${code}`);
+      renderBody();
+    });
+    roomRow.append(roomIn, joinBtn);
+    screenEl.appendChild(roomRow);
+
+    const pubRow = document.createElement('div');
+    pubRow.className = 'np-row';
+    pubRow.style.flexWrap = 'wrap';
+    for (const r of multiplayer?.PUBLIC_ROOMS || []) {
+      const b = document.createElement('button');
+      b.className = `np-item${multiplayer.roomCode === r.code ? ' active' : ''}`;
+      b.style.padding = '5px 8px'; b.style.fontSize = '10px';
+      b.textContent = r.label.replace(' Lobby', '');
+      b.addEventListener('click', async () => {
+        await multiplayer.joinRoom(r.code);
+        onToast?.(`Switched to ${r.label}`);
+        renderBody();
+      });
+      pubRow.appendChild(b);
+    }
+    screenEl.appendChild(pubRow);
+
+    const secAdd = document.createElement('div');
+    secAdd.className = 'np-sec';
+    secAdd.textContent = 'Add Friend by Code or Username';
+    screenEl.appendChild(secAdd);
+
+    const addRow = document.createElement('div');
+    addRow.className = 'np-row';
+    const codeIn = document.createElement('input');
+    codeIn.className = 'np-input';
+    codeIn.placeholder = 'Friend Code (NG-4821) or @user';
+    const addBtn = document.createElement('button');
+    addBtn.className = 'np-item active';
+    addBtn.textContent = '+ Add';
+    addBtn.addEventListener('click', async () => {
+      const res = await multiplayer.addFriendByCode(codeIn.value);
+      onToast?.(res.error || `Added ${res.added.display_name}!`);
+      if (!res.error) codeIn.value = '';
+      renderBody();
+    });
+    addRow.append(codeIn, addBtn);
+    screenEl.appendChild(addRow);
+
+    const secOnline = document.createElement('div');
+    secOnline.className = 'np-sec';
+    secOnline.textContent = `Friends & Players Here (${(multiplayer?.friends?.length || 0)} saved · ${(multiplayer?.onlinePeers?.length || 0)} nearby)`;
+    screenEl.appendChild(secOnline);
+
+    const peers = multiplayer?.onlinePeers || [];
+    for (const p of peers) {
+      const b = document.createElement('button');
+      b.className = 'np-item';
+      b.innerHTML = `<span>🟢 ${p.display_name}<span class="np-sub">Live in ${multiplayer.roomCode} · ${p.home_state || 'Nigeria'}</span></span><span>Join GPS</span>`;
+      b.addEventListener('click', () => {
+        if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
+          onTeleportBookmark?.({ name: `${p.display_name}'s Spot`, lat: p.lat, lng: p.lng });
+          setOpen(false);
+        } else onToast?.(`${p.display_name} is in Zuma Sandbox`);
+      });
+      screenEl.appendChild(b);
+    }
+
+    for (const f of multiplayer?.friends || []) {
+      const b = document.createElement('button');
+      b.className = 'np-item';
+      b.innerHTML = `<span>👤 ${f.display_name} (${f.friend_code})<span class="np-sub">${f.last_place || f.home_state}</span></span><span>${f.last_lat ? '📍 Join' : 'Chat'}</span>`;
+      b.addEventListener('click', () => {
+        if (Number.isFinite(f.last_lat) && Number.isFinite(f.last_lng)) {
+          onTeleportBookmark?.({ name: `${f.display_name} · ${f.last_place || f.home_state}`, lat: f.last_lat, lng: f.last_lng });
+          setOpen(false);
+        } else { activeApp = 'chat'; renderBody(); }
+      });
+      screenEl.appendChild(b);
+    }
+  }
+
+  function renderChat() {
+    appHeader('💬 Live Naija Chat', multiplayer?.roomCode || 'LAGOS');
+
+    const log = document.createElement('div');
+    log.className = 'np-chatlog';
+    const msgs = multiplayer?.messages || [];
+    if (msgs.length === 0) {
+      log.innerHTML = '<div class="np-sub" style="padding:10px;text-align:center;">No messages yet — say hi to your crew!</div>';
+    } else {
+      for (const m of msgs) {
+        const d = document.createElement('div');
+        d.className = 'np-msg';
+        d.innerHTML = `<b>${m.sender_name || 'Explorer'}:</b> ${m.body}`;
+        log.appendChild(d);
+      }
+    }
+    screenEl.appendChild(log);
+    log.scrollTop = log.scrollHeight;
+
+    const emRow = document.createElement('div');
+    emRow.className = 'np-row';
+    for (const [em, txt] of [['👋', '👋 Waves hello!'], ['💃', '💃 Afrobeat dance!'], ['🔥', '🔥 Lagos vibes!'], ['🚤', '🚤 Pull up to the beach!']]) {
+      const b = document.createElement('button');
+      b.className = 'np-item'; b.style.flex = '1'; b.style.justifyContent = 'center'; b.style.padding = '5px';
+      b.textContent = em;
+      b.addEventListener('click', () => {
+        multiplayer?.sendChatMessage(txt, em);
+        onToast?.(txt);
+        renderBody();
+      });
+      emRow.appendChild(b);
+    }
+    screenEl.appendChild(emRow);
+
+    const row = document.createElement('div');
+    row.className = 'np-row';
+    const inp = document.createElement('input');
+    inp.className = 'np-input';
+    inp.placeholder = 'Message friends in room...';
+    const send = document.createElement('button');
+    send.className = 'np-item active';
+    send.textContent = 'Send';
+    const doSend = () => {
+      if (!inp.value.trim()) return;
+      multiplayer?.sendChatMessage(inp.value.trim());
+      inp.value = '';
+      renderBody();
+    };
+    send.addEventListener('click', doSend);
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') doSend(); });
+    row.append(inp, send);
+    screenEl.appendChild(row);
+  }
+
+  function renderBeaches() {
+    appHeader('🏖️ Nigerian Beaches & Water', 'Jetski & Boat');
+
+    const craftRow = document.createElement('div');
+    craftRow.className = 'np-row';
+    const skiBtn = document.createElement('button');
+    skiBtn.className = 'np-item active'; skiBtn.style.flex = '1';
+    skiBtn.textContent = '🚤 Ride Jetski';
+    skiBtn.addEventListener('click', () => { onSpawnWatercraft?.('jetski'); setOpen(false); });
+    const boatBtn = document.createElement('button');
+    boatBtn.className = 'np-item'; boatBtn.style.flex = '1';
+    boatBtn.textContent = '⛵ Ride Boat';
+    boatBtn.addEventListener('click', () => { onSpawnWatercraft?.('boat'); setOpen(false); });
+    craftRow.append(skiBtn, boatBtn);
+    screenEl.appendChild(craftRow);
+
+    const sec = document.createElement('div');
+    sec.className = 'np-sec';
+    sec.textContent = 'All Lagos Beaches & Coastal Resorts';
+    screenEl.appendChild(sec);
+
+    const beaches = [
+      ...LAGOS_LIFE_VENUES.filter((v) => v.category === 'Beach'),
+      ...STATE_HOTSPOT_VENUES.filter((v) => v.category === 'Beach')
+    ];
+    for (const v of beaches) {
+      const b = document.createElement('button');
+      b.className = 'np-item';
+      b.innerHTML = `<span>🏖️ ${v.name}<span class="np-sub">${v.district}</span></span><span>Go ▶</span>`;
+      b.addEventListener('click', () => {
+        onTeleportBookmark?.({ name: v.name, lat: v.lat, lng: v.lng });
+        setOpen(false);
+      });
+      screenEl.appendChild(b);
+    }
+  }
+
+  function renderRadio() {
+    appHeader('🎵 Naija FM Live', radio.isPlaying ? '🔴 ON AIR' : 'Paused');
+    const now = radio.currentSong;
+    const ctrl = document.createElement('div');
+    ctrl.className = 'np-card';
+    ctrl.innerHTML = `<div style="font-size:12.5px;font-weight:900;">${now.title}</div><div class="np-sub">${now.artist} · ${radio.streamStatus}</div>`;
+    const row = document.createElement('div');
+    row.className = 'np-row';
+    for (const [lbl, fn] of [['⏮', () => radio.prevSong()], [radio.isPlaying ? '⏸ Pause' : '▶ Play Live', () => radio.togglePlay()], ['⏭', () => radio.nextSong()]]) {
+      const b = document.createElement('button');
+      b.className = 'np-item'; b.style.flex = '1'; b.style.justifyContent = 'center';
+      b.textContent = lbl;
+      b.addEventListener('click', () => { fn(); renderBody(); });
+      row.appendChild(b);
+    }
+    const vol = document.createElement('input');
+    vol.type = 'range'; vol.min = '0'; vol.max = '1'; vol.step = '0.05'; vol.value = String(radio.volume ?? 0.78);
+    vol.style.width = '100%';
+    vol.addEventListener('input', () => radio.setVolume?.(parseFloat(vol.value)));
+    ctrl.append(row, vol);
+    screenEl.appendChild(ctrl);
+
+    for (const s of radio.songs) {
+      const b = document.createElement('button');
+      b.className = `np-item${radio.stationId === s.id ? ' active' : ''}`;
+      b.innerHTML = `<span>📻 ${s.title}<span class="np-sub">${s.artist}</span></span><span>${radio.stationId === s.id ? '🔊' : '▶'}</span>`;
+      b.addEventListener('click', () => {
+        radio.playSongById(s.id);
+        onToast?.(`Tuned Live: ${s.title}`);
+        renderBody();
+      });
+      screenEl.appendChild(b);
+    }
+  }
+
+  function renderLife() {
+    appHeader('🏙️ City Life & State Hubs', 'Real GPS');
+    const row = document.createElement('div');
+    row.className = 'np-row';
+    for (const [id, lbl] of [['lagos', 'Lagos'], ['ph', 'Port Harcourt'], ['states', '36 States']]) {
+      const b = document.createElement('button');
+      b.className = `np-item${activeCity === id ? ' active' : ''}`;
+      b.style.flex = '1'; b.style.justifyContent = 'center'; b.style.padding = '6px';
+      b.textContent = lbl;
+      b.addEventListener('click', () => { activeCity = id; renderBody(); });
+      row.appendChild(b);
+    }
+    screenEl.appendChild(row);
+    const list = activeCity === 'lagos' ? LAGOS_LIFE_VENUES : activeCity === 'ph' ? PH_LIFE_VENUES : STATE_HOTSPOT_VENUES;
+    for (const v of list) {
+      const b = document.createElement('button');
+      b.className = 'np-item';
+      b.innerHTML = `<span>${v.name}<span class="np-sub">${v.district} · ${v.category}</span></span><span>Drop ▶</span>`;
+      b.addEventListener('click', () => {
+        onTeleportBookmark?.({ name: v.name, lat: v.lat, lng: v.lng });
+        setOpen(false);
+      });
+      screenEl.appendChild(b);
+    }
+  }
+
+  function renderAir() {
+    appHeader('🛩️ Jets, Boost & Water', 'Instant Switch');
+    const craftRow = document.createElement('div');
+    craftRow.className = 'np-row';
+    for (const [mode, lbl] of [['jetski', '🚤 Beach Jetski'], ['boat', '⛵ Lagoon Boat']]) {
+      const b = document.createElement('button');
+      b.className = 'np-item active'; b.style.flex = '1'; b.textContent = lbl;
+      b.addEventListener('click', () => { onSpawnWatercraft?.(mode); setOpen(false); });
+      craftRow.appendChild(b);
+    }
+    screenEl.appendChild(craftRow);
+
+    if (aerial?.airVehicles) {
+      const curCraft = aerial.airVehicles.getAirCraftMode();
+      for (const m of aerial.airVehicles.modes) {
+        const b = document.createElement('button');
+        b.className = `np-item${curCraft === m.id ? ' active' : ''}`;
+        b.innerHTML = `<span>${m.label}<span class="np-sub">Press X mid-air to switch</span></span><span>${curCraft === m.id ? 'Active' : 'Fly'}</span>`;
+        b.addEventListener('click', () => {
+          aerial.airVehicles.setAirCraftMode(m.id);
+          if (!aerial.state.active) aerial.startFlight({});
+          onToast?.(`Switched to ${m.label}`);
+          renderBody();
+        });
+        screenEl.appendChild(b);
+      }
+      const curGear = aerial.getBoostGear();
+      for (const g of aerial.boostGears) {
+        const b = document.createElement('button');
+        b.className = `np-item${curGear.id === g.id ? ' active' : ''}`;
+        b.innerHTML = `<span>⚡ ${g.label}<span class="np-sub">${g.speed} m/s · Press B</span></span><span>${curGear.id === g.id ? 'ON' : 'Set'}</span>`;
+        b.addEventListener('click', () => {
+          aerial.setBoostGear(g.id);
+          if (!aerial.state.active) aerial.startFlight({});
+          onToast?.(`Boost: ${g.label}`);
+          renderBody();
+        });
+        screenEl.appendChild(b);
+      }
+    }
+    const ringBtn = document.createElement('button');
+    ringBtn.className = 'np-item active';
+    ringBtn.textContent = '💍 Start Sky-Ring Time Trial';
+    ringBtn.addEventListener('click', () => { onStartRings?.(); setOpen(false); });
+    screenEl.appendChild(ringBtn);
+  }
+
+  function renderOutfits() {
+    appHeader('👕 Nigerian Wardrobe', '3D Costumes');
+    for (const o of wardrobe.outfits) {
+      const active = wardrobe.current?.id === o.id;
+      const b = document.createElement('button');
+      b.className = `np-item${active ? ' active' : ''}`;
+      b.innerHTML = `<span>${o.name}<span class="np-sub">${o.desc}</span></span><span>${active ? 'Wearing' : 'Wear'}</span>`;
+      b.addEventListener('click', () => {
+        onEnsureCharacterVisible?.();
+        wardrobe.setOutfitById(o.id);
+        multiplayer?.updateProfile?.({ outfit: o.id });
+        renderBody();
+      });
+      screenEl.appendChild(b);
+    }
+  }
+
+  function renderSpots() {
+    appHeader('📌 Saved GPS Spots', 'Synced');
+    const row = document.createElement('div');
+    row.className = 'np-row';
+    const inp = document.createElement('input');
+    inp.className = 'np-input'; inp.placeholder = 'Save current spot name...';
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'np-item active'; saveBtn.textContent = 'Save';
+    saveBtn.addEventListener('click', () => {
+      const gps = getCurrentGps?.();
+      if (!gps) return;
+      const entry = persistence.addBookmark(inp.value || gps.name || 'My Spot', gps.lat, gps.lng);
+      inp.value = '';
+      onToast?.(`Bookmarked: ${entry.name}`);
+      renderBody();
+    });
+    row.append(inp, saveBtn);
+    screenEl.appendChild(row);
+    for (const bm of persistence.profile.bookmarks) {
+      const b = document.createElement('button');
+      b.className = 'np-item';
+      b.innerHTML = `<span>📍 ${bm.name}<span class="np-sub">${bm.lat.toFixed(4)}, ${bm.lng.toFixed(4)}</span></span><span>Go ▶</span>`;
+      b.addEventListener('click', () => { onTeleportBookmark?.(bm); setOpen(false); });
+      screenEl.appendChild(b);
+    }
+  }
+
+  function renderBody() {
+    updateStatusBar();
+    screenEl.innerHTML = '';
+    if (activeApp === 'home') renderHome();
+    else if (activeApp === 'profile') renderProfile();
+    else if (activeApp === 'contacts') renderContacts();
+    else if (activeApp === 'chat') renderChat();
+    else if (activeApp === 'beaches') renderBeaches();
+    else if (activeApp === 'radio') renderRadio();
+    else if (activeApp === 'life') renderLife();
+    else if (activeApp === 'air') renderAir();
+    else if (activeApp === 'outfits') renderOutfits();
+    else if (activeApp === 'spots') renderSpots();
   }
 
   function setOpen(next) {
     open = Boolean(next);
     panel.hidden = !open;
-    if (open) render();
+    if (open) renderBody();
   }
 
-  function toggle() {
-    setOpen(!open);
-  }
+  toggleBtn.addEventListener('click', () => setOpen(!open));
+  panel.querySelector('#npCloseBtn').addEventListener('click', () => setOpen(false));
+  panel.querySelector('#npHomeBtn').addEventListener('click', () => { activeApp = 'home'; renderBody(); });
+  panel.querySelector('#npBackBtn').addEventListener('click', () => {
+    if (activeApp === 'home') setOpen(false);
+    else { activeApp = 'home'; renderBody(); }
+  });
 
-  function addPhoto(dataUrl) {
-    if (!dataUrl) return;
-    gallery.unshift(dataUrl);
-    if (gallery.length > 8) gallery.length = 8;
-  }
-
-  toggleBtn.addEventListener('click', toggle);
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyN' && !e.repeat && document.activeElement?.tagName !== 'INPUT') {
-      toggle();
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    if (e.code === 'KeyN') setOpen(!open);
+    else if (e.code === 'KeyR') {
+      const s = radio.nextSong();
+      onToast?.(`Naija FM Live: ${s.title}`);
+      if (open && activeApp === 'radio') renderBody();
+    } else if (e.code === 'KeyO') {
+      onEnsureCharacterVisible?.();
+      wardrobe.cycleOutfit();
+      if (open && activeApp === 'outfits') renderBody();
     }
   });
 
   return {
-    get isOpen() { return open; },
+    get open() { return open; },
     setOpen,
-    toggle,
-    render,
-    addPhoto
+    notifyChat() {
+      if (!open || activeApp !== 'chat') unreadChat++;
+      if (open) renderBody();
+    },
+    refresh() {
+      if (open) renderBody();
+    },
+    addPhoto() {},
+    dispose() {
+      toggleBtn.remove();
+      panel.remove();
+      style.remove();
+    }
   };
 }

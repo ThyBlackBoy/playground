@@ -30,6 +30,7 @@ import { createLiveMinimap } from '../ui/minimap.mjs';
 import { createProfilerOverlay } from '../ui/profiler.mjs';
 import { createPhotoMode } from '../ui/photo-mode.mjs';
 import { createBuildingInterior } from '../world/building-interior.mjs';
+import { createMultiplayer } from './multiplayer.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -115,12 +116,25 @@ export function createFeaturesHub({
   });
 
   const _gpsTmp = { lat: 6.4281, lng: 3.4219 };
-  const phone = createNaijaPhone({
+  let phone = null;
+  const multiplayer = createMultiplayer({
+    scene,
+    terrain,
+    getLocalOrigin: () => (terrain.realMode ? terrain.origin : null),
+    onRemoteChange: () => phone?.refresh?.(),
+    onChatMessage: (msg) => {
+      if (msg && msg.body) hud.showToast(`💬 ${msg.sender_name}: ${msg.body}`);
+      phone?.notifyChat?.();
+    }
+  });
+
+  phone = createNaijaPhone({
     radio,
     wardrobe,
     persistence,
     skyRings,
     aerial,
+    multiplayer,
     getCurrentGps: () => {
       if (terrain.realMode && terrain.origin) {
         const p = loco.root.position;
@@ -141,6 +155,22 @@ export function createFeaturesHub({
         camRig.setMode('TP', true);
       }
       hud.showToast('Sky-Ring Time Trial active! Fly through the golden rings!');
+    },
+    onSpawnWatercraft: (mode = 'jetski') => {
+      const boat = Array.isArray(vehicles) ? vehicles.find((v) => v && typeof v.setCraftMode === 'function') : null;
+      if (!boat) {
+        hud.showToast('Watercraft unavailable in this mode.');
+        return;
+      }
+      boat.setCraftMode(mode);
+      const p = loco.root.position;
+      const yaw = loco.root.rotation.y || 0;
+      const sx = p.x + Math.sin(yaw) * 4.5;
+      const sz = p.z + Math.cos(yaw) * 4.5;
+      boat.root.position.set(sx, terrain.height(sx, sz) + 0.12, sz);
+      boat.root.rotation.y = yaw;
+      if (aerial.state.active) aerial.exitFlight();
+      hud.showToast(`${boat.name} deployed right ahead! Press E to ride.`);
     },
     onEnsureCharacterVisible: () => {
       // Ensure third-person hero visibility when trying on outfits so player sees the costume change!
@@ -246,6 +276,12 @@ export function createFeaturesHub({
     skyRings.update(dt, focusPos);
     streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
     radio.update(dt);
+    if (!canonicalMode) {
+      const gps = terrain.realMode && terrain.origin
+        ? { ...localToLatLng(focusPos.x, focusPos.z, terrain.origin, _gpsTmp), place: terrain.origin.name }
+        : null;
+      multiplayer.update(dt, focusPos, loco.root.rotation.y, gps, wardrobe.current?.id || 'explorer');
+    }
     if (!isRafPaused?.()) {
       minimap.update(dt, {
         terrain,
