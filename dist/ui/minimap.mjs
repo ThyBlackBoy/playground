@@ -66,7 +66,9 @@ export function createLiveMinimap({ onOpenFullMap } = {}) {
   let visible = true;
   let canonicalHidden = false;
   let lastDrawWallMs = 0;
+  let rafScheduled = false;
   let lastLabel = '';
+  const _pending = { lat: 9.1306, lng: 7.2336, zoom: 16, heading: 0, label: '' };
 
   function getTileImage(z, tx, ty) {
     const key = `${z}/${tx}/${ty}`;
@@ -145,28 +147,34 @@ export function createLiveMinimap({ onOpenFullMap } = {}) {
     }
   }
 
+  function flushRafDraw() {
+    rafScheduled = false;
+    if (!visible || canonicalHidden) return;
+    lastDrawWallMs = performance.now();
+    drawMap(_pending.lat, _pending.lng, _pending.zoom, _pending.heading, _pending.label);
+  }
+
   function update(dt, { terrain, focusPos, headingYaw, isAerial, agl }) {
     const shouldShow = !canonicalHidden;
     if (shouldShow !== visible) {
       visible = shouldShow;
       root.style.display = visible ? 'block' : 'none';
     }
-    if (!visible) return;
-
-    const nowMs = performance.now();
-    if (nowMs - lastDrawWallMs < 110) return; // ~9 Hz wall-clock updates (zero simulation-loop overhead)
-    lastDrawWallMs = nowMs;
+    if (!visible || rafScheduled) return;
+    if (performance.now() - lastDrawWallMs < 140) return;
 
     if (terrain && terrain.realMode && terrain.origin) {
       localToLatLng(focusPos.x, focusPos.z, terrain.origin, _gps);
     } else {
-      // Sandbox Zuma Rock real GPS mapping
       localToLatLng(focusPos.x - 520, focusPos.z + 340, { lat: 9.1306, lng: 7.2336 }, _gps);
     }
-    const zoom = isAerial && agl > 160 ? 13 : isAerial ? 14 : 16;
-    const mapHeading = Math.PI - (headingYaw || 0);
-    const label = (terrain && terrain.realMode && terrain.origin?.name) || 'Zuma Rock · Suleja';
-    drawMap(_gps.lat, _gps.lng, zoom, mapHeading, label);
+    _pending.lat = _gps.lat;
+    _pending.lng = _gps.lng;
+    _pending.zoom = isAerial && agl > 160 ? 13 : isAerial ? 14 : 16;
+    _pending.heading = Math.PI - (headingYaw || 0);
+    _pending.label = (terrain && terrain.realMode && terrain.origin?.name) || 'Zuma Rock · Suleja';
+    rafScheduled = true;
+    requestAnimationFrame(flushRafDraw);
   }
 
   function setCanonicalHidden(hidden) {

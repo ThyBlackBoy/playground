@@ -12,8 +12,9 @@
 //  9. Extra Authored Nigerian Landmarks & Wildlife (Olumo, Obudu, Idanre, Yankari, BRT/Ferry)
 // 10. IndexedDB Save/Load & GPS Bookmarks (Check #7)
 
-import { updateEnvironmentUniforms } from './renderer.mjs';
+import { updateEnvironmentUniforms, getMaterialCount } from './renderer.mjs';
 import { createPersistence } from './persistence.mjs';
+import { createQualityManager } from './quality.mjs';
 import { createNightLights } from '../world/night-lights.mjs';
 import { createBridges } from '../world/bridges.mjs';
 import { createWardrobe } from '../char/wardrobe.mjs';
@@ -24,10 +25,14 @@ import { createCityLifeVenues } from '../world/city-life-venues.mjs';
 import { createRadio } from '../audio/radio.mjs';
 import { createNaijaPhone } from '../ui/phone.mjs';
 import { createLiveMinimap } from '../ui/minimap.mjs';
+import { createProfilerOverlay } from '../ui/profiler.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
   scene,
+  rendererCore,
+  debug,
+  liveTiles,
   terrain,
   rig,
   loco,
@@ -37,9 +42,18 @@ export function createFeaturesHub({
   hud,
   vehicles,
   triggerRealNigeriaSkyDrop,
-  getActiveVehicle
+  getActiveVehicle,
+  isRafPaused
 }) {
   const persistence = createPersistence();
+  const quality = createQualityManager({
+    rendererCore,
+    onChange: (preset) => {
+      liveTiles?.applyQualityBudget?.();
+      hud.showToast(`Graphics Quality: ${preset.label}`);
+    }
+  });
+  liveTiles?.setQualityGetter?.(() => quality.get());
   const radio = createRadio();
   const nightLights = createNightLights({ scene, terrain });
   const bridges = createBridges({ scene, terrain });
@@ -48,6 +62,12 @@ export function createFeaturesHub({
   const streetProps = createStreetProps({ scene, terrain });
   const minimap = createLiveMinimap({
     onOpenFullMap: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }))
+  });
+  const profiler = createProfilerOverlay({
+    quality,
+    getRenderStats: () => ({ ...(debug?.getStats?.() || {}), materialCount: getMaterialCount() }),
+    getTileStats: () => liveTiles?.getStats?.() || {},
+    onQualityChanged: (preset) => hud.showToast(`Graphics Quality: ${preset.label}`)
   });
 
   // Swap terrain.height ONLY when real-mode bridges actually exist (zero overhead in sandbox!)
@@ -205,13 +225,16 @@ export function createFeaturesHub({
     skyRings.update(dt, focusPos);
     streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
     radio.update(dt);
-    minimap.update(dt, {
-      terrain,
-      focusPos,
-      headingYaw: aerial.state.active ? aerial.state.yaw : camRig.state.yaw + Math.PI,
-      isAerial: aerial.state.active,
-      agl: aerial.state.agl || 0
-    });
+    if (!isRafPaused?.()) {
+      minimap.update(dt, {
+        terrain,
+        focusPos,
+        headingYaw: aerial.state.active ? aerial.state.yaw : camRig.state.yaw + Math.PI,
+        isAerial: aerial.state.active,
+        agl: aerial.state.agl || 0
+      });
+      profiler.update();
+    }
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;
@@ -236,6 +259,7 @@ export function createFeaturesHub({
     canonicalMode = Boolean(isCanonical);
     skyRings.setCanonicalHidden(canonicalMode);
     minimap.setCanonicalHidden(canonicalMode);
+    profiler.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
@@ -247,6 +271,8 @@ export function createFeaturesHub({
 
   return {
     persistence,
+    quality,
+    profiler,
     radio,
     wardrobe,
     skyRings,
@@ -265,6 +291,7 @@ export function createFeaturesHub({
       skyRings.dispose();
       streetProps.dispose();
       minimap.dispose();
+      profiler.dispose();
     }
   };
 }

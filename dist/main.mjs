@@ -615,8 +615,8 @@ function stepSimulation(dt) {
 
 // 10 Charlie Expansion Features Hub (Cockpit HUD, Night Lights, Bridges, Wardrobe, Sky Rings, Props, Phone/Radio, Weather Shaders, Extra Landmarks, IndexedDB)
 const features = createFeaturesHub({
-  scene, terrain, rig, loco, aerial, camRig, time, hud, vehicles,
-  triggerRealNigeriaSkyDrop, getActiveVehicle: () => activeVehicle
+  scene, rendererCore, debug, liveTiles, terrain, rig, loco, aerial, camRig, time, hud, vehicles,
+  triggerRealNigeriaSkyDrop, getActiveVehicle: () => activeVehicle, isRafPaused: () => rafPaused
 });
 
 // Initial warm-up

@@ -28,25 +28,18 @@ import {
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
 import { buildSatelliteGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
 import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
+import { computeDesiredLod, getLodLimits, estimateTileBytes, evictTilesToBudget } from './tile-lod.mjs';
+import { QUALITY_PRESETS } from '../core/quality.mjs';
 
 const MVT_ZOOM = 14;
 const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
-const MAX_BUILDINGS_PER_TILE = 1200;
-const MAX_BUILDINGS_SUPERSONIC = 480;
-const MAX_TREES_PER_TILE = 260;
 
 // Look-ahead streaming: the 3×3 grid chases the point the player will be at in ~26 s,
 // so an 84 m/s Sonic Power-Boost flight across Lagos→Ibadan never outruns the geometry.
 const LOOK_AHEAD_SEC = 26;
 const LOOK_AHEAD_MAX_M = 3200; // cap so a long boost cannot drag the grid off the biome
-const PRUNE_RADIUS_TILES = 3; // Chebyshev tile distance kept resident
 const STREAM_INTERVAL = 0.30; // re-evaluate ~3×/s, keeping the frame loop allocation-free
 const GRID_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1]; // 8 neighbours, flat
-
-const WALL_PALETTE_SOUTH = [0xf0ede6, 0xd8c8a8, 0xcfc6b4, 0xe3e7ea, 0xc9b08a];
-const WALL_PALETTE_NORTH = [0xdcb582, 0xcfa06b, 0xd8be94, 0xc9965f, 0xe2c79a];
-const ROOF_PALETTE = [PALETTE.roofRust, PALETTE.roofZinc, PALETTE.roofPaint];
-const ROOF_PALETTE_NORTH = [0xc99a62, 0xb88650, PALETTE.roofZinc];
 const ROAD_WIDTH = {
   motorway: 12.0,
   trunk: 10.5,
@@ -76,7 +69,9 @@ function paintGeo(geo, hex) {
   return nonIdx;
 }
 
-export function createLiveNigeriaTiles({ scene, elevation }) {
+export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
+  let qualityGetter = getQuality || null;
+  const getPreset = () => qualityGetter?.() || QUALITY_PRESETS.medium;
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
@@ -178,15 +173,20 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     return latLngToLocal(lat, lng, origin);
   }
 
-  function buildTileGroup(tx, ty, layers, origin) {
+  function buildTileGroup(tx, ty, layers, origin, lod = 0) {
+    const preset = getPreset();
+    const limits = getLodLimits(lod, preset);
     const tileGroup = new THREE.Group();
     const bounds = tileToBounds(tx, ty, MVT_ZOOM);
     const biome = nigeriaBiomeAt((bounds.north + bounds.south) * 0.5);
     const tileColliders = [];
     const roadSpots = [];
 
-    // 1. Real Satellite-Draped Mapterhorn 3D Ground Surface (Esri World Imagery / EOX Sentinel-2 Cloudless)
-    tileGroup.add(buildSatelliteGroundMesh({ z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome, segs: 24 }));
+    // 1. Real Satellite-Draped Mapterhorn 3D Ground Surface (LOD-scaled mesh tessellation)
+    tileGroup.add(buildSatelliteGroundMesh({
+      z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome,
+      segs: lod === 0 ? 24 : lod === 1 ? 16 : 8
+    }));
 
     // 2. Real OSM/OpenFreeMap Buildings (district-aware Lagos glass towers, modern duplexes & regional walls)
     const bLayer = layers.building;
@@ -222,15 +222,15 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
           }
           const w = maxX - minX;
           const d = maxZ - minZ;
-          if (w < 2.2 || d < 2.2 || w > 160 || d > 160) continue;
+          if (w < limits.minFootprintM || d < limits.minFootprintM || w > 160 || d > 160) continue;
           const cx = (minX + maxX) * 0.5;
           const cz = (minZ + maxZ) * 0.5;
-          candidates.push({ cx, cz, w, d, pts, hRaw, dist: Math.hypot(cx, cz) });
+          candidates.push({ cx, cz, w, d, pts, hRaw, area: w * d, dist: Math.hypot(cx, cz) });
         }
       }
-      candidates.sort((a, b) => a.dist - b.dist);
-      const isSupersonic = lastFlightSpeed > 140;
-      const limit = Math.min(candidates.length, isSupersonic ? MAX_BUILDINGS_SUPERSONIC : MAX_BUILDINGS_PER_TILE);
+      if (lod === 2) candidates.sort((a, b) => (b.hRaw * 20 + b.area) - (a.hRaw * 20 + a.area));
+      else candidates.sort((a, b) => a.dist - b.dist);
+      const limit = Math.min(candidates.length, limits.maxBuildings);
 
       for (let i = 0; i < limit; i++) {
         const c = candidates[i];
@@ -240,8 +240,8 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
         const wallHex = isGlass ? 0xffffff : wallPal[i % wallPal.length];
         const roofHex = roofPal[i % roofPal.length];
 
-        // At supersonic speeds use ultra-fast BoxGeometry overviews (<4 ms/tile); at cruise/walk extrude exact polygons!
-        const poly = !isSupersonic && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
+        // LOD0: exact OSM/Overture polygons; LOD1/LOD2: ultra-fast BoxGeometry massing
+        const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
         if (poly) {
           if (isGlass) glassGeos.push(poly.wallGeo);
           else wallGeos.push(poly.wallGeo);
@@ -278,13 +278,14 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       for (const f of rLayer.features) {
         const cls = f.props.class || 'minor';
         if (cls === 'ferry' || cls === 'rail' || cls === 'transit') continue;
+        if (limits.arterialRoadsOnly && cls !== 'motorway' && cls !== 'trunk' && cls !== 'primary' && cls !== 'secondary') continue;
         const rw = ROAD_WIDTH[cls] || 6.0;
         const isBridge = f.props.brunnel === 'bridge';
         const isExpressway = cls === 'motorway' || cls === 'trunk';
         const lift = isBridge ? 5.6 : 0.65;
 
         for (const line of f.paths) {
-          for (let i = 0; i < line.length - 2 && roadCount < 2400; i += 2) {
+          for (let i = 0; i < line.length - 2 && roadCount < limits.maxRoads; i += 2) {
             const p1 = tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin);
             const p2 = tileCoordToLocal(line[i + 2], line[i + 3], ext, bounds, origin);
             const mx = (p1.x + p2.x) * 0.5;
@@ -374,71 +375,118 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       tileGroup.add(m);
     }
 
-    // 5. Regional Nigerian Trees (Coastal Lagos Coconut Palms vs Savanna/Rainforest Shade Trees)
-    const rng = mulberry32(hash3(20261121, tx, ty));
-    const isPalm = Boolean(lagosDist && lagosDist.palms);
-    const trunkGeo = isPalm
-      ? new THREE.CylinderGeometry(0.14, 0.26, 6.4, 6)
-      : new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
-    trunkGeo.translate(0, isPalm ? 3.2 : 1.45, 0);
-    const canopyGeo = isPalm
-      ? new THREE.ConeGeometry(2.65, 1.35, 7)
-      : new THREE.IcosahedronGeometry(2.15, 1);
-    if (isPalm) {
-      canopyGeo.rotateX(Math.PI);
-      canopyGeo.translate(0, 6.3, 0);
-    } else {
-      canopyGeo.scale(1.25, 0.72, 1.25);
-      canopyGeo.translate(0, 3.4, 0);
-    }
-
-    const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, MAX_TREES_PER_TILE);
-    const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, MAX_TREES_PER_TILE);
-    const _dummy = new THREE.Object3D();
-    const _col = new THREE.Color(biome.tree);
-    let tCount = 0;
-
-    const spanX = latLngToLocal(bounds.north, bounds.east, origin).x - latLngToLocal(bounds.north, bounds.west, origin).x;
-    const basePt = latLngToLocal(bounds.north, bounds.west, origin);
-    const spanZ = latLngToLocal(bounds.south, bounds.west, origin).z - basePt.z;
-
-    for (let i = 0; i < MAX_TREES_PER_TILE * 2 && tCount < MAX_TREES_PER_TILE; i++) {
-      const wx = basePt.x + rng() * spanX;
-      const wz = basePt.z + rng() * spanZ;
-      let hit = false;
-      for (let c = 0; c < tileColliders.length; c++) {
-        const b = tileColliders[c];
-        if (wx > b.minX - 2.0 && wx < b.maxX + 2.0 && wz > b.minZ - 2.0 && wz < b.maxZ + 2.0) {
-          hit = true;
-          break;
-        }
+    // 5. Regional Nigerian Trees (skipped at LOD2 far skyline to save draw calls & RAM)
+    if (limits.maxTrees > 0) {
+      const rng = mulberry32(hash3(20261121, tx, ty));
+      const isPalm = Boolean(lagosDist && lagosDist.palms);
+      const trunkGeo = isPalm
+        ? new THREE.CylinderGeometry(0.14, 0.26, 6.4, 6)
+        : new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
+      trunkGeo.translate(0, isPalm ? 3.2 : 1.45, 0);
+      const canopyGeo = isPalm
+        ? new THREE.ConeGeometry(2.65, 1.35, 7)
+        : new THREE.IcosahedronGeometry(2.15, 1);
+      if (isPalm) {
+        canopyGeo.rotateX(Math.PI);
+        canopyGeo.translate(0, 6.3, 0);
+      } else {
+        canopyGeo.scale(1.25, 0.72, 1.25);
+        canopyGeo.translate(0, 3.4, 0);
       }
-      if (hit) continue;
-      const wy = elevation.height(wx, wz);
-      if (wy < -1.5) continue;
-      _dummy.position.set(wx, wy, wz);
-      _dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-      _dummy.scale.setScalar(0.8 + rng() * 0.8);
-      _dummy.updateMatrix();
-      trunkInst.setMatrixAt(tCount, _dummy.matrix);
-      canopyInst.setMatrixAt(tCount, _dummy.matrix);
-      canopyInst.setColorAt(tCount, _col);
-      tCount++;
-    }
-    trunkInst.count = tCount;
-    canopyInst.count = tCount;
-    trunkInst.instanceMatrix.needsUpdate = true;
-    canopyInst.instanceMatrix.needsUpdate = true;
-    if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
-    tileGroup.add(trunkInst, canopyInst);
 
-    return { tileGroup, tileColliders, roadSpots, bCount, roadCount };
+      const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, limits.maxTrees);
+      const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, limits.maxTrees);
+      const _dummy = new THREE.Object3D();
+      const _col = new THREE.Color(biome.tree);
+      let tCount = 0;
+
+      const spanX = latLngToLocal(bounds.north, bounds.east, origin).x - latLngToLocal(bounds.north, bounds.west, origin).x;
+      const basePt = latLngToLocal(bounds.north, bounds.west, origin);
+      const spanZ = latLngToLocal(bounds.south, bounds.west, origin).z - basePt.z;
+
+      for (let i = 0; i < limits.maxTrees * 2 && tCount < limits.maxTrees; i++) {
+        const wx = basePt.x + rng() * spanX;
+        const wz = basePt.z + rng() * spanZ;
+        let hit = false;
+        for (let c = 0; c < tileColliders.length; c++) {
+          const b = tileColliders[c];
+          if (wx > b.minX - 2.0 && wx < b.maxX + 2.0 && wz > b.minZ - 2.0 && wz < b.maxZ + 2.0) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit) continue;
+        const wy = elevation.height(wx, wz);
+        if (wy < -1.5) continue;
+        _dummy.position.set(wx, wy, wz);
+        _dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        _dummy.scale.setScalar(0.8 + rng() * 0.8);
+        _dummy.updateMatrix();
+        trunkInst.setMatrixAt(tCount, _dummy.matrix);
+        canopyInst.setMatrixAt(tCount, _dummy.matrix);
+        canopyInst.setColorAt(tCount, _col);
+        tCount++;
+      }
+      trunkInst.count = tCount;
+      canopyInst.count = tCount;
+      trunkInst.instanceMatrix.needsUpdate = true;
+      canopyInst.instanceMatrix.needsUpdate = true;
+      if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+      tileGroup.add(trunkInst, canopyInst);
+    }
+
+    return { tileGroup, tileColliders, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
   }
 
-  async function ensureTile(tx, ty, originSnapshot) {
+  function mountBuiltTile(key, tx, ty, built, layers, originSnapshot, keepLayers) {
+    group.add(built.tileGroup);
+    loadedTiles.set(key, {
+      tx, ty,
+      lod: built.lod,
+      bytes: built.bytes,
+      lastUsed: performance.now(),
+      layers: keepLayers ? layers : null,
+      group: built.tileGroup,
+      colliders: built.tileColliders,
+      roadSpots: built.roadSpots,
+      buildingCount: built.bCount,
+      roadCount: built.roadCount
+    });
+    if (!activeRoadSpawn && built.roadSpots.length > 0) activeRoadSpawn = built.roadSpots[0];
+    rebuildColliderList();
+    onTileBuilt?.({ tx, ty, lod: built.lod, buildings: built.bCount, roads: built.roadCount, roadSpawn: activeRoadSpawn, roadSpots: built.roadSpots });
+  }
+
+  function triggerOvertureUpgrade(key, tx, ty, layers, originSnapshot) {
+    if (!getPreset().enableOverture || lastFlightSpeed >= 180) return;
+    fetch(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`)
+      .then((r) => (r.status === 200 ? r.arrayBuffer() : null))
+      .then((ab) => {
+        if (!ab || activeOrigin !== originSnapshot || !wanted.has(key)) return;
+        const cur = loadedTiles.get(key);
+        if (!cur || !cur.group || cur.lod !== 0) return;
+        const ovB = decodeMvt(new Uint8Array(ab), ['building']).building;
+        if (!ovB || !ovB.features || ovB.features.length <= (layers.building?.features?.length || 0)) return;
+        const mergedLayers = { ...layers, building: ovB };
+        const upgraded = buildTileGroup(tx, ty, mergedLayers, originSnapshot, 0);
+        if (!wanted.has(key) || activeOrigin !== originSnapshot) {
+          disposeTileGroup(upgraded.tileGroup);
+          return;
+        }
+        disposeTileGroup(cur.group);
+        mountBuiltTile(key, tx, ty, upgraded, mergedLayers, originSnapshot, false);
+      })
+      .catch(() => {});
+  }
+
+  async function ensureTile(tx, ty, originSnapshot, lod = 0) {
     const key = `${tx},${ty}`;
-    if (loadedTiles.has(key)) return;
-    loadedTiles.set(key, { loading: true, tx, ty });
+    const existing = loadedTiles.get(key);
+    if (existing) {
+      existing.lastUsed = performance.now();
+      return;
+    }
+    loadedTiles.set(key, { loading: true, tx, ty, lod, lastUsed: performance.now() });
 
     const tpl = await resolveTemplate();
     if (!tpl || activeOrigin !== originSnapshot) return;
@@ -448,61 +496,19 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       .replace('{x}', String(tx))
       .replace('{y}', String(ty));
     try {
-      // Stage 1 (Instant ~150 ms): Stream OpenFreeMap + Satellite + Road-Lined Building Overviews immediately
-      // so high-speed Supersonic/Warp flights across all 36 states NEVER stall waiting on Overture!
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = new Uint8Array(await res.arrayBuffer());
       if (activeOrigin !== originSnapshot) return;
       const layers = decodeMvt(buf, ['building', 'transportation', 'water', 'landcover', 'park']);
-      const built = buildTileGroup(tx, ty, layers, originSnapshot);
+      const built = buildTileGroup(tx, ty, layers, originSnapshot, lod);
       if (!wanted.has(key)) {
         disposeTileGroup(built.tileGroup);
         loadedTiles.delete(key);
         return;
       }
-      group.add(built.tileGroup);
-      loadedTiles.set(key, {
-        tx, ty,
-        group: built.tileGroup,
-        colliders: built.tileColliders,
-        roadSpots: built.roadSpots,
-        buildingCount: built.bCount,
-        roadCount: built.roadCount
-      });
-      if (!activeRoadSpawn && built.roadSpots.length > 0) activeRoadSpawn = built.roadSpots[0];
-      rebuildColliderList();
-      onTileBuilt?.({ tx, ty, buildings: built.bCount, roads: built.roadCount, roadSpawn: activeRoadSpawn, roadSpots: built.roadSpots });
-
-      // Stage 2 (Non-blocking background Overture Google Open Buildings upgrade when cruising/walking < 180 m/s)
-      if (lastFlightSpeed < 180) {
-        fetch(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`)
-          .then((r) => (r.status === 200 ? r.arrayBuffer() : null))
-          .then((ab) => {
-            if (!ab || activeOrigin !== originSnapshot || !wanted.has(key)) return;
-            const cur = loadedTiles.get(key);
-            if (!cur || !cur.group) return;
-            const ovB = decodeMvt(new Uint8Array(ab), ['building']).building;
-            if (!ovB || !ovB.features || ovB.features.length <= (layers.building?.features?.length || 0)) return;
-            const upgraded = buildTileGroup(tx, ty, { ...layers, building: ovB }, originSnapshot);
-            if (!wanted.has(key) || activeOrigin !== originSnapshot) {
-              disposeTileGroup(upgraded.tileGroup);
-              return;
-            }
-            disposeTileGroup(cur.group);
-            group.add(upgraded.tileGroup);
-            loadedTiles.set(key, {
-              tx, ty,
-              group: upgraded.tileGroup,
-              colliders: upgraded.tileColliders,
-              roadSpots: upgraded.roadSpots,
-              buildingCount: upgraded.bCount,
-              roadCount: upgraded.roadCount
-            });
-            rebuildColliderList();
-          })
-          .catch(() => {});
-      }
+      mountBuiltTile(key, tx, ty, built, layers, originSnapshot, lod > 0);
+      if (lod === 0) triggerOvertureUpgrade(key, tx, ty, layers, originSnapshot);
     } catch {
       loadedTiles.delete(key);
     }
@@ -536,16 +542,18 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     activeRoadSpawn = null;
   }
 
-  /** Fills the 3×3 grid around (cx, cy) center-first, then drops tiles beyond the prune radius. */
+  /** Fills the 3×3 grid around (cx, cy) with distance-based LOD0/LOD1/LOD2, then evicts to budget. */
   function requestGrid(cx, cy, originSnapshot, keepKey) {
     wanted.clear();
     if (keepKey) wanted.add(keepKey);
-    ensureTile(cx, cy, originSnapshot); // center first — most likely on screen right now
+    const centerLod = computeDesiredLod(cx, cy, cx, cy, lastFlightSpeed);
+    ensureTile(cx, cy, originSnapshot, centerLod);
     for (let i = 0; i < GRID_OFFSETS.length; i += 2) {
       const tx = cx + GRID_OFFSETS[i];
       const ty = cy + GRID_OFFSETS[i + 1];
       wanted.add(`${tx},${ty}`);
-      ensureTile(tx, ty, originSnapshot);
+      const lod = computeDesiredLod(tx, ty, cx, cy, lastFlightSpeed);
+      ensureTile(tx, ty, originSnapshot, lod);
     }
     anchorTx = cx;
     anchorTy = cy;
@@ -553,14 +561,27 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   }
 
   function pruneTiles(cx, cy, keepKey) {
+    const evicted = evictTilesToBudget({
+      loadedTiles, anchorTx: cx, anchorTy: cy, keepKey,
+      preset: getPreset(), onDispose: disposeTileGroup
+    });
+    if (evicted) rebuildColliderList();
+  }
+
+  /** Promotes at most 1 resident LOD1/LOD2 tile closer to the player to LOD0 per streaming tick (zero hitch). */
+  function promoteNearestTile(cx, cy) {
+    if (lastFlightSpeed > 150) return;
     for (const [key, t] of loadedTiles) {
-      if (key === keepKey) continue;
-      if (Math.max(Math.abs(t.tx - cx), Math.abs(t.ty - cy)) > PRUNE_RADIUS_TILES) {
-        if (t.group) disposeTileGroup(t.group);
-        loadedTiles.delete(key);
+      if (t.loading || !t.layers || !t.group) continue;
+      const desired = computeDesiredLod(t.tx, t.ty, cx, cy, lastFlightSpeed);
+      if (desired < t.lod) {
+        const rebuilt = buildTileGroup(t.tx, t.ty, t.layers, activeOrigin, desired);
+        disposeTileGroup(t.group);
+        mountBuiltTile(key, t.tx, t.ty, rebuilt, t.layers, activeOrigin, desired > 0);
+        if (desired === 0) triggerOvertureUpgrade(key, t.tx, t.ty, t.layers, activeOrigin);
+        return;
       }
     }
-    rebuildColliderList();
   }
 
   function activateRealNigeria(lat, lng, name = 'Nigeria') {
@@ -619,10 +640,10 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     if (leadTile.tx !== anchorTx || leadTile.ty !== anchorTy) {
       requestGrid(leadTile.tx, leadTile.ty, activeOrigin, hereKey);
     } else if (!loadedTiles.has(hereKey)) {
-      // Stationary, or already inside the current grid — keep the tile under our feet resident.
-      // It must also join `wanted`, or the in-flight build's own guard disposes it on arrival.
       wanted.add(hereKey);
-      ensureTile(hereTile.tx, hereTile.ty, activeOrigin);
+      ensureTile(hereTile.tx, hereTile.ty, activeOrigin, computeDesiredLod(hereTile.tx, hereTile.ty, hereTile.tx, hereTile.ty, speed));
+    } else {
+      promoteNearestTile(hereTile.tx, hereTile.ty);
     }
   }
 
@@ -631,28 +652,42 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     colliders,
     activateRealNigeria,
     deactivate,
+    setQualityGetter(fn) { qualityGetter = fn; },
+    applyQualityBudget() {
+      if (group.visible && anchorTx !== null && anchorTy !== null) {
+        pruneTiles(anchorTx, anchorTy, `${anchorTx},${anchorTy}`);
+      }
+    },
     setOnTileBuilt(cb) { onTileBuilt = cb; },
     getActiveRoadSpawn: () => activeRoadSpawn,
     getStats() {
-      let buildings = 0, roads = 0, tiles = 0;
+      let buildings = 0, roads = 0, tiles = 0, lod0 = 0, lod1 = 0, lod2 = 0, totalBytes = 0;
       for (const t of loadedTiles.values()) {
         if (!t.loading) {
           tiles++;
           buildings += t.buildingCount || 0;
           roads += t.roadCount || 0;
+          totalBytes += t.bytes || 0;
+          if (t.lod === 0) lod0++;
+          else if (t.lod === 1) lod1++;
+          else lod2++;
         }
       }
+      const preset = getPreset();
       return {
         active: group.visible,
         tiles,
+        maxTiles: preset.maxResidentTiles,
+        lod0, lod1, lod2,
         buildings,
         roads,
+        memMB: totalBytes / (1024 * 1024),
+        quality: preset.id,
         origin: activeOrigin,
-        // Look-ahead diagnostics (probe + verify hooks only; never read in the frame loop).
         anchor: anchorTx === null ? null : `${anchorTx},${anchorTy}`,
         lead: leadTx === null ? null : `${leadTx},${leadTy}`,
         leadMetres: Math.round(leadMetres),
-        pending: loadedTiles.size - tiles,
+        pending: loadedTiles.size - tiles
       };
     },
     update,
