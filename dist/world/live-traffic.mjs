@@ -6,11 +6,76 @@
 // Active ONLY in Real Nigeria mode (0 sandbox overhead, 0 cached materials added).
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MAX_TRAFFIC = 64;
 const MAX_FURNITURE = 120;
 const _dummy = new THREE.Object3D();
 const _col = new THREE.Color();
+
+function paintPart(geo, hex) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  if (g.attributes.uv) g.deleteAttribute('uv');
+  const c = new THREE.Color(hex);
+  const n = g.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+
+/** Complete painted vehicle body shell (hood, lower body, roofline, pillars — tinted per-instance). */
+function buildVehicleBodyGeo() {
+  const parts = [];
+  const lower = new THREE.BoxGeometry(1.94, 0.72, 4.55);
+  lower.translate(0, 0.08, 0);
+  parts.push(lower.index ? lower.toNonIndexed() : lower);
+  const roof = new THREE.BoxGeometry(1.74, 0.54, 2.75);
+  roof.translate(0, 0.68, -0.18);
+  parts.push(roof.index ? roof.toNonIndexed() : roof);
+  const hood = new THREE.BoxGeometry(1.82, 0.22, 1.15);
+  hood.translate(0, 0.48, 1.55);
+  parts.push(hood.index ? hood.toNonIndexed() : hood);
+  for (const g of parts) { if (g.attributes.uv) g.deleteAttribute('uv'); }
+  return mergeGeometries(parts, false);
+}
+
+/** Complete dark trim & details (windshield, side windows, 4 wheels + rims, bumpers, headlights & red taillights). */
+function buildVehicleTrimGeo() {
+  const parts = [];
+  // Wrap-around dark tinted windows & windshield
+  const glass = new THREE.BoxGeometry(1.78, 0.42, 2.48);
+  glass.translate(0, 0.68, -0.16);
+  parts.push(paintPart(glass, 0x1a2834));
+  // Front & rear bumpers + grille
+  const fBump = new THREE.BoxGeometry(1.98, 0.22, 0.16);
+  fBump.translate(0, -0.18, 2.28);
+  parts.push(paintPart(fBump, 0x22262a));
+  const rBump = new THREE.BoxGeometry(1.98, 0.22, 0.16);
+  rBump.translate(0, -0.18, -2.28);
+  parts.push(paintPart(rBump, 0x22262a));
+  // Headlights (warm white) & Taillights (crimson red)
+  for (const lx of [-0.66, 0.66]) {
+    const hl = new THREE.BoxGeometry(0.36, 0.16, 0.08);
+    hl.translate(lx, 0.16, 2.29);
+    parts.push(paintPart(hl, 0xfff3c4));
+    const tl = new THREE.BoxGeometry(0.36, 0.15, 0.08);
+    tl.translate(lx, 0.16, -2.29);
+    parts.push(paintPart(tl, 0xd92b2b));
+  }
+  // 4 sculpted tires + silver alloy rims
+  for (const [wx, wz] of [[-0.94, 1.38], [0.94, 1.38], [-0.94, -1.38], [0.94, -1.38]]) {
+    const tire = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
+    tire.rotateZ(Math.PI * 0.5);
+    tire.translate(wx, -0.26, wz);
+    parts.push(paintPart(tire, 0x17191c));
+    const rim = new THREE.CylinderGeometry(0.18, 0.18, 0.26, 8);
+    rim.rotateZ(Math.PI * 0.5);
+    rim.translate(wx, -0.26, wz);
+    parts.push(paintPart(rim, 0xc8d0d8));
+  }
+  return mergeGeometries(parts, false);
+}
 
 const VEHICLE_PALETTE = [
   0xf2b705, // Lagos Danfo Yellow
@@ -29,14 +94,14 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
   group.visible = false;
   scene.add(group);
 
-  // 1. GPU-Instanced Traffic Vehicles (body + cabin/glass = 2 draw calls)
-  const bodyGeo = new THREE.BoxGeometry(1.9, 1.1, 4.4);
+  // 1. Complete GPU-Instanced Nigerian Traffic Vehicles (painted body + detailed trim/wheels/lights = 2 draw calls)
+  const bodyGeo = buildVehicleBodyGeo();
   const bodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, MAX_TRAFFIC);
   bodyInst.frustumCulled = false;
 
-  const cabinGeo = new THREE.BoxGeometry(1.65, 0.72, 2.5);
-  const cabinMat = new THREE.MeshLambertMaterial({ color: 0x1e2c38 });
+  const cabinGeo = buildVehicleTrimGeo();
+  const cabinMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
   const cabinInst = new THREE.InstancedMesh(cabinGeo, cabinMat, MAX_TRAFFIC);
   cabinInst.frustumCulled = false;
 
@@ -164,18 +229,14 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
       const lane = 1.8 * c.dir;
       const wx = c.baseX + sinY * c.offset + cosY * lane;
       const wz = c.baseZ + cosY * c.offset - sinY * lane;
-      const wy = terrain.height(wx, wz) + 0.65;
+      const wy = terrain.height(wx, wz) + 0.62 * c.scaleY;
       const heading = c.dir > 0 ? c.yaw : c.yaw + Math.PI;
 
-      _dummy.position.set(wx, wy + 0.55 * c.scaleY, wz);
+      _dummy.position.set(wx, wy, wz);
       _dummy.rotation.set(0, heading, 0);
       _dummy.scale.set(c.scaleX, c.scaleY, c.scaleZ);
       _dummy.updateMatrix();
       bodyInst.setMatrixAt(i, _dummy.matrix);
-
-      _dummy.position.set(wx, wy + 1.25 * c.scaleY, wz);
-      _dummy.scale.set(c.scaleX, c.scaleY, c.scaleZ);
-      _dummy.updateMatrix();
       cabinInst.setMatrixAt(i, _dummy.matrix);
     }
     bodyInst.instanceMatrix.needsUpdate = true;

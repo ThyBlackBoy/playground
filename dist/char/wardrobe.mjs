@@ -268,6 +268,22 @@ export function createWardrobe({ rig, aerial, onSelect }) {
     return outfit;
   }
 
+  let gender = 'female'; // 'female' | 'male'
+
+  function setGender(next = 'female') {
+    gender = next === 'male' ? 'male' : 'female';
+    if (rig && rig.model) {
+      // Broaden shoulders & height subtly for Male silhouette vs slender Female silhouette
+      if (gender === 'male') {
+        rig.model.scale.set(1.12, 1.05, 1.08);
+        if (activeIndex === 0) applyOutfitByIndex(1, false); // Crisp Lagos Streetwear + Snapback
+      } else {
+        rig.model.scale.set(1.0, 1.0, 1.0);
+      }
+    }
+    return gender;
+  }
+
   function setOutfitById(id, notify = false) {
     const idx = OUTFITS.findIndex((o) => o.id === id);
     return applyOutfitByIndex(idx >= 0 ? idx : 0, notify);
@@ -280,6 +296,8 @@ export function createWardrobe({ rig, aerial, onSelect }) {
   return {
     outfits: OUTFITS,
     get current() { return OUTFITS[activeIndex]; },
+    get gender() { return gender; },
+    setGender,
     setOutfitById,
     cycleOutfit
   };

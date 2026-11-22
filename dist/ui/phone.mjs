@@ -15,11 +15,11 @@ const APPS = [
   { id: 'contacts', icon: '👥', label: 'Contacts', bg: 'linear-gradient(135deg,#2563eb,#38bdf8)' },
   { id: 'chat', icon: '💬', label: 'Chat', bg: 'linear-gradient(135deg,#16a34a,#4ade80)' },
   { id: 'beaches', icon: '🏖️', label: 'Beaches', bg: 'linear-gradient(135deg,#0284c7,#06b6d4)' },
+  { id: 'games', icon: '🎮', label: 'Games', bg: 'linear-gradient(135deg,#e11d48,#f43f5e)' },
   { id: 'radio', icon: '🎵', label: 'Naija FM', bg: 'linear-gradient(135deg,#ea580c,#f59e0b)' },
   { id: 'life', icon: '🏙️', label: 'City Life', bg: 'linear-gradient(135deg,#7c3aed,#c084fc)' },
   { id: 'air', icon: '🛩️', label: 'Rides', bg: 'linear-gradient(135deg,#dc2626,#fb7185)' },
-  { id: 'outfits', icon: '👕', label: 'Fits', bg: 'linear-gradient(135deg,#d97706,#facc15)' },
-  { id: 'spots', icon: '📌', label: 'Spots', bg: 'linear-gradient(135deg,#0f766e,#2dd4bf)' }
+  { id: 'outfits', icon: '👕', label: 'Fits', bg: 'linear-gradient(135deg,#d97706,#facc15)' }
 ];
 
 export function createNaijaPhone({
@@ -29,6 +29,7 @@ export function createNaijaPhone({
   skyRings,
   aerial,
   multiplayer,
+  miniGames,
   getCurrentGps,
   onTeleportBookmark,
   onStartRings,
@@ -240,10 +241,18 @@ export function createNaijaPhone({
     passIn.className = 'np-input'; passIn.type = 'password'; passIn.placeholder = 'Password (6+ chars)';
     screenEl.append(emailIn, passIn);
 
-    let nameIn = null; let stateSel = null;
+    let nameIn = null; let stateSel = null; let genderSel = null;
     if (authMode === 'signup') {
       nameIn = document.createElement('input');
       nameIn.className = 'np-input'; nameIn.placeholder = 'Display Name (e.g. LagosBoss)';
+      genderSel = document.createElement('select');
+      genderSel.className = 'np-select';
+      genderSel.innerHTML = '<option value="female">Character: Female Explorer</option><option value="male">Character: Male Explorer</option>';
+      genderSel.value = wardrobe.gender || 'female';
+      genderSel.addEventListener('change', () => {
+        onEnsureCharacterVisible?.();
+        wardrobe.setGender?.(genderSel.value);
+      });
       stateSel = document.createElement('select');
       stateSel.className = 'np-select';
       for (const st of NIGERIA_STATES) {
@@ -251,7 +260,7 @@ export function createNaijaPhone({
         opt.value = st; opt.textContent = `Home State: ${st}`;
         stateSel.appendChild(opt);
       }
-      screenEl.append(nameIn, stateSel);
+      screenEl.append(nameIn, genderSel, stateSel);
     }
 
     const submit = document.createElement('button');
@@ -265,11 +274,15 @@ export function createNaijaPhone({
             password: passIn.value,
             displayName: nameIn.value.trim(),
             homeState: stateSel.value,
+            gender: genderSel?.value || 'female',
             outfit: wardrobe.current?.id || 'explorer'
           })
         : await multiplayer.signIn({ email: emailIn.value.trim(), password: passIn.value });
       if (res.error) onToast?.(res.error);
-      else onToast?.(`Welcome ${res.profile?.display_name || 'Explorer'}!`);
+      else {
+        if (res.profile?.gender) wardrobe.setGender?.(res.profile.gender);
+        onToast?.(`Welcome ${res.profile?.display_name || 'Explorer'}!`);
+      }
       renderBody();
     });
     screenEl.appendChild(submit);
@@ -571,8 +584,40 @@ export function createNaijaPhone({
     screenEl.appendChild(ringBtn);
   }
 
+  function renderGames() {
+    appHeader('🎮 Naija Games & Races', '7 Playable');
+    for (const g of miniGames?.games || []) {
+      const active = miniGames.activeGame === g.id;
+      const b = document.createElement('button');
+      b.className = `np-item${active ? ' active' : ''}`;
+      b.innerHTML = `<span>${g.icon} ${g.name}<span class="np-sub">${g.desc}</span></span><span>${active ? 'Playing' : 'Play ▶'}</span>`;
+      b.addEventListener('click', () => {
+        miniGames.startGame(g.id);
+        setOpen(false);
+      });
+      screenEl.appendChild(b);
+    }
+  }
+
   function renderOutfits() {
-    appHeader('👕 Nigerian Wardrobe', '3D Costumes');
+    appHeader('👕 Character & Fits', wardrobe.gender === 'male' ? 'Male' : 'Female');
+    const gRow = document.createElement('div');
+    gRow.className = 'np-row';
+    for (const [gid, lbl] of [['female', '👩 Female'], ['male', '👨 Male']]) {
+      const gb = document.createElement('button');
+      gb.className = `np-item${wardrobe.gender === gid ? ' active' : ''}`;
+      gb.style.flex = '1'; gb.style.justifyContent = 'center';
+      gb.textContent = lbl;
+      gb.addEventListener('click', () => {
+        onEnsureCharacterVisible?.();
+        wardrobe.setGender?.(gid);
+        multiplayer?.updateProfile?.({ gender: gid });
+        onToast?.(`Character switched to ${lbl}`);
+        renderBody();
+      });
+      gRow.appendChild(gb);
+    }
+    screenEl.appendChild(gRow);
     for (const o of wardrobe.outfits) {
       const active = wardrobe.current?.id === o.id;
       const b = document.createElement('button');
@@ -623,6 +668,7 @@ export function createNaijaPhone({
     else if (activeApp === 'contacts') renderContacts();
     else if (activeApp === 'chat') renderChat();
     else if (activeApp === 'beaches') renderBeaches();
+    else if (activeApp === 'games') renderGames();
     else if (activeApp === 'radio') renderRadio();
     else if (activeApp === 'life') renderLife();
     else if (activeApp === 'air') renderAir();

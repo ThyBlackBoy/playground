@@ -31,6 +31,9 @@ import { createProfilerOverlay } from '../ui/profiler.mjs';
 import { createPhotoMode } from '../ui/photo-mode.mjs';
 import { createBuildingInterior } from '../world/building-interior.mjs';
 import { createMultiplayer } from './multiplayer.mjs';
+import { createMobileControls } from '../ui/mobile-controls.mjs';
+import { createWildlifeAndNature, computeNigerianSeasonLush } from '../world/wildlife.mjs';
+import { createMiniGames } from '../world/minigames.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -67,6 +70,14 @@ export function createFeaturesHub({
   const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
   const cityLife = createCityLifeVenues({ scene, terrain });
   const streetProps = createStreetProps({ scene, terrain });
+  const wildlife = createWildlifeAndNature({ scene, terrain });
+  const mobileControls = createMobileControls({
+    aerial,
+    camRig,
+    loco,
+    getActiveVehicle,
+    onToast: (msg) => hud.showToast(msg)
+  });
   const minimap = createLiveMinimap({
     onOpenFullMap: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }))
   });
@@ -128,6 +139,42 @@ export function createFeaturesHub({
     }
   });
 
+  function spawnWatercraftAtPlayer(mode = 'jetski') {
+    const boat = Array.isArray(vehicles) ? vehicles.find((v) => v && typeof v.setCraftMode === 'function') : null;
+    if (!boat) {
+      hud.showToast('Watercraft unavailable in this mode.');
+      return;
+    }
+    boat.setCraftMode(mode);
+    const p = loco.root.position;
+    const yaw = loco.root.rotation.y || 0;
+    const sx = p.x + Math.sin(yaw) * 4.5;
+    const sz = p.z + Math.cos(yaw) * 4.5;
+    boat.root.position.set(sx, terrain.height(sx, sz) + 0.12, sz);
+    boat.root.rotation.y = yaw;
+    if (aerial.state.active) aerial.exitFlight();
+    hud.showToast(`${boat.name} deployed right ahead! Press E to ride.`);
+  }
+
+  function startSkyRingsTrial() {
+    const p = loco.root.position;
+    skyRings.startCourseAtPlayer(p);
+    if (!aerial.state.active) {
+      aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
+      camRig.setMode('TP', true);
+    }
+    hud.showToast('Sky-Ring Time Trial active! Fly through the golden rings!');
+  }
+
+  const miniGames = createMiniGames({
+    scene,
+    terrain,
+    triggerRealNigeriaSkyDrop,
+    onSpawnWatercraft: spawnWatercraftAtPlayer,
+    onStartRings: startSkyRingsTrial,
+    hud
+  });
+
   phone = createNaijaPhone({
     radio,
     wardrobe,
@@ -135,6 +182,11 @@ export function createFeaturesHub({
     skyRings,
     aerial,
     multiplayer,
+    miniGames: {
+      games: miniGames.games,
+      get activeGame() { return miniGames.activeGame; },
+      startGame: (id) => miniGames.startGame(id, loco.root.position)
+    },
     getCurrentGps: () => {
       if (terrain.realMode && terrain.origin) {
         const p = loco.root.position;
@@ -147,31 +199,8 @@ export function createFeaturesHub({
       triggerRealNigeriaSkyDrop({ lat: bm.lat, lng: bm.lng, name: bm.name });
       hud.showToast(`Sky-Dropping into ${bm.name}…`);
     },
-    onStartRings: () => {
-      const p = loco.root.position;
-      skyRings.startCourseAtPlayer(p);
-      if (!aerial.state.active) {
-        aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
-        camRig.setMode('TP', true);
-      }
-      hud.showToast('Sky-Ring Time Trial active! Fly through the golden rings!');
-    },
-    onSpawnWatercraft: (mode = 'jetski') => {
-      const boat = Array.isArray(vehicles) ? vehicles.find((v) => v && typeof v.setCraftMode === 'function') : null;
-      if (!boat) {
-        hud.showToast('Watercraft unavailable in this mode.');
-        return;
-      }
-      boat.setCraftMode(mode);
-      const p = loco.root.position;
-      const yaw = loco.root.rotation.y || 0;
-      const sx = p.x + Math.sin(yaw) * 4.5;
-      const sz = p.z + Math.cos(yaw) * 4.5;
-      boat.root.position.set(sx, terrain.height(sx, sz) + 0.12, sz);
-      boat.root.rotation.y = yaw;
-      if (aerial.state.active) aerial.exitFlight();
-      hud.showToast(`${boat.name} deployed right ahead! Press E to ride.`);
-    },
+    onStartRings: startSkyRingsTrial,
+    onSpawnWatercraft: spawnWatercraftAtPlayer,
     onEnsureCharacterVisible: () => {
       // Ensure third-person hero visibility when trying on outfits so player sees the costume change!
       if (aerial?.airVehicles) aerial.airVehicles.setAirCraftMode('hero');
@@ -275,6 +304,9 @@ export function createFeaturesHub({
     interior.update(dt);
     skyRings.update(dt, focusPos);
     streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
+    wildlife.update(dt, focusPos, time.state.month);
+    liveTiles?.setSeasonLush?.(computeNigerianSeasonLush(time.state.month));
+    miniGames.update(dt, focusPos, aerial.state.active);
     radio.update(dt);
     if (!canonicalMode) {
       const gps = terrain.realMode && terrain.origin
@@ -283,6 +315,7 @@ export function createFeaturesHub({
       multiplayer.update(dt, focusPos, loco.root.rotation.y, gps, wardrobe.current?.id || 'explorer');
     }
     if (!isRafPaused?.()) {
+      mobileControls.update();
       minimap.update(dt, {
         terrain,
         focusPos,
@@ -320,6 +353,8 @@ export function createFeaturesHub({
     weatherFronts.setCanonicalHidden(canonicalMode);
     photoMode.setCanonicalHidden(canonicalMode);
     liveTraffic.setCanonicalHidden(canonicalMode);
+    wildlife.setCanonicalHidden(canonicalMode);
+    mobileControls.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);

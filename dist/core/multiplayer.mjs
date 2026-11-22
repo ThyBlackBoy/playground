@@ -265,7 +265,7 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
     return profile;
   }
 
-  async function signUp({ email, password, displayName, homeState = 'Lagos', outfit = 'explorer', bio = '' }) {
+  async function signUp({ email, password, displayName, homeState = 'Lagos', outfit = 'explorer', gender = 'female', bio = '' }) {
     const client = await getClient();
     if (!client) return { error: 'Offline — cannot reach Supabase.' };
     const { data, error } = await client.auth.signUp({ email, password });
@@ -281,6 +281,7 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
       friend_code: makeFriendCode(),
       home_state: homeState,
       outfit,
+      gender: gender === 'male' ? 'male' : 'female',
       bio: bio || `Exploring from ${homeState}`
     };
     const { data: inserted, error: pErr } = await client

@@ -613,31 +613,56 @@ export function createAerialController({ scene, loco, terrain }) {
     actions.JumpAir?.setEffectiveWeight(0.9);
     loco.state.mixer.update(safeDt * 0.6);
 
-    // Expressive limb poses per aerial mode
+    // Dynamic aerodynamic air-pressure (q = v^2) drives realistic body buffet, wingsuit flex & limb sweep
+    const qPress = clamp((state.airspeed * state.airspeed) / 2800, 0, 1.6);
+    const windBuffet = Math.sin(airClock * (18 + qPress * 16)) * (0.014 + qPress * 0.022);
+
+    // Expressive air-pressure limb & spine poses per aerial mode
     if (state.mode === 'FLIGHT') {
       if (horizSpd > 8) {
-        // Superhero Sonic Flight pose: right arm punched forward, left arm swept back, head looking ahead
         if (bones.rightArm) {
           bones.rightArm.rotation.x -= 2.35;
-          bones.rightArm.rotation.z -= 0.15;
+          bones.rightArm.rotation.z -= 0.15 + windBuffet;
         }
         if (bones.leftArm) {
-          bones.leftArm.rotation.x += 0.45;
-          bones.leftArm.rotation.z -= 0.25;
+          bones.leftArm.rotation.x += 0.45 + qPress * 0.18;
+          bones.leftArm.rotation.z -= 0.25 - windBuffet;
         }
-        if (bones.head) bones.head.rotation.x -= 0.55;
+        if (bones.spine) bones.spine.rotation.x -= 0.18 * clamp(qPress, 0, 1);
+        if (bones.leftUpLeg) bones.leftUpLeg.rotation.x += 0.12 + windBuffet * 1.4;
+        if (bones.rightUpLeg) bones.rightUpLeg.rotation.x += 0.12 - windBuffet * 1.4;
+        if (bones.head) {
+          bones.head.rotation.x -= 0.55;
+          bones.head.rotation.y += state.bank * 0.35;
+        }
       } else {
-        // Mid-air floating hover pose
         if (bones.leftArm) bones.leftArm.rotation.z -= 0.35;
         if (bones.rightArm) bones.rightArm.rotation.z += 0.35;
       }
-    } else if (state.mode === 'FREEFALL' || state.mode === 'WINGSUIT') {
-      if (bones.leftArm) bones.leftArm.rotation.z -= 0.72;
-      if (bones.rightArm) bones.rightArm.rotation.z += 0.72;
+    } else if (state.mode === 'WINGSUIT') {
+      // Aerodynamic delta-wing glide: arms swept by dynamic air pressure, arched back, V-legs, membrane flutter
+      const sweep = 0.22 + qPress * 0.24;
+      if (bones.leftArm) { bones.leftArm.rotation.z -= 0.92; bones.leftArm.rotation.x += sweep + windBuffet; }
+      if (bones.rightArm) { bones.rightArm.rotation.z += 0.92; bones.rightArm.rotation.x += sweep - windBuffet; }
+      if (bones.spine) bones.spine.rotation.x -= 0.26;
+      if (bones.leftUpLeg) { bones.leftUpLeg.rotation.z -= 0.22; bones.leftUpLeg.rotation.x += 0.16 + windBuffet * 1.2; }
+      if (bones.rightUpLeg) { bones.rightUpLeg.rotation.z += 0.22; bones.rightUpLeg.rotation.x += 0.16 - windBuffet * 1.2; }
+      if (bones.head) { bones.head.rotation.x -= 0.48; bones.head.rotation.y += state.bank * 0.48; }
+      wingsuit.group.scale.set(1 + qPress * 0.04, 1 + Math.sin(airClock * 32) * 0.025 * qPress, 1);
+    } else if (state.mode === 'FREEFALL') {
+      // Belly-to-earth skydiving arch: cupped arms, bent knees pushed up by rushing air column
+      if (bones.leftArm) { bones.leftArm.rotation.z -= 0.78; bones.leftArm.rotation.x -= 0.35 - windBuffet * 1.6; }
+      if (bones.rightArm) { bones.rightArm.rotation.z += 0.78; bones.rightArm.rotation.x -= 0.35 + windBuffet * 1.6; }
+      if (bones.spine) bones.spine.rotation.x -= 0.32;
+      if (bones.leftLeg) bones.leftLeg.rotation.x += 0.65 + windBuffet * 1.8;
+      if (bones.rightLeg) bones.rightLeg.rotation.x += 0.65 - windBuffet * 1.8;
+      if (bones.head) bones.head.rotation.x -= 0.35;
     } else if (state.mode === 'CHUTE') {
-      // Hands up gripping the parachute risers
-      if (bones.leftArm) bones.leftArm.rotation.z += 0.65;
-      if (bones.rightArm) bones.rightArm.rotation.z -= 0.65;
+      // Hands up gripping the parachute risers, legs dangling gently
+      if (bones.leftArm) bones.leftArm.rotation.z += 0.68;
+      if (bones.rightArm) bones.rightArm.rotation.z -= 0.68;
+      if (bones.leftUpLeg) bones.leftUpLeg.rotation.x -= 0.18;
+      if (bones.rightUpLeg) bones.rightUpLeg.rotation.x -= 0.12;
     }
 
     // Wind streaks intensity

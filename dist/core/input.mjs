@@ -37,18 +37,27 @@ export function createInput({ target = window, canvas = null } = {}) {
   let lastX = 0;
   let lastY = 0;
 
+  let virtForward = 0;
+  let virtRight = 0;
+
   function recomputeAxes() {
     const f = (pressed.has('KeyW') || pressed.has('ArrowUp') ? 1 : 0)
             - (pressed.has('KeyS') || pressed.has('ArrowDown') ? 1 : 0);
     const r = (pressed.has('KeyD') || pressed.has('ArrowRight') ? 1 : 0)
             - (pressed.has('KeyA') || pressed.has('ArrowLeft') ? 1 : 0);
-    state.forward = f;
-    state.right = r;
-    state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight');
+    state.forward = Math.abs(f) > 0.01 ? f : virtForward;
+    state.right = Math.abs(r) > 0.01 ? r : virtRight;
+    state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight') || Math.hypot(virtForward, virtRight) > 0.72;
     state.jump = pressed.has('Space');
     state.descend = pressed.has('KeyC') || pressed.has('ControlLeft') || pressed.has('ControlRight');
     state.timeScrubDir = (pressed.has('BracketRight') ? 1 : 0) - (pressed.has('BracketLeft') ? 1 : 0);
   }
+
+  window.__gwnSetVirtualStick = (f, r) => {
+    virtForward = Math.max(-1, Math.min(1, Number(f) || 0));
+    virtRight = Math.max(-1, Math.min(1, Number(r) || 0));
+    recomputeAxes();
+  };
 
   function onKeyDown(e) {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;

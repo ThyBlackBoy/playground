@@ -111,16 +111,29 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   waterMat.customProgramCacheKey = () => 'lagoon-water-pbr';
   const trunkMat = createToonRimMaterial('trunk', { color: PALETTE.earthWet, rimAlpha: 0.55 });
   const canopyMat = createToonRimMaterial('canopy', { color: PALETTE.foliageMid, rimAlpha: 0.55 });
+  const canopyUniforms = { uSeasonLush: { value: 1.0 } };
   const prevCanopyCompile = canopyMat.onBeforeCompile;
   canopyMat.onBeforeCompile = (shader, r) => {
     prevCanopyCompile?.(shader, r);
     shader.uniforms.uWindTime = waterUniforms.uTime;
+    shader.uniforms.uSeasonLush = canopyUniforms.uSeasonLush;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+      .replace('#include <common>', '#include <common>\nuniform float uWindTime;\nuniform float uSeasonLush;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float swayH = max(0.0, transformed.y - 1.2);
+        // Live seasonal foliage fullness: lush full crown in rainy season, lean dry crown in harmattan!
+        float crownScale = mix(0.68, 1.18, clamp(uSeasonLush, 0.0, 1.0));
+        transformed.y = 1.2 + swayH * crownScale;
         transformed.x += sin(uWindTime * 2.1 + position.z * 0.8) * swayH * 0.055;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uSeasonLush;')
+      .replace('#include <dithering_fragment>', `
+        vec3 dryTint = vec3(0.76, 0.62, 0.34);
+        vec3 lushTint = vec3(0.24, 0.64, 0.30);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb * dryTint * 1.45, gl_FragColor.rgb * lushTint * 1.55, clamp(uSeasonLush, 0.0, 1.0));
+        #include <dithering_fragment>`);
   };
+  canopyMat.customProgramCacheKey = () => 'seasonal-canopy-wind';
 
   // Continuous 58 km regional satellite horizon carpet + deep fallback base plane
   const horizonGeo = new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI * 0.5);
@@ -629,6 +642,9 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
       if (group.visible && anchorTx !== null && anchorTy !== null) {
         pruneTiles(anchorTx, anchorTy, `${anchorTx},${anchorTy}`);
       }
+    },
+    setSeasonLush(v) {
+      canopyUniforms.uSeasonLush.value = Math.max(0, Math.min(1, Number(v) || 0));
     },
     setOnTileBuilt(cb) { onTileBuilt = cb; },
     getActiveRoadSpawn: () => activeRoadSpawn,
