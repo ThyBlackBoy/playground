@@ -132,6 +132,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   let leadTx = null;
   let leadTy = null;
   let leadMetres = 0;
+  let lastFlightSpeed = 0;
   const colliders = [];
   let activeOrigin = { lat: 6.6018, lng: 3.3515 };
   let activeRoadSpawn = null;
@@ -166,58 +167,6 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     const lng = bounds.west + u * (bounds.east - bounds.west);
     const lat = bounds.north - v * (bounds.north - bounds.south);
     return latLngToLocal(lat, lng, origin);
-  }
-
-  function buildGroundMesh(bounds, origin, biome) {
-    const segs = 24;
-    const verts = (segs + 1) * (segs + 1);
-    const positions = new Float32Array(verts * 3);
-    const colors = new Float32Array(verts * 3);
-    const indices = new Uint16Array(segs * segs * 6);
-    const colA = new THREE.Color(biome.ground);
-    const colB = new THREE.Color(biome.grassLit);
-    const colE = new THREE.Color(biome.earth);
-    const tmp = new THREE.Color();
-
-    let p = 0;
-    for (let iz = 0; iz <= segs; iz++) {
-      const lat = bounds.north - (iz / segs) * (bounds.north - bounds.south);
-      for (let ix = 0; ix <= segs; ix++) {
-        const lng = bounds.west + (ix / segs) * (bounds.east - bounds.west);
-        const { x, z } = latLngToLocal(lat, lng, origin);
-        const y = elevation.height(x, z);
-        positions[p] = x;
-        positions[p + 1] = y;
-        positions[p + 2] = z;
-
-        const t = Math.min(1, Math.max(0, (y + 10) / 80));
-        tmp.copy(colA).lerp(colB, t);
-        if (y > 45) tmp.lerp(colE, Math.min(0.65, (y - 45) / 140));
-        colors[p] = tmp.r;
-        colors[p + 1] = tmp.g;
-        colors[p + 2] = tmp.b;
-        p += 3;
-      }
-    }
-
-    let k = 0;
-    const row = segs + 1;
-    for (let iz = 0; iz < segs; iz++) {
-      for (let ix = 0; ix < segs; ix++) {
-        const a = iz * row + ix, b = a + 1, c = a + row, d = c + 1;
-        indices[k++] = a; indices[k++] = c; indices[k++] = b;
-        indices[k++] = b; indices[k++] = c; indices[k++] = d;
-      }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.setIndex(new THREE.BufferAttribute(indices, 1));
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, terrainMat);
-    mesh.receiveShadow = true;
-    return mesh;
   }
 
   function buildTileGroup(tx, ty, layers, origin) {
@@ -488,27 +437,15 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       .replace('{z}', String(MVT_ZOOM))
       .replace('{x}', String(tx))
       .replace('{y}', String(ty));
-    const overtureUrl = `/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`;
     try {
-      const ovFetch = Promise.race([
-        fetch(overtureUrl).catch(() => null),
-        new Promise((r) => setTimeout(() => r(null), 4000))
-      ]);
-      const [res, ovRes] = await Promise.all([fetch(url), ovFetch]);
+      // Stage 1 (Instant ~150 ms): Stream OpenFreeMap + Satellite + Road-Lined Building Overviews immediately
+      // so high-speed Supersonic/Warp flights across all 36 states NEVER stall waiting on Overture!
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = new Uint8Array(await res.arrayBuffer());
-      const ovBuf = ovRes && ovRes.status === 200 ? new Uint8Array(await ovRes.arrayBuffer()) : null;
       if (activeOrigin !== originSnapshot) return;
       const layers = decodeMvt(buf, ['building', 'transportation', 'water', 'landcover', 'park']);
-      if (ovBuf && ovBuf.length > 32) {
-        const ovLayers = decodeMvt(ovBuf, ['building']);
-        const ovB = ovLayers.building;
-        if (ovB && ovB.features && ovB.features.length > (layers.building?.features?.length || 0)) {
-          layers.building = ovB;
-        }
-      }
       const built = buildTileGroup(tx, ty, layers, originSnapshot);
-      // The grid may have moved on while this tile was in flight — drop it instead of leaking it.
       if (!wanted.has(key)) {
         disposeTileGroup(built.tileGroup);
         loadedTiles.delete(key);
@@ -516,19 +453,46 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       }
       group.add(built.tileGroup);
       loadedTiles.set(key, {
-        tx,
-        ty,
+        tx, ty,
         group: built.tileGroup,
         colliders: built.tileColliders,
         roadSpots: built.roadSpots,
         buildingCount: built.bCount,
         roadCount: built.roadCount
       });
-      if (!activeRoadSpawn && built.roadSpots.length > 0) {
-        activeRoadSpawn = built.roadSpots[0];
-      }
+      if (!activeRoadSpawn && built.roadSpots.length > 0) activeRoadSpawn = built.roadSpots[0];
       rebuildColliderList();
       onTileBuilt?.({ tx, ty, buildings: built.bCount, roads: built.roadCount, roadSpawn: activeRoadSpawn, roadSpots: built.roadSpots });
+
+      // Stage 2 (Non-blocking background Overture Google Open Buildings upgrade when cruising/walking < 180 m/s)
+      if (lastFlightSpeed < 180) {
+        fetch(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`)
+          .then((r) => (r.status === 200 ? r.arrayBuffer() : null))
+          .then((ab) => {
+            if (!ab || activeOrigin !== originSnapshot || !wanted.has(key)) return;
+            const cur = loadedTiles.get(key);
+            if (!cur || !cur.group) return;
+            const ovB = decodeMvt(new Uint8Array(ab), ['building']).building;
+            if (!ovB || !ovB.features || ovB.features.length <= (layers.building?.features?.length || 0)) return;
+            const upgraded = buildTileGroup(tx, ty, { ...layers, building: ovB }, originSnapshot);
+            if (!wanted.has(key) || activeOrigin !== originSnapshot) {
+              disposeTileGroup(upgraded.tileGroup);
+              return;
+            }
+            disposeTileGroup(cur.group);
+            group.add(upgraded.tileGroup);
+            loadedTiles.set(key, {
+              tx, ty,
+              group: upgraded.tileGroup,
+              colliders: upgraded.tileColliders,
+              roadSpots: upgraded.roadSpots,
+              buildingCount: upgraded.bCount,
+              roadCount: upgraded.roadCount
+            });
+            rebuildColliderList();
+          })
+          .catch(() => {});
+      }
     } catch {
       loadedTiles.delete(key);
     }
@@ -610,15 +574,17 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
     waterUniforms.uTime.value += dt;
+    horizonBase.position.set(playerPos.x, -6.0, playerPos.z);
     streamTimer -= dt;
     if (streamTimer > 0) return;
-    streamTimer = STREAM_INTERVAL;
 
     const vx = playerVel ? playerVel.x : 0;
     const vz = playerVel ? playerVel.z : 0;
     const speed = Math.hypot(vx, vz);
+    lastFlightSpeed = speed;
+    streamTimer = speed > 180 ? 0.14 : STREAM_INTERVAL;
 
-    // Lead the grid along the flight path so a Sonic boost never outruns the geometry.
+    // Lead the grid along the flight path so a Supersonic boost never outruns the geometry.
     let aheadX = playerPos.x;
     let aheadZ = playerPos.z;
     if (speed > 12) {
@@ -628,6 +594,8 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     }
 
     const here = localToLatLng(playerPos.x, playerPos.z, activeOrigin);
+    // Keep the rolling 95 km × 95 km real satellite imagery carpet centered on your live GPS across all 36 states!
+    regionalHorizon.updateForPosition(activeOrigin, here.lat, here.lng);
     const hereTile = latLngToTile(here.lat, here.lng, MVT_ZOOM);
     const hereKey = `${hereTile.tx},${hereTile.ty}`;
     const ahead = localToLatLng(aheadX, aheadZ, activeOrigin);

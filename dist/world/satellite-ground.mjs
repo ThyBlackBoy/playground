@@ -110,8 +110,10 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
 }
 
 /**
- * Manages a 3×3 z11 (~58 km × 58 km) satellite horizon carpet beneath the live z14 city tiles
- * so coastlines, lagoons, islands, and cities match the real map all the way to the horizon.
+ * Manages a rolling 5×5 z11 (~95 km × 95 km) satellite horizon carpet that follows the player's
+ * live GPS position across ALL 36 Nigerian states — keeping already-loaded satellite tiles intact
+ * so high-speed Supersonic/Warp travel from Lagos -> Ibadan -> Lokoja -> Abuja -> Kano NEVER hits
+ * blank or orange ground!
  */
 export function createRegionalSatelliteHorizon(parentGroup) {
   const horizonGroup = new THREE.Group();
@@ -119,34 +121,42 @@ export function createRegionalSatelliteHorizon(parentGroup) {
   parentGroup.add(horizonGroup);
 
   const REGIONAL_ZOOM = 11;
-  let lastKey = '';
+  const RADIUS = 2; // 5×5 grid (~95 km × 95 km continuous satellite view)
+  const tiles = new Map(); // "tx,ty" -> THREE.Mesh
+  let lastCenterKey = '';
 
-  function clear() {
-    for (let i = horizonGroup.children.length - 1; i >= 0; i--) {
-      const child = horizonGroup.children[i];
-      child.userData.disposed = true;
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (child.material.map) child.material.map.dispose();
-        child.material.dispose();
-      }
-      horizonGroup.remove(child);
+  function disposeMesh(mesh) {
+    mesh.userData.disposed = true;
+    if (mesh.geometry) mesh.geometry.dispose();
+    if (mesh.material) {
+      if (mesh.material.map) mesh.material.map.dispose();
+      mesh.material.dispose();
     }
-    lastKey = '';
+    horizonGroup.remove(mesh);
   }
 
-  function updateForOrigin(origin) {
-    if (!origin) return;
-    const { tx: cx, ty: cy } = latLngToTile(origin.lat, origin.lng, REGIONAL_ZOOM);
-    const key = `${cx},${cy}`;
-    if (key === lastKey) return;
-    clear();
-    lastKey = key;
+  function clear() {
+    for (const mesh of tiles.values()) disposeMesh(mesh);
+    tiles.clear();
+    lastCenterKey = '';
+  }
 
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
+  function updateForPosition(origin, lat, lng) {
+    if (!origin) return;
+    const { tx: cx, ty: cy } = latLngToTile(lat, lng, REGIONAL_ZOOM);
+    const centerKey = `${cx},${cy}`;
+    if (centerKey === lastCenterKey) return;
+    lastCenterKey = centerKey;
+
+    const keep = new Set();
+    for (let dy = -RADIUS; dy <= RADIUS; dy++) {
+      for (let dx = -RADIUS; dx <= RADIUS; dx++) {
         const tx = cx + dx;
         const ty = cy + dy;
+        const key = `${tx},${ty}`;
+        keep.add(key);
+        if (tiles.has(key)) continue;
+
         const b = tileToBounds(tx, ty, REGIONAL_ZOOM);
         const nw = latLngToLocal(b.north, b.west, origin);
         const se = latLngToLocal(b.south, b.east, origin);
@@ -160,6 +170,7 @@ export function createRegionalSatelliteHorizon(parentGroup) {
         mesh.position.set((nw.x + se.x) * 0.5, -3.5, (nw.z + se.z) * 0.5);
         mesh.receiveShadow = false;
         horizonGroup.add(mesh);
+        tiles.set(key, mesh);
 
         loadSatelliteTexture(REGIONAL_ZOOM, tx, ty, (tex) => {
           if (mesh.userData.disposed) {
@@ -172,11 +183,22 @@ export function createRegionalSatelliteHorizon(parentGroup) {
         });
       }
     }
+
+    for (const [key, mesh] of tiles) {
+      if (!keep.has(key)) {
+        disposeMesh(mesh);
+        tiles.delete(key);
+      }
+    }
   }
 
   return {
     group: horizonGroup,
-    updateForOrigin,
+    updateForOrigin(origin) {
+      clear();
+      if (origin) updateForPosition(origin, origin.lat, origin.lng);
+    },
+    updateForPosition,
     clear
   };
 }
