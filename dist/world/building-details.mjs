@@ -6,6 +6,8 @@
 // Merged directly into each tile's existing wallGeos / roofGeos (0 extra draw calls, 0 new materials).
 
 import * as THREE from 'three';
+import { hash3, mulberry32 } from './terrain.mjs';
+import { latLngToLocal } from './geo.mjs';
 
 const _col = new THREE.Color();
 
@@ -89,4 +91,92 @@ export function appendBuildingRoofDetails({
   }
 
   return false;
+}
+
+/** Builds park/landcover-weighted instanced trees & coconut palms for a live tile (2 draw calls). */
+export function appendTileVegetation({
+  tx, ty, layers, bounds, origin, elevation, biome, lagosDist,
+  tileColliders, tileCoordToLocal, trunkMat, canopyMat, maxTrees, tileGroup
+}) {
+  if (maxTrees <= 0) return;
+  const rng = mulberry32(hash3(20261121, tx, ty));
+  const isPalm = Boolean(lagosDist && lagosDist.palms);
+  const trunkGeo = isPalm
+    ? new THREE.CylinderGeometry(0.14, 0.26, 6.4, 6)
+    : new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
+  trunkGeo.translate(0, isPalm ? 3.2 : 1.45, 0);
+  const canopyGeo = isPalm
+    ? new THREE.ConeGeometry(2.65, 1.35, 7)
+    : new THREE.IcosahedronGeometry(2.15, 1);
+  if (isPalm) {
+    canopyGeo.rotateX(Math.PI);
+    canopyGeo.translate(0, 6.3, 0);
+  } else {
+    canopyGeo.scale(1.25, 0.72, 1.25);
+    canopyGeo.translate(0, 3.4, 0);
+  }
+
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, maxTrees);
+  const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, maxTrees);
+  const _dummy = new THREE.Object3D();
+  const _tCol = new THREE.Color(biome.tree);
+  let tCount = 0;
+
+  const parkBoxes = [];
+  for (const pLayer of [layers.park, layers.landcover]) {
+    if (!pLayer || !pLayer.features) continue;
+    const pExt = pLayer.extent || 4096;
+    for (const f of pLayer.features) {
+      for (const ring of f.paths) {
+        if (ring.length < 6) continue;
+        let pMinX = Infinity, pMaxX = -Infinity, pMinZ = Infinity, pMaxZ = -Infinity;
+        for (let ri = 0; ri < ring.length; ri += 2) {
+          const pt = tileCoordToLocal(ring[ri], ring[ri + 1], pExt, bounds, origin);
+          if (pt.x < pMinX) pMinX = pt.x; if (pt.x > pMaxX) pMaxX = pt.x;
+          if (pt.z < pMinZ) pMinZ = pt.z; if (pt.z > pMaxZ) pMaxZ = pt.z;
+        }
+        if (pMaxX - pMinX > 12 && pMaxZ - pMinZ > 12) parkBoxes.push({ minX: pMinX, maxX: pMaxX, minZ: pMinZ, maxZ: pMaxZ });
+      }
+    }
+  }
+  const spanX = latLngToLocal(bounds.north, bounds.east, origin).x - latLngToLocal(bounds.north, bounds.west, origin).x;
+  const basePt = latLngToLocal(bounds.north, bounds.west, origin);
+  const spanZ = latLngToLocal(bounds.south, bounds.west, origin).z - basePt.z;
+
+  for (let i = 0; i < maxTrees * 2 && tCount < maxTrees; i++) {
+    let wx, wz;
+    if (parkBoxes.length > 0 && tCount < maxTrees * 0.45) {
+      const pb = parkBoxes[i % parkBoxes.length];
+      wx = pb.minX + rng() * (pb.maxX - pb.minX);
+      wz = pb.minZ + rng() * (pb.maxZ - pb.minZ);
+    } else {
+      wx = basePt.x + rng() * spanX;
+      wz = basePt.z + rng() * spanZ;
+    }
+    let hit = false;
+    for (let c = 0; c < tileColliders.length; c++) {
+      const b = tileColliders[c];
+      if (wx > b.minX - 2.0 && wx < b.maxX + 2.0 && wz > b.minZ - 2.0 && wz < b.maxZ + 2.0) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) continue;
+    const wy = elevation.height(wx, wz);
+    if (wy < -1.5) continue;
+    _dummy.position.set(wx, wy, wz);
+    _dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+    _dummy.scale.setScalar(0.8 + rng() * 0.8);
+    _dummy.updateMatrix();
+    trunkInst.setMatrixAt(tCount, _dummy.matrix);
+    canopyInst.setMatrixAt(tCount, _dummy.matrix);
+    canopyInst.setColorAt(tCount, _tCol);
+    tCount++;
+  }
+  trunkInst.count = tCount;
+  canopyInst.count = tCount;
+  trunkInst.instanceMatrix.needsUpdate = true;
+  canopyInst.instanceMatrix.needsUpdate = true;
+  if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+  tileGroup.add(trunkInst, canopyInst);
 }

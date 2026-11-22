@@ -12,10 +12,11 @@
 //  9. Extra Authored Nigerian Landmarks & Wildlife (Olumo, Obudu, Idanre, Yankari, BRT/Ferry)
 // 10. IndexedDB Save/Load & GPS Bookmarks (Check #7)
 
-import { updateEnvironmentUniforms, getMaterialCount } from './renderer.mjs';
+import { updateEnvironmentUniforms, getMaterialCount, ENVIRONMENT_UNIFORMS } from './renderer.mjs';
 import { createPersistence } from './persistence.mjs';
 import { createQualityManager } from './quality.mjs';
 import { createNightLights } from '../world/night-lights.mjs';
+import { createWeatherFronts } from '../world/weather-fronts.mjs';
 import { createBridges } from '../world/bridges.mjs';
 import { createWardrobe } from '../char/wardrobe.mjs';
 import { createSkyRings } from '../world/sky-rings.mjs';
@@ -57,6 +58,7 @@ export function createFeaturesHub({
   liveTiles?.setQualityGetter?.(() => quality.get());
   const radio = createRadio();
   const nightLights = createNightLights({ scene, terrain });
+  const weatherFronts = createWeatherFronts({ scene });
   const bridges = createBridges({ scene, terrain });
   const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
   const cityLife = createCityLifeVenues({ scene, terrain });
@@ -222,6 +224,10 @@ export function createFeaturesHub({
   function update(dt, focusPos, focusVel) {
     envClock += dt;
     updateEnvironmentUniforms(time.state, envClock);
+    const localStorm = weatherFronts.update(dt, focusPos, time.state, terrain.realMode);
+    if (localStorm > 0.05) {
+      ENVIRONMENT_UNIFORMS.uRain.value = Math.max(ENVIRONMENT_UNIFORMS.uRain.value, localStorm * 0.85);
+    }
     onOriginChanged();
 
     nightLights.update(dt, focusPos, time.state, vehicles);
@@ -266,6 +272,7 @@ export function createFeaturesHub({
     skyRings.setCanonicalHidden(canonicalMode);
     minimap.setCanonicalHidden(canonicalMode);
     profiler.setCanonicalHidden(canonicalMode);
+    weatherFronts.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
@@ -293,6 +300,7 @@ export function createFeaturesHub({
     setCanonicalMode,
     dispose() {
       nightLights.dispose();
+      weatherFronts.dispose();
       bridges.dispose();
       extraLandmarks.dispose();
       skyRings.dispose();

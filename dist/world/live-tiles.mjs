@@ -11,7 +11,7 @@ import { getBuildingFacadeTexture, getBuildingBumpTexture, getGlassTowerTexture,
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
 import { buildSatelliteGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
 import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
-import { appendBuildingRoofDetails } from './building-details.mjs';
+import { appendBuildingRoofDetails, appendTileVegetation } from './building-details.mjs';
 import { computeDesiredLod, getLodLimits, estimateTileBytes, evictTilesToBudget } from './tile-lod.mjs';
 import { QUALITY_PRESETS } from '../core/quality.mjs';
 
@@ -100,6 +100,16 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   waterMat.customProgramCacheKey = () => 'lagoon-water-pbr';
   const trunkMat = createToonRimMaterial('trunk', { color: PALETTE.earthWet, rimAlpha: 0.55 });
   const canopyMat = createToonRimMaterial('canopy', { color: PALETTE.foliageMid, rimAlpha: 0.55 });
+  const prevCanopyCompile = canopyMat.onBeforeCompile;
+  canopyMat.onBeforeCompile = (shader, r) => {
+    prevCanopyCompile?.(shader, r);
+    shader.uniforms.uWindTime = waterUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float swayH = max(0.0, transformed.y - 1.2);
+        transformed.x += sin(uWindTime * 2.1 + position.z * 0.8) * swayH * 0.055;`);
+  };
 
   // Continuous 58 km regional satellite horizon carpet + deep fallback base plane
   const horizonGeo = new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI * 0.5);
@@ -367,65 +377,11 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
       tileGroup.add(m);
     }
 
-    // 5. Regional Nigerian Trees (skipped at LOD2 far skyline to save draw calls & RAM)
-    if (limits.maxTrees > 0) {
-      const rng = mulberry32(hash3(20261121, tx, ty));
-      const isPalm = Boolean(lagosDist && lagosDist.palms);
-      const trunkGeo = isPalm
-        ? new THREE.CylinderGeometry(0.14, 0.26, 6.4, 6)
-        : new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
-      trunkGeo.translate(0, isPalm ? 3.2 : 1.45, 0);
-      const canopyGeo = isPalm
-        ? new THREE.ConeGeometry(2.65, 1.35, 7)
-        : new THREE.IcosahedronGeometry(2.15, 1);
-      if (isPalm) {
-        canopyGeo.rotateX(Math.PI);
-        canopyGeo.translate(0, 6.3, 0);
-      } else {
-        canopyGeo.scale(1.25, 0.72, 1.25);
-        canopyGeo.translate(0, 3.4, 0);
-      }
-
-      const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, limits.maxTrees);
-      const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, limits.maxTrees);
-      const _dummy = new THREE.Object3D();
-      const _col = new THREE.Color(biome.tree);
-      let tCount = 0;
-
-      const spanX = latLngToLocal(bounds.north, bounds.east, origin).x - latLngToLocal(bounds.north, bounds.west, origin).x;
-      const basePt = latLngToLocal(bounds.north, bounds.west, origin);
-      const spanZ = latLngToLocal(bounds.south, bounds.west, origin).z - basePt.z;
-
-      for (let i = 0; i < limits.maxTrees * 2 && tCount < limits.maxTrees; i++) {
-        const wx = basePt.x + rng() * spanX;
-        const wz = basePt.z + rng() * spanZ;
-        let hit = false;
-        for (let c = 0; c < tileColliders.length; c++) {
-          const b = tileColliders[c];
-          if (wx > b.minX - 2.0 && wx < b.maxX + 2.0 && wz > b.minZ - 2.0 && wz < b.maxZ + 2.0) {
-            hit = true;
-            break;
-          }
-        }
-        if (hit) continue;
-        const wy = elevation.height(wx, wz);
-        if (wy < -1.5) continue;
-        _dummy.position.set(wx, wy, wz);
-        _dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-        _dummy.scale.setScalar(0.8 + rng() * 0.8);
-        _dummy.updateMatrix();
-        trunkInst.setMatrixAt(tCount, _dummy.matrix);
-        canopyInst.setMatrixAt(tCount, _dummy.matrix);
-        canopyInst.setColorAt(tCount, _col);
-        tCount++;
-      }
-      trunkInst.count = tCount;
-      canopyInst.count = tCount;
-      trunkInst.instanceMatrix.needsUpdate = true;
-      canopyInst.instanceMatrix.needsUpdate = true;
-      if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
-      tileGroup.add(trunkInst, canopyInst);
-    }
+    // 5. Park/Landcover-Weighted Wind-Animated Nigerian Trees (skipped at LOD2)
+    appendTileVegetation({
+      tx, ty, layers, bounds, origin, elevation, biome, lagosDist,
+      tileColliders, tileCoordToLocal, trunkMat, canopyMat, maxTrees: limits.maxTrees, tileGroup
+    });
 
     return { tileGroup, tileColliders, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
   }
