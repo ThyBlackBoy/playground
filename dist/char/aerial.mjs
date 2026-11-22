@@ -151,6 +151,8 @@ function buildPowerBoostMesh() {
   const segGeo = new THREE.BoxGeometry(0.56, 0.36, 0.025);
   const trimGeo = new THREE.BoxGeometry(0.60, 0.06, 0.032);
   const capeSegs = [];
+  const mainMeshes = [];
+  const trimMeshes = [];
   let parentNode = capePivot;
   for (let i = 0; i < 4; i++) {
     const joint = new THREE.Group();
@@ -160,16 +162,22 @@ function buildPowerBoostMesh() {
     panel.position.set(0, -0.17, 0);
     panel.scale.set(1 + i * 0.12, 1, 1);
     joint.add(panel);
+    if (i === 3) trimMeshes.push(panel);
+    else mainMeshes.push(panel);
     if (i === 0) {
       const collar = new THREE.Mesh(trimGeo, goldMat);
       collar.userData.isCape = true;
       collar.position.set(0, 0.0, 0.01);
       joint.add(collar);
+      trimMeshes.push(collar);
     }
     parentNode.add(joint);
     capeSegs.push(joint);
     parentNode = joint;
   }
+
+  let capeMainMat = null;
+  let capeTrimMat = null;
 
   group.add(ring, leftPlume, rightPlume, corePlume, capePivot);
   return {
@@ -177,13 +185,24 @@ function buildPowerBoostMesh() {
     ring,
     plumes: [leftPlume, rightPlume, corePlume],
     capeSegs,
-    greenMat,
-    goldMat,
+    setCapeColors(mainHex, trimHex) {
+      if (!capeMainMat) {
+        capeMainMat = new THREE.MeshToonMaterial({ color: mainHex });
+        capeTrimMat = new THREE.MeshToonMaterial({ color: trimHex });
+        for (const m of mainMeshes) m.material = capeMainMat;
+        for (const m of trimMeshes) m.material = capeTrimMat;
+      } else {
+        capeMainMat.color.setHex(mainHex);
+        capeTrimMat.color.setHex(trimHex);
+      }
+    },
     dispose() {
       ringGeo.dispose();
       plumeGeo.dispose();
       segGeo.dispose();
       trimGeo.dispose();
+      if (capeMainMat) capeMainMat.dispose();
+      if (capeTrimMat) capeTrimMat.dispose();
     }
   };
 }
@@ -644,8 +663,7 @@ export function createAerialController({ scene, loco, terrain }) {
     startFlight,
     setAerialMode,
     setCapeColors(mainHex, trimHex) {
-      if (powerBoost.greenMat) powerBoost.greenMat.color.setHex(mainHex);
-      if (powerBoost.goldMat) powerBoost.goldMat.color.setHex(trimHex);
+      powerBoost.setCapeColors(mainHex, trimHex);
     },
     update,
     // Used by the canonical-view harness so a screenshot never inherits mist

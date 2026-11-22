@@ -85,7 +85,10 @@ export function installVerifyHooks({
       materialCount: getMaterialCount(),
       texelSnap: sky.getTexelSnapState()
     }),
-    resetBudgetSamples: () => debug.resetSamples(),
+    resetBudgetSamples: () => {
+      cells.flushPending?.();
+      debug.resetSamples();
+    },
     buildCell: (key) => cells.buildCell(key),
     setKey: (code, isDown) => input.setKey(code, isDown),
     setCameraMode: (mode, instant = false) => camRig.setMode(mode, instant),
@@ -144,6 +147,7 @@ export function installVerifyHooks({
         return { mode, actual: moved, expected: 0, ratio: moved < 0.02 ? 1 : 0 };
       }
       loco.root.position.set(spawnHill.x, terrain.height(spawnHill.x, spawnHill.z), spawnHill.z);
+      cells.primeAround(spawnHill.x, spawnHill.z);
       loco.root.rotation.y = Math.PI;
       camRig.state.yaw = 0;
       setSpeedOverride(mode === 'walk' ? 'walk' : 'run');
@@ -181,6 +185,7 @@ export function installVerifyHooks({
       camRig.setMode('FP', false);
       for (let i = 0; i < 24; i++) stepSimulation(fixedDt);
       const fpBlendReached = camRig.state.fpBlend;
+      await new Promise((r) => setTimeout(r, 60));
 
       setSpeedOverride('sprint');
       input.setKey('KeyW', true);

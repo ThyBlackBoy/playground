@@ -196,7 +196,10 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
     geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
     geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
-    geo.computeBoundingSphere();
+    geo.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3(data.cx * CELL_SIZE + CELL_SIZE * 0.5, 40, data.cz * CELL_SIZE + CELL_SIZE * 0.5),
+      CELL_SIZE * 1.4
+    );
 
     const mesh = new THREE.Mesh(geo, terrainMat);
     mesh.receiveShadow = receiveShadow;
@@ -285,6 +288,8 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
       }
     }
     rebuildInstancedProps();
+    readyQueue.length = 0;
+    propsDirty = false;
     lastSkirtCx = cx;
     lastSkirtCz = cz;
     skirtState.setTarget(cx * CELL_SIZE + CELL_SIZE * 0.5, cz * CELL_SIZE + CELL_SIZE * 0.5, true);
@@ -359,6 +364,11 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
     activeCells,
     workerCount: WORKER_POOL_SIZE,
     primeAround,
+    flushPending() {
+      readyQueue.length = 0;
+      propsDirty = false;
+      while (skirtState.stepRing()) { /* finish in-progress horizon skirt rings */ }
+    },
     buildCell(keyOrCx, cz) {
       let cx = keyOrCx;
       if (typeof keyOrCx === 'string') {
@@ -442,14 +452,13 @@ function createIncrementalSkirtUpdater(geo, terrain) {
       const wx = targetX + Math.cos(a) * r;
       const wz = targetZ + Math.sin(a) * r;
       const wy = terrain.height(wx, wz) - 0.35;
-      terrain.normalInto(wx, wz, _normScratch);
 
       positions[p] = wx;
       positions[p + 1] = wy;
       positions[p + 2] = wz;
-      normals[p] = _normScratch[0];
-      normals[p + 1] = _normScratch[1];
-      normals[p + 2] = _normScratch[2];
+      normals[p] = 0;
+      normals[p + 1] = 1;
+      normals[p + 2] = 0;
 
       _colScratch.copy(_colGrassMid).lerp(_colEarthDry, t * 0.45);
       colors[p] = _colScratch.r;
@@ -469,7 +478,6 @@ function createIncrementalSkirtUpdater(geo, terrain) {
         geo.attributes.position.needsUpdate = true;
         geo.attributes.normal.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;
-        geo.computeBoundingSphere();
       } else {
         ringCursor = 0;
       }
@@ -481,7 +489,6 @@ function createIncrementalSkirtUpdater(geo, terrain) {
         geo.attributes.position.needsUpdate = true;
         geo.attributes.normal.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;
-        geo.computeBoundingSphere();
       }
       return true;
     }
