@@ -17,6 +17,7 @@ import { createPersistence } from './persistence.mjs';
 import { createQualityManager } from './quality.mjs';
 import { createNightLights } from '../world/night-lights.mjs';
 import { createWeatherFronts } from '../world/weather-fronts.mjs';
+import { createLiveTrafficAndProps } from '../world/live-traffic.mjs';
 import { createBridges } from '../world/bridges.mjs';
 import { createWardrobe } from '../char/wardrobe.mjs';
 import { createSkyRings } from '../world/sky-rings.mjs';
@@ -60,6 +61,7 @@ export function createFeaturesHub({
   const radio = createRadio();
   const nightLights = createNightLights({ scene, terrain });
   const weatherFronts = createWeatherFronts({ scene });
+  const liveTraffic = createLiveTrafficAndProps({ scene, terrain });
   const bridges = createBridges({ scene, terrain });
   const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
   const cityLife = createCityLifeVenues({ scene, terrain });
@@ -237,6 +239,7 @@ export function createFeaturesHub({
     onOriginChanged();
 
     nightLights.update(dt, focusPos, time.state, vehicles);
+    liveTraffic.update(dt, focusPos, liveTiles, time.state);
     extraLandmarks.update(dt);
     cityLife.update(dt);
     interior.update(dt);
@@ -280,6 +283,7 @@ export function createFeaturesHub({
     profiler.setCanonicalHidden(canonicalMode);
     weatherFronts.setCanonicalHidden(canonicalMode);
     photoMode.setCanonicalHidden(canonicalMode);
+    liveTraffic.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
@@ -295,6 +299,7 @@ export function createFeaturesHub({
     profiler,
     photoMode,
     interior,
+    liveTraffic,
     radio,
     wardrobe,
     skyRings,
@@ -309,6 +314,7 @@ export function createFeaturesHub({
     dispose() {
       nightLights.dispose();
       weatherFronts.dispose();
+      liveTraffic.dispose();
       bridges.dispose();
       extraLandmarks.dispose();
       skyRings.dispose();

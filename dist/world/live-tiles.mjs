@@ -608,6 +608,13 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     },
     setOnTileBuilt(cb) { onTileBuilt = cb; },
     getActiveRoadSpawn: () => activeRoadSpawn,
+    getAllRoadSpots() {
+      const out = [];
+      for (const t of loadedTiles.values()) {
+        if (t.roadSpots) for (let i = 0; i < t.roadSpots.length; i++) out.push(t.roadSpots[i]);
+      }
+      return out;
+    },
     getStats() {
       let buildings = 0, roads = 0, tiles = 0, lod0 = 0, lod1 = 0, lod2 = 0, totalBytes = 0;
       for (const t of loadedTiles.values()) {
