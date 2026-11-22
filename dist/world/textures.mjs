@@ -146,9 +146,31 @@ export function getBuildingFacadeTexture() {
         ctx.lineTo(wx + ww, wy + wh * 0.52);
         ctx.stroke();
 
-        // Sunlit stone window sill
+        // Sunlit stone window sill + underside ambient occlusion shadow
         ctx.fillStyle = '#e7dfd2';
         ctx.fillRect(wx - 6, wy + wh, ww + 12, 8);
+        ctx.fillStyle = 'rgba(32, 26, 22, 0.24)';
+        ctx.fillRect(wx - 4, wy + wh + 8, ww + 8, 5);
+
+        // Authentic Nigerian balcony railing on alternating bays + split-AC outdoor unit
+        if ((row + col) % 2 === 1) {
+          const by = wy + wh - 16;
+          ctx.fillStyle = 'rgba(28, 32, 36, 0.72)';
+          ctx.fillRect(wx - 6, by, ww + 12, 3);
+          for (let rx = wx - 4; rx <= wx + ww + 4; rx += 9) {
+            ctx.fillRect(rx, by, 2, 17);
+          }
+        } else {
+          // Wall-mounted split-AC condenser unit with dark fan grille
+          const acx = wx + ww + 4;
+          const acy = wy + wh - 14;
+          ctx.fillStyle = '#e3e6e8';
+          ctx.fillRect(acx, acy, 16, 12);
+          ctx.fillStyle = '#3a424a';
+          ctx.beginPath();
+          ctx.arc(acx + 6, acy + 6, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
   }
@@ -238,18 +260,27 @@ export function getGlassTowerTexture() {
       ctx.fillStyle = g;
       ctx.fillRect(sx + 4, sy + 15, cw - 8, sh - 18);
 
-      // Diagonal sunlit sky sheen on glass pane
-      ctx.fillStyle = 'rgba(255, 250, 236, 0.16)';
+      // Diagonal sunlit sky sheen + interior office ceiling-light strip
+      ctx.fillStyle = 'rgba(255, 250, 236, 0.22)';
       ctx.beginPath();
       ctx.moveTo(sx + 5, sy + 16);
-      ctx.lineTo(sx + cw * 0.65, sy + 16);
-      ctx.lineTo(sx + 5, sy + sh * 0.65);
+      ctx.lineTo(sx + cw * 0.72, sy + 16);
+      ctx.lineTo(sx + 5, sy + sh * 0.68);
       ctx.closePath();
       ctx.fill();
+      if (lit || (r + c) % 3 === 0) {
+        ctx.fillStyle = 'rgba(255, 244, 210, 0.42)';
+        ctx.fillRect(sx + 10, sy + 20, cw - 20, 4);
+      }
+      // Subtle cloud-band horizon reflection across upper glass
+      ctx.fillStyle = 'rgba(218, 236, 248, 0.16)';
+      ctx.fillRect(sx + 4, sy + 26, cw - 8, 9);
 
-      // Brushed silver vertical mullion
-      ctx.fillStyle = '#aebcc7';
+      // Brushed silver vertical mullion + shadow rib
+      ctx.fillStyle = '#c4d0da';
       ctx.fillRect(sx, sy, 4, sh);
+      ctx.fillStyle = 'rgba(18, 28, 38, 0.35)';
+      ctx.fillRect(sx + 4, sy, 2, sh);
     }
   }
 

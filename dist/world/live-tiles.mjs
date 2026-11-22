@@ -100,11 +100,19 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec3 vWaterPos;')
       .replace(
         '#include <dithering_fragment>',
-        `float ndvW = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
-         float fresW = pow(1.0 - ndvW, 2.6);
-         float swell = 0.5 + 0.5 * sin(vWaterPos.x * 0.018 + vWaterPos.z * 0.014 + uWaterTime * 0.65);
-         vec3 deepLagoon = mix(vec3(0.08, 0.25, 0.34), vec3(0.13, 0.34, 0.44), swell);
-         gl_FragColor.rgb = mix(deepLagoon, vec3(0.54, 0.72, 0.84), clamp(fresW * 0.65, 0.0, 0.55));
+        `vec3 wV = normalize(vViewPosition);
+         vec3 wN = normalize(vNormal);
+         float r1 = sin(vWaterPos.x * 0.045 + uWaterTime * 1.15) * cos(vWaterPos.z * 0.038 - uWaterTime * 0.85);
+         float r2 = sin((vWaterPos.x - vWaterPos.z) * 0.11 + uWaterTime * 1.9);
+         vec3 ripN = normalize(wN + vec3(r1 * 0.045, 0.0, r2 * 0.045));
+         float ndvW = clamp(dot(ripN, wV), 0.0, 1.0);
+         float fresW = pow(1.0 - ndvW, 2.8);
+         float swell = 0.5 + 0.5 * sin(vWaterPos.x * 0.015 + vWaterPos.z * 0.012 + uWaterTime * 0.55);
+         vec3 deepLagoon = mix(vec3(0.06, 0.22, 0.32), vec3(0.11, 0.33, 0.44), swell);
+         vec3 skyRefl = mix(vec3(0.56, 0.74, 0.88), vec3(0.95, 0.84, 0.68), fresW * 0.55);
+         vec3 sunTrackDir = normalize(vec3(0.45, 0.42, 0.78));
+         float sunSpec = pow(max(dot(reflect(-wV, ripN), sunTrackDir), 0.0), 28.0);
+         gl_FragColor.rgb = mix(deepLagoon, skyRefl, clamp(fresW * 0.72, 0.0, 0.68)) + vec3(1.0, 0.92, 0.74) * (sunSpec * 0.55);
          #include <dithering_fragment>`
       );
   };
