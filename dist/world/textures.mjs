@@ -6,8 +6,10 @@
 import * as THREE from 'three';
 
 let _facadeTex = null;
+let _facadeBumpTex = null;
 let _glassTowerTex = null;
 let _roofTex = null;
+let _roofBumpTex = null;
 let _roadTex = null;
 
 function makeCanvas(w, h) {
@@ -386,6 +388,59 @@ export function applyBuildingBoxUVs(boxGeo, w, h, d) {
   }
   uv.needsUpdate = true;
   return boxGeo;
+}
+
+/** Procedural grayscale height/bump map for recessed windows, sills & pilasters (0 extra draw calls). */
+export function getBuildingBumpTexture() {
+  if (_facadeBumpTex) return _facadeBumpTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#a8a8a8';
+  ctx.fillRect(0, 0, W, H);
+  const sh = H / 4, cw = W / 4;
+  for (let r = 0; r < 4; r++) {
+    const sy = r * sh;
+    ctx.fillStyle = '#f0f0f0';
+    ctx.fillRect(0, sy, W, 5); // Raised cornice ledge
+    for (let c = 0; c < 4; c++) {
+      const sx = c * cw;
+      ctx.fillStyle = '#dcdcdc';
+      ctx.fillRect(sx, sy + 5, 4, sh - 5); // Raised pilaster
+      ctx.fillStyle = '#282828';
+      ctx.fillRect(sx + 12, sy + 13, cw - 24, sh - 23); // Deep recessed window
+      ctx.fillStyle = '#f4f4f4';
+      ctx.fillRect(sx + 9, sy + sh - 10, cw - 18, 4); // Raised sill
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  _facadeBumpTex = tex;
+  return tex;
+}
+
+/** Procedural corrugated ridge bump map for Nigerian zinc & tile roofs. */
+export function getRoofBumpTexture() {
+  if (_roofBumpTex) return _roofBumpTex;
+  const W = 128, H = 128;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 4) {
+    ctx.fillStyle = '#e8e8e8';
+    ctx.fillRect(x, 0, 2, H);
+    ctx.fillStyle = '#303030';
+    ctx.fillRect(x + 2, 0, 2, H);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  _roofBumpTex = tex;
+  return tex;
 }
 
 /** Scales road segment BoxGeometry UVs so dashed lane lines repeat every 12 m along length. */

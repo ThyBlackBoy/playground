@@ -1,15 +1,4 @@
-// Live Real-Nigeria 3D World Tile Streamer (OpenFreeMap MVT z14 + AWS Terrarium DEM).
-//
-// Whenever the player drops onto ANY real GPS coordinate in Nigeria from the Overview Map,
-// streams the surrounding OpenFreeMap z14 vector tiles (~2.4 km × 2.4 km each) and builds:
-//   1. Real draped terrain mesh tinted to the regional Nigerian biome (Coastal/Forest/Savanna/Sahel)
-//   2. Real OSM/OpenFreeMap buildings extruded to real heights (merged into 2 draw calls)
-//   3. Real roads & elevated bridges (Third Mainland, Lekki–Ikoyi, highways, streets — 1 draw call)
-//   4. Real water polygons (Lagos Lagoon, Atlantic, River Niger/Benue — 1 draw call)
-//   5. Regional instanced shade trees along parks, green landcover & roads (2 draw calls)
-//
-// Stays well inside GAME-DESIGN §4.1 budgets (≤ 7 draw calls per loaded z14 tile, 0 new materials).
-
+// Live Real-Nigeria 3D World Tile Streamer (OpenFreeMap + Overture + Mapterhorn + Satellite).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { latLngToTile, tileToBounds, latLngToLocal, localToLatLng, nigeriaBiomeAt } from './geo.mjs';
@@ -18,16 +7,11 @@ import { getRegionalArchitectureAt } from './state-architecture.mjs';
 import { decodeMvt } from './mvt.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
-import {
-  getBuildingFacadeTexture,
-  getGlassTowerTexture,
-  getRoofTexture,
-  getRoadTexture,
-  applyBuildingBoxUVs
-} from './textures.mjs';
+import { getBuildingFacadeTexture, getBuildingBumpTexture, getGlassTowerTexture, getRoofTexture, getRoofBumpTexture, getRoadTexture, applyBuildingBoxUVs } from './textures.mjs';
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
 import { buildSatelliteGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
 import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
+import { appendBuildingRoofDetails } from './building-details.mjs';
 import { computeDesiredLod, getLodLimits, estimateTileBytes, evictTilesToBudget } from './tile-lod.mjs';
 import { QUALITY_PRESETS } from '../core/quality.mjs';
 
@@ -76,11 +60,13 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   group.visible = false;
   scene.add(group);
 
-  // Reuse existing cached toon/rim materials with procedural Nigerian facade/roof/road textures
-  const terrainMat = createToonRimMaterial('terrain', { color: 0xffffff, vertexColors: true, rimAlpha: 0.35, groundDetail: true });
   const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48, map: getBuildingFacadeTexture() });
+  wallMat.bumpMap = getBuildingBumpTexture();
+  wallMat.bumpScale = 0.14;
   const glassWallMat = createToonRimMaterial('lagosGlassTower', { color: 0xffffff, vertexColors: true, rimAlpha: 0.32, map: getGlassTowerTexture() });
   const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55, map: getRoofTexture() });
+  roofMat.bumpMap = getRoofBumpTexture();
+  roofMat.bumpScale = 0.10;
   const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -2;
@@ -242,18 +228,24 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
 
         // LOD0: exact OSM/Overture polygons; LOD1/LOD2: ultra-fast BoxGeometry massing
         const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
+        const pitched = appendBuildingRoofDetails({
+          cx: c.cx, cz: c.cz, w: c.w, d: c.d, gy, h, roofHex, wallHex,
+          seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos
+        });
         if (poly) {
           if (isGlass) glassGeos.push(poly.wallGeo);
           else wallGeos.push(poly.wallGeo);
-          roofGeos.push(poly.roofGeo);
+          if (!pitched) roofGeos.push(poly.roofGeo);
         } else {
           const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
           box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
           if (isGlass) glassGeos.push(paintGeo(box, 0xffffff));
           else wallGeos.push(paintGeo(box, wallHex));
-          const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
-          cap.translate(c.cx, gy + h - 0.15, c.cz);
-          roofGeos.push(paintGeo(cap, roofHex));
+          if (!pitched) {
+            const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
+            cap.translate(c.cx, gy + h - 0.15, c.cz);
+            roofGeos.push(paintGeo(cap, roofHex));
+          }
         }
 
         tileColliders.push({

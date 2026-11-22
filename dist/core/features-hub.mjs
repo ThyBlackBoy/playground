@@ -26,6 +26,7 @@ import { createRadio } from '../audio/radio.mjs';
 import { createNaijaPhone } from '../ui/phone.mjs';
 import { createLiveMinimap } from '../ui/minimap.mjs';
 import { createProfilerOverlay } from '../ui/profiler.mjs';
+import { createBuildingInterior } from '../world/building-interior.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -69,6 +70,7 @@ export function createFeaturesHub({
     getTileStats: () => liveTiles?.getStats?.() || {},
     onQualityChanged: (preset) => hud.showToast(`Graphics Quality: ${preset.label}`)
   });
+  const interior = createBuildingInterior({ scene, loco, camRig, hud });
 
   // Swap terrain.height ONLY when real-mode bridges actually exist (zero overhead in sandbox!)
   const rawTerrainHeight = terrain.height;
@@ -189,6 +191,9 @@ export function createFeaturesHub({
       const s = radio.nextSong();
       hud.showToast(`🎵 Naija FM: "${s.title}" — ${s.artist} (${s.bpm} BPM)`);
       phone.render();
+    } else if (e.code === 'KeyI' && terrain.realMode && !aerial.state.active && !getActiveVehicle?.()) {
+      const entered = interior.toggle(loco.root.position, liveTiles?.colliders, terrain.origin?.name || 'Nigerian Building');
+      if (!entered && !interior.isInside) hud.showToast('Walk up to any building entrance and press I to step inside!');
     }
   });
 
@@ -222,6 +227,7 @@ export function createFeaturesHub({
     nightLights.update(dt, focusPos, time.state, vehicles);
     extraLandmarks.update(dt);
     cityLife.update(dt);
+    interior.update(dt);
     skyRings.update(dt, focusPos);
     streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
     radio.update(dt);
@@ -273,6 +279,7 @@ export function createFeaturesHub({
     persistence,
     quality,
     profiler,
+    interior,
     radio,
     wardrobe,
     skyRings,
@@ -292,6 +299,7 @@ export function createFeaturesHub({
       streetProps.dispose();
       minimap.dispose();
       profiler.dispose();
+      interior.dispose();
     }
   };
 }
