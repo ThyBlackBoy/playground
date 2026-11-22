@@ -1,0 +1,84 @@
+// State-by-State Architectural & Biome Fine-Tuning for All 36 Nigerian States + FCT Abuja.
+//
+// Gives every geopolitical zone and major Nigerian city its authentic real-world look:
+// - Lagos (handled with granular district styles in lagos-districts.mjs)
+// - FCT Abuja: planned federal capital, bright limestone/travertine plazas & glass ministries
+// - South-West (Oyo/Ibadan, Ogun/Abeokuta, Osun, Ondo, Ekiti): iconic rusty-red roof seas & warm cream walls
+// - South-South (Rivers/PH, Cross River/Calabar, Akwa Ibom/Uyo, Delta, Bayelsa, Edo): lush rainforest & GRA duplexes
+// - South-East (Enugu, Anambra, Imo, Abia, Ebonyi): modern white/cream commercial blocks & deep blue/crimson roofs
+// - North-West & North-East (Kano, Kaduna, Sokoto, Katsina, Borno, Bauchi, Yobe, etc.): Sudano-Sahelian ochre & sandstone
+// - North-Central / Middle Belt (Plateau/Jos, Niger, Kwara, Kogi, Benue, Nasarawa): highland stone & guinea savanna
+
+import { NIGERIA_STATES } from './geo.mjs';
+import { PALETTE } from '../core/renderer.mjs';
+
+const REGIONAL_PROFILES = Object.freeze({
+  'fct-abuja': {
+    walls: [0xf4f1ea, 0xe8e2d6, 0xdfe4e8, 0xede6d8, 0xd8d2c5],
+    roofs: [0x2f5f7f, 0x456b5e, 0x7b838a, 0xc79238],
+    glassMinHeight: 15.0,
+    minFloors: 2,
+    maxFloors: 8,
+    palms: false
+  },
+  'south-west': {
+    walls: [0xefe8da, 0xe2d3b8, 0xd8c3a5, 0xf2ede4, 0xcfb997],
+    roofs: [0x9e472b, 0x8d3d24, 0xb05434, 0x7a4836, PALETTE.roofZinc],
+    glassMinHeight: 20.0,
+    minFloors: 1,
+    maxFloors: 5,
+    palms: false
+  },
+  'south-south': {
+    walls: [0xf3f1eb, 0xe6e3d8, 0xdce4e0, 0xede7d5, 0xd4dfd8],
+    roofs: [0x265c4b, 0x30587c, 0x9c4632, 0x4c5a63],
+    glassMinHeight: 16.0,
+    minFloors: 2,
+    maxFloors: 6,
+    palms: true
+  },
+  'south-east': {
+    walls: [0xf5f4ef, 0xeae5d8, 0xe2e8ec, 0xf0e4cf, 0xd9dee3],
+    roofs: [0x294c7a, 0x8c2f39, 0x2f6853, 0x6f7780],
+    glassMinHeight: 18.0,
+    minFloors: 2,
+    maxFloors: 6,
+    palms: false
+  },
+  'north-sahel': {
+    walls: [0xe0bc8c, 0xd4a976, 0xc99a64, 0xe6caa0, 0xc2905a],
+    roofs: [0xc79a66, 0xb58552, 0x9e754a, 0x8a7d6d],
+    glassMinHeight: 22.0,
+    minFloors: 1,
+    maxFloors: 4,
+    palms: false
+  },
+  'middle-belt': {
+    walls: [0xede5d4, 0xdfd1b8, 0xd4c2a3, 0xe5dfd5, 0xc8b596],
+    roofs: [0x9c4c30, 0x6f7a82, 0x3b6352, 0x8c5c3a],
+    glassMinHeight: 19.0,
+    minFloors: 1,
+    maxFloors: 5,
+    palms: false
+  }
+});
+
+/** Returns the fine-tuned architectural profile for any real Nigerian (lat, lng) across all 36 states + FCT. */
+export function getRegionalArchitectureAt(lat, lng) {
+  let nearest = NIGERIA_STATES[0];
+  let bestD2 = Infinity;
+  for (let i = 0; i < NIGERIA_STATES.length; i++) {
+    const s = NIGERIA_STATES[i];
+    const d2 = (lat - s.lat) * (lat - s.lat) + (lng - s.lng) * (lng - s.lng);
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      nearest = s;
+    }
+  }
+  if (nearest.iso === 'NG-FC') return REGIONAL_PROFILES['fct-abuja'];
+  if (nearest.zone === 'South-West') return REGIONAL_PROFILES['south-west'];
+  if (nearest.zone === 'South-South') return REGIONAL_PROFILES['south-south'];
+  if (nearest.zone === 'South-East') return REGIONAL_PROFILES['south-east'];
+  if (nearest.zone === 'North-West' || nearest.zone === 'North-East') return REGIONAL_PROFILES['north-sahel'];
+  return REGIONAL_PROFILES['middle-belt'];
+}

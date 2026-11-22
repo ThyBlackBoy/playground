@@ -88,8 +88,8 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeVertexNormals();
 
-  // Start with regional biome tint, then snap to full-color satellite imagery as soon as the tile loads
-  const mat = new THREE.MeshLambertMaterial({ color: biome.ground });
+  // Start with regional biome tint, then snap to crisp daylight satellite imagery as soon as the tile loads
+  const mat = new THREE.MeshLambertMaterial({ color: biome.ground, emissive: 0x000000 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.userData.disposeMaterial = true;
@@ -100,6 +100,8 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
       return;
     }
     mat.map = tex;
+    mat.emissiveMap = tex;
+    mat.emissive.setHex(0x666a70);
     mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
   });

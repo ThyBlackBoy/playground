@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { latLngToTile, tileToBounds, latLngToLocal, localToLatLng, nigeriaBiomeAt } from './geo.mjs';
 import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
+import { getRegionalArchitectureAt } from './state-architecture.mjs';
 import { decodeMvt } from './mvt.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
@@ -88,7 +89,7 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -2;
   const waterUniforms = { uTime: { value: 0 } };
-  const waterMat = createToonRimMaterial('vehGlass', { color: PALETTE.waterSurface, rimAlpha: 0.22 });
+  const waterMat = createToonRimMaterial('vehGlass', { color: 0x1b5c7a, rimAlpha: 0.14 });
   waterMat.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = waterUniforms.uTime;
     shader.vertexShader = shader.vertexShader
@@ -98,14 +99,15 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec3 vWaterPos;')
       .replace(
         '#include <dithering_fragment>',
-        `float w1 = sin(vWaterPos.x * 0.22 + uWaterTime * 1.6) * cos(vWaterPos.z * 0.19 - uWaterTime * 1.3);
-         float w2 = sin((vWaterPos.x + vWaterPos.z) * 0.45 - uWaterTime * 2.4);
-         float glint = smoothstep(0.62, 0.96, (w1 + w2) * 0.5 + 0.5);
-         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.92, 0.96, 0.98), glint * 0.28);
+        `float ndvW = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+         float fresW = pow(1.0 - ndvW, 2.6);
+         float swell = 0.5 + 0.5 * sin(vWaterPos.x * 0.018 + vWaterPos.z * 0.014 + uWaterTime * 0.65);
+         vec3 deepLagoon = mix(vec3(0.08, 0.25, 0.34), vec3(0.13, 0.34, 0.44), swell);
+         gl_FragColor.rgb = mix(deepLagoon, vec3(0.54, 0.72, 0.84), clamp(fresW * 0.65, 0.0, 0.55));
          #include <dithering_fragment>`
       );
   };
-  waterMat.customProgramCacheKey = () => 'lagoon-water-toon';
+  waterMat.customProgramCacheKey = () => 'lagoon-water-pbr';
   const trunkMat = createToonRimMaterial('trunk', { color: PALETTE.earthWet, rimAlpha: 0.55 });
   const canopyMat = createToonRimMaterial('canopy', { color: PALETTE.foliageMid, rimAlpha: 0.55 });
 
@@ -238,6 +240,10 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
     const tileLng = (bounds.west + bounds.east) * 0.5;
     const lagosDist = getLagosDistrictAt(tileLat, tileLng);
     const lagosPal = lagosDist ? LAGOS_STYLE_PALETTES[lagosDist.style] : null;
+    const regArch = getRegionalArchitectureAt(tileLat, tileLng);
+    const wallPal = lagosPal ? lagosPal.walls : regArch.walls;
+    const roofPal = lagosPal ? lagosPal.roofs : regArch.roofs;
+    const glassThreshold = lagosPal ? lagosPal.glassMinHeight : regArch.glassMinHeight;
 
     if (bLayer && bLayer.features.length > 0) {
       const ext = bLayer.extent || 4096;
@@ -266,11 +272,6 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       }
       candidates.sort((a, b) => a.dist - b.dist);
       const limit = Math.min(candidates.length, MAX_BUILDINGS_PER_TILE);
-
-      const isNorth = tileLat >= 10.6;
-      const wallPal = lagosPal ? lagosPal.walls : isNorth ? WALL_PALETTE_NORTH : WALL_PALETTE_SOUTH;
-      const roofPal = lagosPal ? lagosPal.roofs : isNorth ? ROOF_PALETTE_NORTH : ROOF_PALETTE;
-      const glassThreshold = lagosPal ? lagosPal.glassMinHeight : 18.0;
 
       for (let i = 0; i < limit; i++) {
         const c = candidates[i];
@@ -387,16 +388,12 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       tileGroup.add(m);
     }
 
-    // 3B. Overture-Style OSM Building Gap-Filler: lines real OSM streets with district buildings where OSM lacks footprints
-    const isNorthTile = tileLat >= 10.6;
-    const infillWallPal = lagosPal ? lagosPal.walls : isNorthTile ? WALL_PALETTE_NORTH : WALL_PALETTE_SOUTH;
-    const infillRoofPal = lagosPal ? lagosPal.roofs : isNorthTile ? ROOF_PALETTE_NORTH : ROOF_PALETTE;
-    const infillGlassMin = lagosPal ? lagosPal.glassMinHeight : 18.0;
+    // 3B. Road-lined fallback infill ONLY if both OSM & Overture had sparse buildings (e.g. offline)
     bCount += appendRoadLinedInfillBuildings({
       tx, ty, roadSegments, waterBoxes, tileColliders,
       wallGeos, glassGeos, roofGeos, elevation,
-      wallPal: infillWallPal, roofPal: infillRoofPal,
-      glassThreshold: infillGlassMin, lagosDist, existingCount: bCount
+      wallPal, roofPal,
+      glassThreshold, lagosDist, existingCount: bCount
     });
 
     if (wallGeos.length > 0) {
@@ -491,12 +488,25 @@ export function createLiveNigeriaTiles({ scene, elevation }) {
       .replace('{z}', String(MVT_ZOOM))
       .replace('{x}', String(tx))
       .replace('{y}', String(ty));
+    const overtureUrl = `/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`;
     try {
-      const res = await fetch(url);
+      const ovFetch = Promise.race([
+        fetch(overtureUrl).catch(() => null),
+        new Promise((r) => setTimeout(() => r(null), 4000))
+      ]);
+      const [res, ovRes] = await Promise.all([fetch(url), ovFetch]);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = new Uint8Array(await res.arrayBuffer());
+      const ovBuf = ovRes && ovRes.status === 200 ? new Uint8Array(await ovRes.arrayBuffer()) : null;
       if (activeOrigin !== originSnapshot) return;
       const layers = decodeMvt(buf, ['building', 'transportation', 'water', 'landcover', 'park']);
+      if (ovBuf && ovBuf.length > 32) {
+        const ovLayers = decodeMvt(ovBuf, ['building']);
+        const ovB = ovLayers.building;
+        if (ovB && ovB.features && ovB.features.length > (layers.building?.features?.length || 0)) {
+          layers.building = ovB;
+        }
+      }
       const built = buildTileGroup(tx, ty, layers, originSnapshot);
       // The grid may have moved on while this tile was in flight — drop it instead of leaking it.
       if (!wanted.has(key)) {

@@ -5,7 +5,11 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { fetchOvertureBuildingTile } from './server/overture-pmtiles.mjs';
+
+const overtureCache = new Map(); // "z/x/y" -> Buffer (gzipped) | null
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_ROOT = path.join(__dirname, 'dist');
@@ -39,7 +43,40 @@ function resolvePath(rawUrl) {
 }
 
 export function createAppServer() {
-  return http.createServer((req, res) => {
+  return http.createServer(async (req, res) => {
+    const cleanUrl = (req.url || '/').split('?')[0];
+    const ovMatch = cleanUrl.match(/^\/api\/overture-buildings\/(\d+)\/(\d+)\/(\d+)\.pbf$/);
+    if (ovMatch) {
+      const z = Number(ovMatch[1]);
+      const x = Number(ovMatch[2]);
+      const y = Number(ovMatch[3]);
+      const key = `${z}/${x}/${y}`;
+      try {
+        let gz = overtureCache.get(key);
+        if (gz === undefined) {
+          const raw = await fetchOvertureBuildingTile(z, x, y);
+          gz = raw ? zlib.gzipSync(raw) : null;
+          if (overtureCache.size > 32) overtureCache.delete(overtureCache.keys().next().value);
+          overtureCache.set(key, gz);
+        }
+        if (!gz) {
+          res.writeHead(204);
+          res.end();
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.mapbox-vector-tile',
+          'Content-Encoding': 'gzip',
+          'Cache-Control': 'public, max-age=86400'
+        });
+        res.end(gz);
+      } catch {
+        res.writeHead(204);
+        res.end();
+      }
+      return;
+    }
+
     const filePath = resolvePath(req.url);
     if (filePath === '__EMPTY__') {
       res.writeHead(204);
