@@ -3,46 +3,53 @@
 // Keeps the renderer smooth on integrated GPUs & 8 GB RAM (Low) while letting
 // stronger machines scale up tile radius, building counts, and pixel ratio (High).
 
+const IS_TOUCH_DEVICE = typeof window !== 'undefined' && (
+  ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia?.('(pointer: coarse)')?.matches
+);
+
 export const QUALITY_PRESETS = Object.freeze({
   low: Object.freeze({
     id: 'low',
     label: 'Low (Performance)',
     pixelRatioCap: 1.0,
+    shadowMapSize: 1024,
     maxResidentTiles: 9,
     pruneRadius: 2,
-    lod0Buildings: 520,
-    lod1Buildings: 240,
-    lod2Buildings: 110,
-    maxRoadsPerTile: 1200,
-    maxTreesPerTile: 80,
+    lod0Buildings: 420,
+    lod1Buildings: 200,
+    lod2Buildings: 90,
+    maxRoadsPerTile: 1000,
+    maxTreesPerTile: 65,
     enableOverture: false,
     shadows: true
   }),
   medium: Object.freeze({
     id: 'medium',
     label: 'Medium (Balanced)',
-    pixelRatioCap: 1.5,
-    maxResidentTiles: 16,
+    pixelRatioCap: IS_TOUCH_DEVICE ? 1.0 : 1.25,
+    shadowMapSize: 1024,
+    maxResidentTiles: 12,
     pruneRadius: 2,
-    lod0Buildings: 1100,
-    lod1Buildings: 440,
-    lod2Buildings: 180,
-    maxRoadsPerTile: 2000,
-    maxTreesPerTile: 180,
+    lod0Buildings: 720,
+    lod1Buildings: 300,
+    lod2Buildings: 120,
+    maxRoadsPerTile: 1600,
+    maxTreesPerTile: 110,
     enableOverture: true,
     shadows: true
   }),
   high: Object.freeze({
     id: 'high',
     label: 'High (Ultra)',
-    pixelRatioCap: 2.0,
-    maxResidentTiles: 25,
+    pixelRatioCap: 1.75,
+    shadowMapSize: 2048,
+    maxResidentTiles: 20,
     pruneRadius: 3,
-    lod0Buildings: 1800,
-    lod1Buildings: 700,
-    lod2Buildings: 280,
-    maxRoadsPerTile: 2400,
-    maxTreesPerTile: 260,
+    lod0Buildings: 1500,
+    lod1Buildings: 600,
+    lod2Buildings: 240,
+    maxRoadsPerTile: 2200,
+    maxTreesPerTile: 220,
     enableOverture: true,
     shadows: true
   })

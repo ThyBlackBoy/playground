@@ -134,7 +134,7 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
   Promise.all(
     Array.from({ length: GLB_TRAFFIC_COUNT }, (_, i) => {
       const spec = GLB_FLEET_SPECS[i % GLB_FLEET_SPECS.length];
-      return loadKitModel(spec.file, { targetLength: spec.targetLength, tintHex: spec.tintHex });
+      return loadKitModel(spec.file, { targetLength: spec.targetLength, tintHex: spec.tintHex, castShadow: false });
     })
   ).then((models) => {
     for (const m of models) {
@@ -244,6 +244,14 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
     headMat.emissive.setHex(night ? 0xffc65c : 0x443616);
 
     if (cars.length === 0) return;
+
+    // Pause detailed traffic matrix updates when flying high (> 95 m) where cars are tiny specks
+    const highAlt = focusPos && focusPos.y > 95;
+    if (highAlt) {
+      if (glbGroup.visible) glbGroup.visible = false;
+      return;
+    }
+    if (!glbGroup.visible) glbGroup.visible = true;
 
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];

@@ -244,6 +244,9 @@ export function createSky({ scene, renderer }) {
 
     sun.color.copy(timeState.sunColor);
     sun.intensity = timeState.sunIntensity;
+    // Skip expensive 2048 shadow-map rasterization while flying high above the ±42m shadow box!
+    const wantShadow = !(isRealNigeria && rawY > 52);
+    if (sun.castShadow !== wantShadow) sun.castShadow = wantShadow;
     hemi.color.copy(timeState.skyZenith).lerp(timeState.skyHorizon, 0.45);
     hemi.groundColor.setHex(PALETTE.earthWet);
     hemi.intensity = timeState.hemiIntensity;

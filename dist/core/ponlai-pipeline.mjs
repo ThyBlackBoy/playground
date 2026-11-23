@@ -89,11 +89,15 @@ const PONLAI_GRADE_SHADER = {
 };
 
 export function createPonlaiPipeline({ renderer, scene, camera, environmentUniforms }) {
+  const isTouch = typeof window !== 'undefined' && (
+    ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia?.('(pointer: coarse)')?.matches
+  );
   let enabled = true;
   let qualityId = 'medium';
   let dynScale = 1.0;
   let emaMs = 16.7;
   let lastFrameMs = performance.now();
+  let lastResizeMs = performance.now();
   let width = Math.max(1, renderer.domElement.clientWidth || window.innerWidth || 1280);
   let height = Math.max(1, renderer.domElement.clientHeight || window.innerHeight || 720);
 
@@ -101,32 +105,20 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
   let gtaoPass = null;
   let bloomPass = null;
   let gradePass = null;
+  let outputPass = null;
   let broken = false;
 
   try {
     composer = new EffectComposer(renderer);
-    composer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    composer.setPixelRatio(Math.min(isTouch ? 1.0 : 1.2, window.devicePixelRatio || 1));
     composer.setSize(width, height);
 
     const renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    // Pass 2: Ground Truth Ambient Occlusion (enabled on High preset)
-    gtaoPass = new GTAOPass(scene, camera, width, height);
-    gtaoPass.output = GTAOPass.OUTPUT.Default;
-    gtaoPass.updateGtaoMaterial({
-      radius: 0.48,
-      distanceExponent: 1.75,
-      thickness: 1.25,
-      scale: 1.0,
-      samples: 10
-    });
-    gtaoPass.enabled = false;
-    composer.addPass(gtaoPass);
-
-    // Pass 3: Physically-inspired subtle HDR Bloom
+    // Pass 3: Physically-inspired subtle HDR Bloom (enabled on High preset; off on Medium for Intel UHD 620 / mobile smoothness)
     bloomPass = new UnrealBloomPass(new THREE.Vector2(width * 0.5, height * 0.5), 0.24, 0.52, 0.85);
-    bloomPass.enabled = true;
+    bloomPass.enabled = false;
     composer.addPass(bloomPass);
 
     // Pass 4: Ponlai Filmic Grade + Sun Shafts + Purkinje Shift + CAS Micro-Sharpen
@@ -135,11 +127,30 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     composer.addPass(gradePass);
 
     // Pass 5: ACES Filmic Tone Mapping & sRGB Output
-    const outputPass = new OutputPass();
+    outputPass = new OutputPass();
     composer.addPass(outputPass);
   } catch (err) {
     console.warn('[PonlaiPipeline] Falling back to direct WebGL render:', err);
     broken = true;
+  }
+
+  function ensureGtaoPass() {
+    if (gtaoPass || broken || !composer) return;
+    try {
+      gtaoPass = new GTAOPass(scene, camera, width, height);
+      gtaoPass.output = GTAOPass.OUTPUT.Default;
+      gtaoPass.updateGtaoMaterial({
+        radius: 0.48,
+        distanceExponent: 1.75,
+        thickness: 1.25,
+        scale: 1.0,
+        samples: 10
+      });
+      // Insert right after RenderPass (index 1)
+      composer.insertPass(gtaoPass, 1);
+    } catch {
+      gtaoPass = null;
+    }
   }
 
   function applyQuality(id = 'medium') {
@@ -151,6 +162,7 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
       if (bloomPass) bloomPass.enabled = false;
     } else if (id === 'high') {
       enabled = true;
+      ensureGtaoPass();
       if (gtaoPass) gtaoPass.enabled = true;
       if (bloomPass) {
         bloomPass.enabled = true;
@@ -158,13 +170,10 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
       }
       dynScale = 1.0;
     } else {
-      // Medium (Balanced — ideal for HP EliteBook Intel UHD 620!)
+      // Medium (Balanced — crisp PonlaiGradePass without heavy 5-pass Bloom so Intel UHD 620 & mobile stay silky-smooth!)
       enabled = true;
       if (gtaoPass) gtaoPass.enabled = false;
-      if (bloomPass) {
-        bloomPass.enabled = true;
-        bloomPass.strength = 0.22;
-      }
+      if (bloomPass) bloomPass.enabled = false;
     }
     setSize(width, height);
   }
@@ -173,9 +182,9 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     width = Math.max(1, w || 1280);
     height = Math.max(1, h || 720);
     if (broken || !composer) return;
-    const basePr = qualityId === 'high' ? 1.75 : qualityId === 'low' ? 1.0 : 1.25;
+    const basePr = qualityId === 'high' ? 1.6 : qualityId === 'low' ? 1.0 : (isTouch ? 1.0 : 1.2);
     const pr = Math.min(basePr, window.devicePixelRatio || 1) * dynScale;
-    composer.setPixelRatio(Math.max(0.75, pr));
+    composer.setPixelRatio(Math.max(0.72, pr));
     composer.setSize(width, height);
     if (gradePass) gradePass.uniforms.uResolution.value.set(width * pr, height * pr);
   }
@@ -189,15 +198,17 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     const now = performance.now();
     const dtMs = Math.min(120, Math.max(4, now - lastFrameMs));
     lastFrameMs = now;
-    emaMs = emaMs * 0.92 + dtMs * 0.08;
+    emaMs = emaMs * 0.94 + dtMs * 0.06;
 
-    // Gentle Ponlai-style dynamic resolution scaling to protect smooth FPS on integrated GPUs
-    if (qualityId === 'medium') {
-      if (emaMs > 34 && dynScale > 0.78) {
-        dynScale = Math.max(0.78, dynScale - 0.04);
+    // Cooldown-gated dynamic resolution scaling (min 2.5s between resizes so GPU render targets NEVER thrash!)
+    if (qualityId === 'medium' && (now - lastResizeMs) > 2500) {
+      if (emaMs > 30 && dynScale > 0.74) {
+        dynScale = Math.max(0.74, dynScale - 0.08);
+        lastResizeMs = now;
         setSize(width, height);
-      } else if (emaMs < 20 && dynScale < 1.0) {
-        dynScale = Math.min(1.0, dynScale + 0.02);
+      } else if (emaMs < 18 && dynScale < 1.0) {
+        dynScale = Math.min(1.0, dynScale + 0.06);
+        lastResizeMs = now;
         setSize(width, height);
       }
     }

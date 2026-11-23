@@ -35,7 +35,7 @@ import { createLagoonBoat } from './vehicles/boat.mjs';
 import { createFeaturesHub } from './core/features-hub.mjs';
 import { installVerifyHooks } from './core/verify-hooks.mjs';
 
-const MAX_DT = 0.05;
+const MAX_DT = 0.033;
 
 // Focus velocity tracking for the look-ahead tile streamer (allocated once, never per frame).
 const _prevFocus = new THREE.Vector3();

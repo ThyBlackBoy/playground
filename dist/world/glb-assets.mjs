@@ -15,7 +15,7 @@ const _size = new THREE.Vector3();
 const _center = new THREE.Vector3();
 
 /** Loads a CC0 .glb from kits/, caches the normalized template, and returns a fresh clone. */
-export async function loadKitModel(filename, { targetHeight = null, targetLength = null, yawOffset = 0, tintHex = null } = {}) {
+export async function loadKitModel(filename, { targetHeight = null, targetLength = null, yawOffset = 0, tintHex = null, castShadow = true } = {}) {
   if (!cache.has(filename)) {
     const url = new URL(filename, KIT_BASE).href;
     cache.set(
@@ -39,12 +39,15 @@ export async function loadKitModel(filename, { targetHeight = null, targetLength
   if (!tpl) return null;
 
   const clone = tpl.clone(true);
-  if (tintHex != null) {
-    const tint = new THREE.Color(tintHex);
+  if (tintHex != null || !castShadow) {
+    const tint = tintHex != null ? new THREE.Color(tintHex) : null;
     clone.traverse((o) => {
-      if (o.isMesh && o.material) {
-        o.material = o.material.clone();
-        if (o.material.color) o.material.color.lerp(tint, 0.55);
+      if (o.isMesh) {
+        if (!castShadow) o.castShadow = false;
+        if (tint && o.material) {
+          o.material = o.material.clone();
+          if (o.material.color) o.material.color.lerp(tint, 0.55);
+        }
       }
     });
   }

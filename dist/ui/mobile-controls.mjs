@@ -181,44 +181,75 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
   });
 
   const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  let lastShow = null;
+  let lastDeg = -1;
+  let lastIdx = -1;
+  let lastInAir = null;
+  let lastTelemMode = '';
+  let lastSpd = -1;
+  let lastAlt = -1;
+  let lastVy = 9999;
+  let lastPill = '';
+  let lastWing = false;
+  let lastChute = false;
+  let lastFly = false;
+  let lastBoost = false;
 
   function update() {
     const show = visible && !canonicalHidden;
-    compassWrap.hidden = !show;
-    layer.hidden = !show;
+    if (show !== lastShow) {
+      lastShow = show;
+      compassWrap.hidden = !show;
+      layer.hidden = !show;
+    }
     if (!show) return;
 
     const yaw = aerial.state.active ? aerial.state.yaw : (camRig.state.yaw + Math.PI);
     const deg = ((Math.round((yaw * 180) / Math.PI) % 360) + 360) % 360;
-    const idx = Math.round(deg / 45) % 8;
-    compL.textContent = DIRS[(idx + 7) % 8];
-    compC.textContent = DIRS[idx];
-    compR.textContent = DIRS[(idx + 1) % 8];
-    degEl.textContent = `${String(deg).padStart(3, '0')}°`;
+    if (deg !== lastDeg) {
+      lastDeg = deg;
+      degEl.textContent = `${String(deg).padStart(3, '0')}°`;
+      const idx = Math.round(deg / 45) % 8;
+      if (idx !== lastIdx) {
+        lastIdx = idx;
+        compL.textContent = DIRS[(idx + 7) % 8];
+        compC.textContent = DIRS[idx];
+        compR.textContent = DIRS[(idx + 1) % 8];
+      }
+    }
 
     const inAir = aerial.state.active;
     const veh = getActiveVehicle?.();
-    telemEl.hidden = !inAir;
+    if (inAir !== lastInAir) {
+      lastInAir = inAir;
+      telemEl.hidden = !inAir;
+    }
     if (inAir) {
       const kph = Math.round((aerial.state.airspeed || 0) * 3.6);
       const alt = Math.max(0, Math.round(aerial.state.agl || 0));
       const vy = Math.round(aerial.state.vy || 0);
-      telemMode.textContent = aerial.state.mode === 'FLIGHT' && aerial.state.boosting ? 'SUPERSONIC' : aerial.state.mode;
-      telemSpd.textContent = `${kph} km/h`;
-      telemAlt.textContent = `${alt} m`;
-      telemVsi.textContent = `${vy >= 0 ? '↑' : '↓'}${Math.abs(vy)} m/s`;
+      const tMode = aerial.state.mode === 'FLIGHT' && aerial.state.boosting ? 'SUPERSONIC' : aerial.state.mode;
+      if (tMode !== lastTelemMode) { lastTelemMode = tMode; telemMode.textContent = tMode; }
+      if (kph !== lastSpd) { lastSpd = kph; telemSpd.textContent = `${kph} km/h`; }
+      if (alt !== lastAlt) { lastAlt = alt; telemAlt.textContent = `${alt} m`; }
+      if (vy !== lastVy) { lastVy = vy; telemVsi.textContent = `${vy >= 0 ? '↑' : '↓'}${Math.abs(vy)} m/s`; }
     }
 
-    modePill.textContent = inAir
+    const pill = inAir
       ? `✈️ ${aerial.state.mode} ⌃`
       : veh
         ? `🚗 ${veh.name || 'Driving'} ⌃`
         : '🏃 On foot ⌃';
+    if (pill !== lastPill) { lastPill = pill; modePill.textContent = pill; }
 
-    btnWing.classList.toggle('active', inAir && aerial.state.mode === 'WINGSUIT');
-    btnChute.classList.toggle('active', inAir && aerial.state.mode === 'CHUTE');
-    btnFly.classList.toggle('active', inAir && aerial.state.mode === 'FLIGHT');
-    btnRockets.classList.toggle('active', inAir && Boolean(aerial.state.boosting));
+    const isWing = inAir && aerial.state.mode === 'WINGSUIT';
+    const isChute = inAir && aerial.state.mode === 'CHUTE';
+    const isFly = inAir && aerial.state.mode === 'FLIGHT';
+    const isBoost = inAir && Boolean(aerial.state.boosting);
+    if (isWing !== lastWing) { lastWing = isWing; btnWing.classList.toggle('active', isWing); }
+    if (isChute !== lastChute) { lastChute = isChute; btnChute.classList.toggle('active', isChute); }
+    if (isFly !== lastFly) { lastFly = isFly; btnFly.classList.toggle('active', isFly); }
+    if (isBoost !== lastBoost) { lastBoost = isBoost; btnRockets.classList.toggle('active', isBoost); }
   }
 
   return {

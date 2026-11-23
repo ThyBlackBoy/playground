@@ -428,21 +428,22 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
       glassThreshold, lagosDist, existingCount: bCount
     });
 
+    const castsShadow = lod === 0;
     if (wallGeos.length > 0) {
       const m = new THREE.Mesh(mergeGeometries(wallGeos, false), wallMat);
-      m.castShadow = true;
+      m.castShadow = castsShadow;
       m.receiveShadow = true;
       tileGroup.add(m);
     }
     if (glassGeos.length > 0) {
       const m = new THREE.Mesh(mergeGeometries(glassGeos, false), glassWallMat);
-      m.castShadow = true;
+      m.castShadow = castsShadow;
       m.receiveShadow = true;
       tileGroup.add(m);
     }
     if (roofGeos.length > 0) {
       const m = new THREE.Mesh(mergeGeometries(roofGeos, false), roofMat);
-      m.castShadow = true;
+      m.castShadow = castsShadow;
       m.receiveShadow = true;
       tileGroup.add(m);
     }
@@ -476,7 +477,8 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   }
 
   function triggerOvertureUpgrade(key, tx, ty, layers, originSnapshot) {
-    if (!getPreset().enableOverture || lastFlightSpeed >= 180) return;
+    // Only fetch heavy Overture building upgrades when moving slowly/exploring (never during fast flight!)
+    if (!getPreset().enableOverture || lastFlightSpeed >= 22) return;
     const ovUrl = new URL(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`, window.location.origin).href;
     decodeTileOffThread(ovUrl, ['building'], `ov:${MVT_ZOOM}/${tx}/${ty}`)
       .then((ovLayers) => {
@@ -518,25 +520,56 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     }
   }
 
-  /** Time-sliced GPU commit: builds & mounts at most 1 queued tile per frame for butter-smooth flight! */
-  function flushOneQueuedTile() {
+  let mountCooldown = 0;
+
+  /** Time-sliced GPU commit: mounts nearest queued tile with frame-pacing cooldown so flight never hitches! */
+  function flushOneQueuedTile(dt = 0.016) {
+    if (mountCooldown > 0) {
+      mountCooldown -= dt;
+      return;
+    }
     while (pendingBuildQueue.length > 0) {
-      const job = pendingBuildQueue.shift();
+      // Prioritize the tile closest to the current anchor so the ground under the player builds first
+      let bestIdx = 0;
+      if (pendingBuildQueue.length > 1 && anchorTx != null && anchorTy != null) {
+        let bestDist = Infinity;
+        for (let i = 0; i < pendingBuildQueue.length; i++) {
+          const j = pendingBuildQueue[i];
+          const d = Math.abs(j.tx - anchorTx) + Math.abs(j.ty - anchorTy) + (j.type === 'overture' ? 10 : j.type === 'promote' ? 6 : 0);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+      }
+      const job = pendingBuildQueue.splice(bestIdx, 1)[0];
       if (job.originSnapshot !== activeOrigin || !wanted.has(job.key)) {
         if (job.type === 'base') loadedTiles.delete(job.key);
         continue;
       }
       if (job.type === 'overture') {
+        if (lastFlightSpeed > 25) continue; // skip heavy Overture rebuilds while flying fast
         const cur = loadedTiles.get(job.key);
         if (!cur || !cur.group || cur.lod !== 0) continue;
         const upgraded = buildTileGroup(job.tx, job.ty, job.layers, job.originSnapshot, 0);
         disposeTileGroup(cur.group);
         mountBuiltTile(job.key, job.tx, job.ty, upgraded, job.layers, job.originSnapshot, false);
+        mountCooldown = 0.16;
+        return;
+      }
+      if (job.type === 'promote') {
+        if (lastFlightSpeed > 35) continue;
+        const cur = loadedTiles.get(job.key);
+        if (!cur || !cur.group || cur.lod <= job.lod) continue;
+        const rebuilt = buildTileGroup(job.tx, job.ty, job.layers, job.originSnapshot, job.lod);
+        disposeTileGroup(cur.group);
+        mountBuiltTile(job.key, job.tx, job.ty, rebuilt, job.layers, job.originSnapshot, job.lod > 0);
+        if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
+        mountCooldown = 0.14;
         return;
       }
       const built = buildTileGroup(job.tx, job.ty, job.layers, job.originSnapshot, job.lod);
       mountBuiltTile(job.key, job.tx, job.ty, built, job.layers, job.originSnapshot, job.lod > 0);
       if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
+      // Pace subsequent mounts (130 ms while flying, 55 ms while walking; 0 ms for very first tile on drop)
+      mountCooldown = loadedTiles.size <= 1 ? 0 : (lastFlightSpeed > 18 ? 0.13 : 0.055);
       return;
     }
   }
@@ -596,17 +629,14 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     if (evicted) rebuildColliderList();
   }
 
-  /** Promotes at most 1 resident LOD1/LOD2 tile closer to the player to LOD0 per streaming tick (zero hitch). */
+  /** Queues at most 1 resident LOD1/LOD2 tile closer to the player to LOD0 when moving slowly (zero hitch). */
   function promoteNearestTile(cx, cy) {
-    if (lastFlightSpeed > 150) return;
+    if (lastFlightSpeed > 35 || pendingBuildQueue.length > 0) return;
     for (const [key, t] of loadedTiles) {
       if (t.loading || !t.layers || !t.group) continue;
       const desired = computeDesiredLod(t.tx, t.ty, cx, cy, lastFlightSpeed);
       if (desired < t.lod) {
-        const rebuilt = buildTileGroup(t.tx, t.ty, t.layers, activeOrigin, desired);
-        disposeTileGroup(t.group);
-        mountBuiltTile(key, t.tx, t.ty, rebuilt, t.layers, activeOrigin, desired > 0);
-        if (desired === 0) triggerOvertureUpgrade(key, t.tx, t.ty, t.layers, activeOrigin);
+        pendingBuildQueue.push({ type: 'promote', key, tx: t.tx, ty: t.ty, layers: t.layers, originSnapshot: activeOrigin, lod: desired });
         return;
       }
     }
@@ -633,7 +663,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
     waterUniforms.uTime.value += dt;
-    flushOneQueuedTile();
+    flushOneQueuedTile(dt);
     horizonBase.position.set(playerPos.x, -6.0, playerPos.z);
     streamTimer -= dt;
     if (streamTimer > 0) return;
