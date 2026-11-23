@@ -1,0 +1,9 @@
+{
+  "name": "Great Wide Naija",
+  "short_name": "Wide Naija",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#14181b",
+  "theme_color": "#0e7c47"
+}

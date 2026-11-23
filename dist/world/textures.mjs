@@ -108,9 +108,12 @@ export function getBuildingFacadeTexture() {
         const ww = colW - 48;
         const wh = storyH - 46;
 
-        // Outer recess shadow
-        ctx.fillStyle = 'rgba(38, 34, 30, 0.34)';
-        ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 6);
+        // Crisp architectural white/cream outer molded window frame (matching clean modern Nigerian residences)
+        ctx.fillStyle = '#f8f5ef';
+        ctx.fillRect(wx - 7, wy - 7, ww + 14, wh + 14);
+        // Inner recess shadow
+        ctx.fillStyle = 'rgba(22, 24, 28, 0.42)';
+        ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
 
         // Glass gradient (sky blue upper reflection → warm sunlit interior lower)
         const lit = ((row * 3 + col * 5) % 4) === 0;

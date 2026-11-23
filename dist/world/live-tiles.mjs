@@ -72,6 +72,9 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   roadMat.polygonOffsetFactor = -2;
   const waterUniforms = { uTime: { value: 0 } };
   const waterMat = createToonRimMaterial('vehGlass', { color: 0x1b5c7a, rimAlpha: 0.14 });
+  waterMat.polygonOffset = true;
+  waterMat.polygonOffsetFactor = -3;
+  waterMat.polygonOffsetUnits = -3;
   waterMat.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = waterUniforms.uTime;
     shader.vertexShader = shader.vertexShader
@@ -360,7 +363,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
             sGeo.deleteAttribute('uv');
             sGeo.rotateX(-Math.PI * 0.5);
             const wy = elevation.height(shapePts[0].x, -shapePts[0].y) + 0.08;
-            sGeo.translate(0, wy, 0);
+            sGeo.translate(0, wy + 0.55, 0);
             waterGeos.push(sGeo);
           } catch {
             // Skip degenerate self-intersecting rings

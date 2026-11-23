@@ -8,6 +8,15 @@ import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
 
 export const LAGOS_LIFE_VENUES = Object.freeze([
+  { id: 'third-mainland-bridge', city: 'lagos', name: 'Third Mainland Bridge', district: 'Lagos Lagoon · Adekunle', category: 'Landmark', lat: 6.4848, lng: 3.3962, style: 'billboard', reply: 'Cruising the iconic Third Mainland Bridge & Adekunle Interchange over Lagos Lagoon!' },
+  { id: 'lekki-ikoyi-bridge', city: 'lagos', name: 'Lekki–Ikoyi Link Bridge', district: 'Ikoyi–Lekki Waterfront', category: 'Landmark', lat: 6.4472, lng: 3.4576, style: 'billboard', reply: 'Beneath the cable-stayed Y-pylon of Lekki-Ikoyi Link Bridge!' },
+  { id: 'ikeja-city-mall', city: 'lagos', name: 'Ikeja City Mall (Shoprite)', district: 'Alausa · Ikeja', category: 'Shopping', lat: 6.6143, lng: 3.3582, style: 'hall', reply: 'Shopping, cinema & food court at Ikeja City Mall (ICM), Alausa!' },
+  { id: 'allen-avenue-ikeja', city: 'lagos', name: 'Allen Avenue & Ikeja GRA', district: 'Ikeja Mainland', category: 'Business', lat: 6.6018, lng: 3.3515, style: 'tower', reply: 'Cruising Allen Avenue, banks, plazas & leafy Ikeja GRA!' },
+  { id: 'alausa-secretariat', city: 'lagos', name: 'Alausa Secretariat', district: 'Ikeja · Lagos State HQ', category: 'Civic', lat: 6.6176, lng: 3.3571, style: 'dome', reply: 'Lagos State Government Secretariat & gardens at Alausa, Ikeja!' },
+  { id: 'banana-island', city: 'lagos', name: 'Banana Island Estate', district: 'Ikoyi Luxury Estate', category: 'Estate', lat: 6.4655, lng: 3.4525, style: 'tower', reply: 'Waterfront mansions & private boulevard inside Banana Island, Ikoyi!' },
+  { id: 'vgc-estate', city: 'lagos', name: 'Victoria Garden City (VGC)', district: 'Lekki-Epe Estate', category: 'Estate', lat: 6.4618, lng: 3.5558, style: 'park', reply: 'Tree-lined avenues & gated residences of Victoria Garden City (VGC)!' },
+  { id: 'magodo-gra', city: 'lagos', name: 'Magodo GRA Phase 2', district: 'Shangisha · Mainland', category: 'Estate', lat: 6.6168, lng: 3.3812, style: 'park', reply: 'Hillside estates & clean paved streets of Magodo GRA Phase 2!' },
+  { id: 'festac-town', city: 'lagos', name: 'Festac Town', district: 'Amuwo-Odofin', category: 'Estate', lat: 6.4664, lng: 3.2835, style: 'hall', reply: 'Historic FESTAC 77 avenues, plazas & festival heritage in Festac Town!' },
   { id: 'amala-shitta', city: 'lagos', name: 'Amala Shitta', district: 'Surulere (Mainland)', category: 'Food', lat: 6.4972, lng: 3.3568, style: 'canopy', reply: 'Hot amala, ewedu & gbegiri at Amala Shitta, Surulere — energy fully restored!' },
   { id: 'new-afrika-shrine', city: 'lagos', name: 'New Afrika Shrine', district: 'Ikeja (Mainland)', category: 'Nightlife', lat: 6.6184, lng: 3.3596, style: 'hall', reply: 'Afrobeat horns blasting at the New Afrika Shrine, Ikeja — Lagos never sleeps!' },
   { id: 'computer-village', city: 'lagos', name: 'Computer Village', district: 'Ikeja (Mainland)', category: 'Market', lat: 6.5947, lng: 3.3418, style: 'market', reply: 'Browsing phones, laptops & gadgets in Computer Village, Otigba Street!' },
@@ -33,6 +42,8 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
 ]);
 
 export const STATE_HOTSPOT_VENUES = Object.freeze([
+  { id: 'gwarinpa-estate-abuja', city: 'abuja', name: 'Gwarinpa Estate', district: 'Gwarinpa · Abuja FCT', category: 'Estate', lat: 9.1086, lng: 7.4042, style: 'hall', reply: 'West Africa\'s largest housing estate — wide avenues of Gwarinpa, Abuja!' },
+  { id: 'wuse2-abuja', city: 'abuja', name: 'Wuse II & Aminu Kano', district: 'Wuse II · Abuja FCT', category: 'Shopping', lat: 9.0764, lng: 7.4760, style: 'tower', reply: 'Cafes, boutiques & nightspots along Aminu Kano Crescent, Wuse II!' },
   { id: 'jabi-lake-abuja', city: 'abuja', name: 'Jabi Lake & Mall', district: 'Jabi · Abuja FCT', category: 'Beach', lat: 9.0765, lng: 7.4252, style: 'beach', reply: 'Lakefront boats, jetskis & sunset boardwalk at Jabi Lake, Abuja!' },
   { id: 'millennium-park-abuja', city: 'abuja', name: 'Millennium Park', district: 'Maitama · Abuja FCT', category: 'Leisure', lat: 9.0715, lng: 7.4988, style: 'park', reply: 'Lush green gardens & fountains at Millennium Park, Maitama!' },
   { id: 'kano-emir-palace', city: 'kano', name: 'Gidan Rumfa (Emir Palace)', district: 'Kano Municipal', category: 'Civic', lat: 11.9958, lng: 8.5167, style: 'dome', reply: 'Historic Hausa mud-brick arches at the Emir of Kano Palace!' },

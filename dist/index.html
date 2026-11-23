@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
   <title>Great Wide Naija — Real Nigeria Open Map &amp; Sky-Drop</title>
   <link rel="stylesheet" href="./assets/map/maplibre-gl.css" />
   <script src="./assets/map/maplibre-gl.js"></script>
@@ -222,9 +225,60 @@ border-radius: 9px; cursor: pointer; font-family: inherit;
     }
     .wd-pill:hover { background: #ebe0c9; }
     .wd-pill.active { background: var(--orange); color: #fff; }
+    /* Mobile Landscape-Only Polish (PC desktop ratio & layout stays 100% untouched!) */
+    #rotateOverlay {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(12, 18, 22, 0.96); color: #f8f4e8;
+      flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; text-align: center; padding: 24px;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+    }
+    #rotateOverlay .rot-btn {
+      background: #f2b705; color: #101418; border: none; border-radius: 999px;
+      padding: 11px 22px; font-size: 14px; font-weight: 900; cursor: pointer;
+    }
+    #rotateOverlay .rot-skip {
+      background: transparent; color: #94a3b8; border: 1px solid #475569;
+      border-radius: 999px; padding: 7px 16px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    @media (pointer: coarse) and (orientation: portrait) and (max-width: 900px) {
+      #rotateOverlay:not(.dismissed) { display: flex; }
+    }
+    @media (pointer: coarse) and (max-height: 540px) {
+      #budgetHud { display: none; }
+      #phoneToggleBtn { top: 8px !important; right: 120px !important; padding: 5px 10px !important; font-size: 11px !important; }
+      #viewBadge { top: 8px; right: 8px; padding: 5px 8px; font-size: 10px; }
+      #ccStickBase { left: 14px !important; bottom: 16px !important; width: 92px !important; height: 92px !important; }
+      .cc-actions { right: 12px !important; bottom: 14px !important; transform: scale(0.84); transform-origin: bottom right; }
+      #ccModePill { bottom: 12px !important; padding: 4px 10px !important; font-size: 10.5px !important; }
+      #naijaPhone { bottom: 10px !important; right: 10px !important; height: 90vh !important; max-height: 360px !important; width: 290px !important; }
+    }
   </style>
 </head>
 <body>
+  <div id="rotateOverlay">
+    <div style="font-size:44px;">📱 ↻</div>
+    <div style="font-size:19px;font-weight:900;color:#f2b705;">Rotate Phone to Landscape</div>
+    <div style="font-size:13px;color:#cbd5e1;max-width:280px;">Great Wide Naija plays best horizontally on mobile for full controls and wide Nigeria views.</div>
+    <button class="rot-btn" id="rotFullscreenBtn" type="button">Enter Fullscreen Landscape</button>
+    <button class="rot-skip" id="rotSkipBtn" type="button">Continue Anyway</button>
+  </div>
+  <script>
+    (function(){
+      var ov = document.getElementById('rotateOverlay');
+      var fsBtn = document.getElementById('rotFullscreenBtn');
+      var skipBtn = document.getElementById('rotSkipBtn');
+      if (fsBtn) fsBtn.addEventListener('click', function(){
+        var el = document.documentElement;
+        var p = el.requestFullscreen ? el.requestFullscreen() : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
+        Promise.resolve(p).then(function(){
+          if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function(){});
+        }).catch(function(){});
+        ov.classList.add('dismissed');
+      });
+      if (skipBtn) skipBtn.addEventListener('click', function(){ ov.classList.add('dismissed'); });
+    })();
+  </script>
   <canvas id="stage"></canvas>
   <div id="budgetHud">Booting Great Wide Naija…</div>
   <button id="weatherToggleBtn" type="button" title="Click or press G for Calendar, Seasons & Time Settings">☀️ Mar · Sunny · 17:30 (G)</button>
