@@ -44,6 +44,21 @@ const LEKKI_IKOYI_WAYPOINTS = [
   { lat: 6.4496, lng: 3.4628 }
 ];
 
+// Major Iconic Bridges Across All of Nigeria (Real GPS!)
+const SECOND_NIGER_BRIDGE = [
+  { lat: 6.1285, lng: 6.7520 }, // Asaba (Delta)
+  { lat: 6.1312, lng: 6.7625 }, // River Niger Span
+  { lat: 6.1342, lng: 6.7735 }  // Onitsha (Anambra)
+];
+const LOKOJA_NIGER_BRIDGE = [
+  { lat: 7.7565, lng: 6.7510 },
+  { lat: 7.7520, lng: 6.7655 }
+];
+const MAKURDI_BENUE_BRIDGE = [
+  { lat: 7.7345, lng: 8.5340 },
+  { lat: 7.7455, lng: 8.5365 }
+];
+
 const PED_BRIDGES = [
   { latA: 6.4285, lngA: 3.4210, latB: 6.4285, lngB: 3.4222, width: 4.5, deckY: 5.8, rampLen: 16 },
   { latA: 6.5960, lngA: 3.3410, latB: 6.5960, lngB: 3.3422, width: 4.5, deckY: 5.8, rampLen: 16 }
@@ -403,6 +418,17 @@ export function createBridges({ scene, terrain }) {
       width: 18, deckY: 12.0, rampLen: 75, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: true
     });
     if (lekki) buildLekkiPylon(origin, lekki.pts, 12.0);
+
+    // 3. Nationwide Iconic Nigerian Bridges (Second Niger Bridge, Lokoja Niger Bridge, Makurdi Benue Bridge)
+    buildWaypointBridge(origin, SECOND_NIGER_BRIDGE, {
+      width: 24, deckY: 13.0, rampLen: 90, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: true
+    });
+    buildWaypointBridge(origin, LOKOJA_NIGER_BRIDGE, {
+      width: 18, deckY: 11.0, rampLen: 70, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: true
+    });
+    buildWaypointBridge(origin, MAKURDI_BENUE_BRIDGE, {
+      width: 18, deckY: 11.0, rampLen: 70, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: true
+    });
 
     // 3. Pedestrian overhead footbridges (VI & Ikeja)
     for (const pb of PED_BRIDGES) {

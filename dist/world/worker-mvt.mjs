@@ -6,7 +6,7 @@
 
 import { decodeMvt } from './mvt.mjs';
 
-const MAX_CACHE = 48;
+const MAX_CACHE = 96;
 const decodedCache = new Map(); // cacheKey -> layers
 
 self.onmessage = async (ev) => {
