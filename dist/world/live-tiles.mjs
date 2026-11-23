@@ -157,7 +157,44 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   let templatePromise = null;
   const loadedTiles = new Map(); // key -> { tx, ty, group, colliders, roadSpots, buildingCount, roadCount }
   const wanted = new Set(); // tile keys the look-ahead grid currently wants resident
+  const pendingBuildQueue = []; // Time-sliced 1-tile-per-frame mount queue (eliminates mid-flight stutters!)
   let streamTimer = 0;
+
+  // 2-worker background CPU pool for zero-stutter MVT fetching, decoding & LRU caching
+  const mvtWorkers = [];
+  const workerCallbacks = new Map();
+  let nextReqId = 1;
+  let workerRR = 0;
+  try {
+    const wUrl = new URL('./worker-mvt.mjs', import.meta.url);
+    for (let i = 0; i < 2; i++) {
+      const w = new Worker(wUrl, { type: 'module' });
+      w.onmessage = (ev) => {
+        const cb = workerCallbacks.get(ev.data?.id);
+        if (!cb) return;
+        workerCallbacks.delete(ev.data.id);
+        cb(ev.data);
+      };
+      mvtWorkers.push(w);
+    }
+  } catch { /* fallback to main-thread decode if Worker unavailable */ }
+
+  function decodeTileOffThread(url, layerNames, cacheKey) {
+    if (mvtWorkers.length === 0) {
+      return fetch(url)
+        .then((r) => (r.status === 204 ? null : r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((ab) => (ab ? decodeMvt(new Uint8Array(ab), layerNames) : null));
+    }
+    return new Promise((resolve, reject) => {
+      const id = nextReqId++;
+      const w = mvtWorkers[(workerRR++) % mvtWorkers.length];
+      workerCallbacks.set(id, (msg) => {
+        if (msg.ok) resolve(msg.layers);
+        else reject(new Error(msg.error || 'Worker decode failed'));
+      });
+      w.postMessage({ id, url, layerNames, cacheKey });
+    });
+  }
   let anchorTx = null;
   let anchorTy = null;
   // Last lead decision, surfaced read-only by getStats() so the headless probe can watch the grid
@@ -440,22 +477,15 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
 
   function triggerOvertureUpgrade(key, tx, ty, layers, originSnapshot) {
     if (!getPreset().enableOverture || lastFlightSpeed >= 180) return;
-    fetch(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`)
-      .then((r) => (r.status === 200 ? r.arrayBuffer() : null))
-      .then((ab) => {
-        if (!ab || activeOrigin !== originSnapshot || !wanted.has(key)) return;
+    const ovUrl = new URL(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`, window.location.origin).href;
+    decodeTileOffThread(ovUrl, ['building'], `ov:${MVT_ZOOM}/${tx}/${ty}`)
+      .then((ovLayers) => {
+        if (!ovLayers || activeOrigin !== originSnapshot || !wanted.has(key)) return;
         const cur = loadedTiles.get(key);
         if (!cur || !cur.group || cur.lod !== 0) return;
-        const ovB = decodeMvt(new Uint8Array(ab), ['building']).building;
+        const ovB = ovLayers.building;
         if (!ovB || !ovB.features || ovB.features.length <= (layers.building?.features?.length || 0)) return;
-        const mergedLayers = { ...layers, building: ovB };
-        const upgraded = buildTileGroup(tx, ty, mergedLayers, originSnapshot, 0);
-        if (!wanted.has(key) || activeOrigin !== originSnapshot) {
-          disposeTileGroup(upgraded.tileGroup);
-          return;
-        }
-        disposeTileGroup(cur.group);
-        mountBuiltTile(key, tx, ty, upgraded, mergedLayers, originSnapshot, false);
+        pendingBuildQueue.push({ type: 'overture', key, tx, ty, layers: { ...layers, building: ovB }, originSnapshot, lod: 0 });
       })
       .catch(() => {});
   }
@@ -477,21 +507,37 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
       .replace('{x}', String(tx))
       .replace('{y}', String(ty));
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      if (activeOrigin !== originSnapshot) return;
-      const layers = decodeMvt(buf, ['building', 'transportation', 'water', 'landcover', 'park']);
-      const built = buildTileGroup(tx, ty, layers, originSnapshot, lod);
-      if (!wanted.has(key)) {
-        disposeTileGroup(built.tileGroup);
+      const layers = await decodeTileOffThread(url, ['building', 'transportation', 'water', 'landcover', 'park'], `ofm:${MVT_ZOOM}/${tx}/${ty}`);
+      if (!layers || activeOrigin !== originSnapshot || !wanted.has(key)) {
         loadedTiles.delete(key);
         return;
       }
-      mountBuiltTile(key, tx, ty, built, layers, originSnapshot, lod > 0);
-      if (lod === 0) triggerOvertureUpgrade(key, tx, ty, layers, originSnapshot);
+      pendingBuildQueue.push({ type: 'base', key, tx, ty, layers, originSnapshot, lod });
     } catch {
       loadedTiles.delete(key);
+    }
+  }
+
+  /** Time-sliced GPU commit: builds & mounts at most 1 queued tile per frame for butter-smooth flight! */
+  function flushOneQueuedTile() {
+    while (pendingBuildQueue.length > 0) {
+      const job = pendingBuildQueue.shift();
+      if (job.originSnapshot !== activeOrigin || !wanted.has(job.key)) {
+        if (job.type === 'base') loadedTiles.delete(job.key);
+        continue;
+      }
+      if (job.type === 'overture') {
+        const cur = loadedTiles.get(job.key);
+        if (!cur || !cur.group || cur.lod !== 0) continue;
+        const upgraded = buildTileGroup(job.tx, job.ty, job.layers, job.originSnapshot, 0);
+        disposeTileGroup(cur.group);
+        mountBuiltTile(job.key, job.tx, job.ty, upgraded, job.layers, job.originSnapshot, false);
+        return;
+      }
+      const built = buildTileGroup(job.tx, job.ty, job.layers, job.originSnapshot, job.lod);
+      mountBuiltTile(job.key, job.tx, job.ty, built, job.layers, job.originSnapshot, job.lod > 0);
+      if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
+      return;
     }
   }
 
@@ -513,6 +559,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     }
     loadedTiles.clear();
     wanted.clear();
+    pendingBuildQueue.length = 0;
     anchorTx = null;
     anchorTy = null;
     leadTx = null;
@@ -586,6 +633,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
     waterUniforms.uTime.value += dt;
+    flushOneQueuedTile();
     horizonBase.position.set(playerPos.x, -6.0, playerPos.z);
     streamTimer -= dt;
     if (streamTimer > 0) return;
@@ -697,6 +745,8 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     update,
     dispose() {
       clearTiles();
+      for (const w of mvtWorkers) w.terminate();
+      mvtWorkers.length = 0;
       scene.remove(group);
     }
   };
