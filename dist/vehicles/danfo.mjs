@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 import { createVehicle } from './vehicle.mjs';
+import { upgradeVehicleWithGlb } from '../world/glb-assets.mjs';
 
 export function createDanfo({ scene, terrain, colliders = [], spawn, id = 'danfo-1' }) {
   const root = new THREE.Group();
@@ -43,6 +44,9 @@ export function createDanfo({ scene, terrain, colliders = [], spawn, id = 'danfo
   addBox(1.94, 0.20, 0.24, stripeMat, 0, 0.38, 2.22);
   addBox(1.94, 0.20, 0.24, stripeMat, 0, 0.38, -2.22);
   addBox(0.95, 0.18, 0.08, trimMat, 0, 2.08, 1.82);
+
+  // Swap placeholder boxes for real artist-sculpted CC0 danfo.glb painted in Lagos Danfo Yellow!
+  upgradeVehicleWithGlb(body, 'danfo.glb', { targetLength: 4.5, tintHex: PALETTE.goldAccent });
 
   // 4 spinning wheels (front 2 steer)
   const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.24, 16).rotateZ(Math.PI * 0.5);

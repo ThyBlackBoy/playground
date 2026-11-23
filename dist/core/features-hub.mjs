@@ -34,6 +34,7 @@ import { createMultiplayer } from './multiplayer.mjs';
 import { createMobileControls } from '../ui/mobile-controls.mjs';
 import { createWildlifeAndNature, computeNigerianSeasonLush } from '../world/wildlife.mjs';
 import { createMiniGames } from '../world/minigames.mjs';
+import { createGlbWorldDressings } from '../world/glb-assets.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -71,6 +72,8 @@ export function createFeaturesHub({
   const cityLife = createCityLifeVenues({ scene, terrain });
   const streetProps = createStreetProps({ scene, terrain });
   const wildlife = createWildlifeAndNature({ scene, terrain });
+  const glbDressings = createGlbWorldDressings({ scene, terrain });
+  glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
     aerial,
     camRig,
@@ -287,6 +290,11 @@ export function createFeaturesHub({
     terrain.height = bridges.spanCount > 0 ? bridgeAwareHeight : rawTerrainHeight;
     extraLandmarks.rebuildForOrigin(terrain.origin);
     cityLife.rebuildForOrigin(terrain.origin);
+    if (terrain.realMode && terrain.origin) {
+      glbDressings.populateAround(0, 0, terrain.origin.lat < 6.8);
+    } else {
+      glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
+    }
   }
 
   function update(dt, focusPos, focusVel) {
@@ -355,6 +363,7 @@ export function createFeaturesHub({
     photoMode.setCanonicalHidden(canonicalMode);
     liveTraffic.setCanonicalHidden(canonicalMode);
     wildlife.setCanonicalHidden(canonicalMode);
+    glbDressings.setCanonicalHidden(canonicalMode);
     mobileControls.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
