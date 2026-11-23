@@ -63,6 +63,7 @@ export function createQualityManager({ rendererCore, onChange } = {}) {
     const dpr = Math.min(preset.pixelRatioCap, window.devicePixelRatio || 1);
     rendererCore.renderer.setPixelRatio(dpr);
     rendererCore.renderer.shadowMap.enabled = preset.shadows;
+    rendererCore.pipeline?.applyQuality?.(preset.id);
   }
 
   function set(id) {

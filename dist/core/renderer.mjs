@@ -4,6 +4,7 @@
 // and enforces ACESFilmicToneMapping + SRGBColorSpace so golden hour never washes out.
 
 import * as THREE from 'three';
+import { createPonlaiPipeline } from './ponlai-pipeline.mjs';
 
 export const PALETTE = Object.freeze({
   skyZenith: 0x3f8fd0,
@@ -239,6 +240,9 @@ export function createToonRimMaterial(key, {
        float omNdv = 1.0 - ndv;
        float fresnel = omNdv * omNdv * omNdv;
        vec3 skyEnv = mix(vec3(0.96, 0.89, 0.76), vec3(0.46, 0.68, 0.90), clamp(gwN.y * 0.5 + 0.5, 0.0, 1.0));
+       // Ponlai-inspired warm terracotta ground-bounce radiance on downward/side-facing surfaces
+       float groundBounce = clamp(-gwN.y * 0.5 + 0.5, 0.0, 1.0) * (1.0 - ndv * 0.35);
+       gl_FragColor.rgb += vec3(0.24, 0.17, 0.11) * (groundBounce * 0.14);
        float specBase = clamp(dot(gwN, vec3(0.42, 0.82, 0.38)), 0.0, 1.0) * ndv;
        float specLobe = specBase * specBase * specBase * specBase;
        gl_FragColor.rgb = mix(gl_FragColor.rgb, skyEnv, clamp(fresnel * ${envRefStr}, 0.0, 0.62));
@@ -320,6 +324,12 @@ export function createRenderer({ canvas }) {
   scene.fog = new THREE.FogExp2(PALETTE.skyHazeBand, 0.00115);
 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 4200);
+  const pipeline = createPonlaiPipeline({
+    renderer,
+    scene,
+    camera,
+    environmentUniforms: ENVIRONMENT_UNIFORMS
+  });
 
   function resize() {
     const w = Math.max(1, canvas.clientWidth || window.innerWidth || 1280);
@@ -328,6 +338,7 @@ export function createRenderer({ canvas }) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    pipeline.setSize(w, h);
   }
 
   resize();
@@ -337,12 +348,14 @@ export function createRenderer({ canvas }) {
     renderer,
     scene,
     camera,
+    pipeline,
     resize,
     update() {
-      renderer.render(scene, camera);
+      pipeline.render();
     },
     dispose() {
       window.removeEventListener('resize', resize);
+      pipeline.dispose();
       renderer.dispose();
     }
   };

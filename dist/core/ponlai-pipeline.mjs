@@ -1,0 +1,230 @@
+// Ponlai-Inspired Cinematic PBR Post-Processing Frame Graph for Great Wide Naija.
+//
+// Adapts HuberyLL/ponlai's cinematic browser render stages for Three.js r187:
+//  - Pass 1: HDR Linear Scene RenderPass
+//  - Pass 2: GTAOPass (Ground Truth Ambient Occlusion — High preset)
+//  - Pass 3: UnrealBloomPass (Physically-inspired sun, water glint & night window glow)
+//  - Pass 4: PonlaiGradePass (Atmospheric Sun Shafts, Purkinje Night Shift, Filmic LUT, CAS Micro-Sharpen, Vignette)
+//  - Pass 5: OutputPass (ACES Filmic tone mapping + sRGB conversion)
+//  - Dynamic Resolution Scaling to keep Intel UHD 620 & mobile GPUs smooth.
+
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const PONLAI_GRADE_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    uSunScreen: { value: new THREE.Vector2(0.32, 0.72) },
+    uSunVis: { value: 0.65 },
+    uNight: { value: 0.0 },
+    uRain: { value: 0.0 },
+    uSharpness: { value: 0.24 }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform vec2 uSunScreen;
+    uniform float uSunVis;
+    uniform float uNight;
+    uniform float uRain;
+    uniform float uSharpness;
+    varying vec2 vUv;
+
+    void main() {
+      vec2 texel = 1.0 / max(uResolution, vec2(1.0));
+      vec3 c  = texture2D(tDiffuse, vUv).rgb;
+      vec3 n  = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb;
+      vec3 s  = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+      vec3 e  = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb;
+      vec3 w  = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
+
+      // 1. Contrast-Adaptive Micro-Sharpening (CAS-style) for razor-crisp edges on dynamic res
+      vec3 blur = (n + s + e + w) * 0.25;
+      vec3 detail = c - blur;
+      float edgeClamp = clamp(length(detail) * 4.0, 0.0, 1.0);
+      vec3 col = max(vec3(0.0), c + detail * (uSharpness * (1.0 - edgeClamp * 0.45)));
+
+      // 2. Atmospheric Sun God-Ray Warm Halo (Ponlai-inspired forward scatter)
+      if (uSunVis > 0.02) {
+        vec2 dSun = vUv - uSunScreen;
+        float aspect = uResolution.x / max(uResolution.y, 1.0);
+        dSun.x *= aspect;
+        float distSun = length(dSun);
+        float halo = exp(-distSun * 3.1) * 0.14 * uSunVis * (1.0 - uNight * 0.85);
+        float horizonGlow = smoothstep(0.15, 0.85, vUv.y) * exp(-distSun * 1.4) * 0.06 * uSunVis;
+        col += vec3(1.0, 0.84, 0.56) * (halo + horizonGlow);
+      }
+
+      // 3. Filmic Local Contrast + Warm/Cool Nigerian Golden-Hour LUT Grade
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 shadowTint = mix(vec3(0.94, 0.98, 1.05), vec3(0.84, 0.92, 1.12), uNight); // Purkinje night shift
+      vec3 highTint = mix(vec3(1.04, 1.01, 0.95), vec3(0.92, 0.96, 1.04), uRain * 0.6 + uNight * 0.5);
+      col *= mix(shadowTint, highTint, smoothstep(0.08, 0.75, luma));
+
+      // Gentle saturation boost for lush tropical foliage & sunlit terracotta
+      float sat = mix(1.09, 0.94, uRain * 0.55 + uNight * 0.35);
+      col = mix(vec3(luma), col, sat);
+
+      // 4. Soft cinematic optical vignette
+      vec2 vPos = vUv * 2.0 - 1.0;
+      float vig = 1.0 - dot(vPos, vPos) * 0.11;
+      col *= clamp(vig, 0.76, 1.0);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+};
+
+export function createPonlaiPipeline({ renderer, scene, camera, environmentUniforms }) {
+  let enabled = true;
+  let qualityId = 'medium';
+  let dynScale = 1.0;
+  let emaMs = 16.7;
+  let lastFrameMs = performance.now();
+  let width = Math.max(1, renderer.domElement.clientWidth || window.innerWidth || 1280);
+  let height = Math.max(1, renderer.domElement.clientHeight || window.innerHeight || 720);
+
+  let composer = null;
+  let gtaoPass = null;
+  let bloomPass = null;
+  let gradePass = null;
+  let broken = false;
+
+  try {
+    composer = new EffectComposer(renderer);
+    composer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    composer.setSize(width, height);
+
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    // Pass 2: Ground Truth Ambient Occlusion (enabled on High preset)
+    gtaoPass = new GTAOPass(scene, camera, width, height);
+    gtaoPass.output = GTAOPass.OUTPUT.Default;
+    gtaoPass.updateGtaoMaterial({
+      radius: 0.48,
+      distanceExponent: 1.75,
+      thickness: 1.25,
+      scale: 1.0,
+      samples: 10
+    });
+    gtaoPass.enabled = false;
+    composer.addPass(gtaoPass);
+
+    // Pass 3: Physically-inspired subtle HDR Bloom
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(width * 0.5, height * 0.5), 0.24, 0.52, 0.85);
+    bloomPass.enabled = true;
+    composer.addPass(bloomPass);
+
+    // Pass 4: Ponlai Filmic Grade + Sun Shafts + Purkinje Shift + CAS Micro-Sharpen
+    gradePass = new ShaderPass(PONLAI_GRADE_SHADER);
+    gradePass.uniforms.uResolution.value.set(width, height);
+    composer.addPass(gradePass);
+
+    // Pass 5: ACES Filmic Tone Mapping & sRGB Output
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+  } catch (err) {
+    console.warn('[PonlaiPipeline] Falling back to direct WebGL render:', err);
+    broken = true;
+  }
+
+  function applyQuality(id = 'medium') {
+    qualityId = id;
+    if (broken || !composer) return;
+    if (id === 'low') {
+      enabled = false;
+      if (gtaoPass) gtaoPass.enabled = false;
+      if (bloomPass) bloomPass.enabled = false;
+    } else if (id === 'high') {
+      enabled = true;
+      if (gtaoPass) gtaoPass.enabled = true;
+      if (bloomPass) {
+        bloomPass.enabled = true;
+        bloomPass.strength = 0.28;
+      }
+      dynScale = 1.0;
+    } else {
+      // Medium (Balanced — ideal for HP EliteBook Intel UHD 620!)
+      enabled = true;
+      if (gtaoPass) gtaoPass.enabled = false;
+      if (bloomPass) {
+        bloomPass.enabled = true;
+        bloomPass.strength = 0.22;
+      }
+    }
+    setSize(width, height);
+  }
+
+  function setSize(w, h) {
+    width = Math.max(1, w || 1280);
+    height = Math.max(1, h || 720);
+    if (broken || !composer) return;
+    const basePr = qualityId === 'high' ? 1.75 : qualityId === 'low' ? 1.0 : 1.25;
+    const pr = Math.min(basePr, window.devicePixelRatio || 1) * dynScale;
+    composer.setPixelRatio(Math.max(0.75, pr));
+    composer.setSize(width, height);
+    if (gradePass) gradePass.uniforms.uResolution.value.set(width * pr, height * pr);
+  }
+
+  function render() {
+    if (broken || !enabled || !composer) {
+      renderer.render(scene, camera);
+      return;
+    }
+
+    const now = performance.now();
+    const dtMs = Math.min(120, Math.max(4, now - lastFrameMs));
+    lastFrameMs = now;
+    emaMs = emaMs * 0.92 + dtMs * 0.08;
+
+    // Gentle Ponlai-style dynamic resolution scaling to protect smooth FPS on integrated GPUs
+    if (qualityId === 'medium') {
+      if (emaMs > 34 && dynScale > 0.78) {
+        dynScale = Math.max(0.78, dynScale - 0.04);
+        setSize(width, height);
+      } else if (emaMs < 20 && dynScale < 1.0) {
+        dynScale = Math.min(1.0, dynScale + 0.02);
+        setSize(width, height);
+      }
+    }
+
+    if (gradePass && environmentUniforms) {
+      gradePass.uniforms.uNight.value = environmentUniforms.uNight?.value || 0;
+      gradePass.uniforms.uRain.value = environmentUniforms.uRain?.value || 0;
+    }
+
+    try {
+      composer.render();
+    } catch {
+      broken = true;
+      renderer.render(scene, camera);
+    }
+  }
+
+  return {
+    get enabled() { return enabled && !broken; },
+    setEnabled(v) { enabled = Boolean(v); },
+    applyQuality,
+    setSize,
+    render,
+    dispose() {
+      composer?.dispose?.();
+      gtaoPass?.dispose?.();
+      bloomPass?.dispose?.();
+    }
+  };
+}
