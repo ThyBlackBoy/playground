@@ -695,6 +695,7 @@ export function createNaijaPhone({
 
   function renderBody() {
     updateStatusBar();
+    radio.setYouTubeDockVisible?.(open && activeApp === 'radio');
     screenEl.innerHTML = '';
     if (activeApp === 'home') renderHome();
     else if (activeApp === 'profile') renderProfile();
@@ -712,6 +713,7 @@ export function createNaijaPhone({
   function setOpen(next) {
     open = Boolean(next);
     panel.hidden = !open;
+    radio.setYouTubeDockVisible?.(open && activeApp === 'radio');
     if (open) renderBody();
   }
 
