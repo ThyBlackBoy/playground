@@ -321,11 +321,12 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
   group.visible = false;
   scene.add(group);
 
-  // Reuse existing cached toon/rim material (0 new materials!)
-  const heroMat = createToonRimMaterial('zumaHero', {
+  // Real PBR material catching the PMREM sky & golden-hour sun reflections on domes, towers & concrete!
+  const heroMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    rimAlpha: 0.35
+    roughness: 0.42,
+    metalness: 0.22
   });
 
   let activeMeshes = [];

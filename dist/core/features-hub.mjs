@@ -35,6 +35,7 @@ import { createMobileControls } from '../ui/mobile-controls.mjs';
 import { createWildlifeAndNature, computeNigerianSeasonLush } from '../world/wildlife.mjs';
 import { createMiniGames } from '../world/minigames.mjs';
 import { createGlbWorldDressings } from '../world/glb-assets.mjs';
+import { createContactShadows } from '../world/contact-shadows.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -72,6 +73,7 @@ export function createFeaturesHub({
   const cityLife = createCityLifeVenues({ scene, terrain });
   const streetProps = createStreetProps({ scene, terrain });
   const wildlife = createWildlifeAndNature({ scene, terrain });
+  const contactShadows = createContactShadows({ scene, terrain });
   const glbDressings = createGlbWorldDressings({ scene, terrain });
   glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
@@ -264,6 +266,14 @@ export function createFeaturesHub({
       const s = radio.nextSong();
       hud.showToast(`🎵 Naija FM: "${s.title}" — ${s.artist} (${s.bpm} BPM)`);
       phone.render();
+    } else if (e.code === 'KeyJ' && !aerial.state.active && !getActiveVehicle?.()) {
+      const act = loco.state.actions?.AfrobeatsDance;
+      if (act) {
+        const playing = act.getEffectiveWeight() > 0.5;
+        act.setEffectiveWeight(playing ? 0 : 1);
+        if (!playing) act.reset().play();
+        hud.showToast(playing ? 'Stopped dancing' : '💃 Afrobeats Dance! (Press J to stop)');
+      }
     } else if (e.code === 'KeyI' && terrain.realMode && !aerial.state.active && !getActiveVehicle?.()) {
       const entered = interior.toggle(loco.root.position, liveTiles?.colliders, terrain.origin?.name || 'Nigerian Building');
       if (!entered && !interior.isInside) hud.showToast('Walk up to any building entrance and press I to step inside!');
@@ -314,6 +324,7 @@ export function createFeaturesHub({
     skyRings.update(dt, focusPos);
     streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
     wildlife.update(dt, focusPos, time.state.month);
+    contactShadows.update(focusPos, vehicles);
     liveTiles?.setSeasonLush?.(computeNigerianSeasonLush(time.state.month));
     miniGames.update(dt, focusPos, aerial.state.active);
     radio.update(dt);
@@ -363,6 +374,7 @@ export function createFeaturesHub({
     photoMode.setCanonicalHidden(canonicalMode);
     liveTraffic.setCanonicalHidden(canonicalMode);
     wildlife.setCanonicalHidden(canonicalMode);
+    contactShadows.setCanonicalHidden(canonicalMode);
     glbDressings.setCanonicalHidden(canonicalMode);
     mobileControls.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {

@@ -7,9 +7,17 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loadKitModel } from './glb-assets.mjs';
 
 const MAX_TRAFFIC = 64;
+const GLB_TRAFFIC_COUNT = 24;
 const MAX_FURNITURE = 120;
+const GLB_FLEET_SPECS = [
+  { file: 'danfo.glb', targetLength: 4.5, tintHex: 0xf2b705 },
+  { file: 'taxi.glb', targetLength: 4.2, tintHex: null },
+  { file: 'sportscar.glb', targetLength: 4.1, tintHex: null },
+  { file: 'truck.glb', targetLength: 5.8, tintHex: null }
+];
 const _dummy = new THREE.Object3D();
 const _col = new THREE.Color();
 
@@ -117,6 +125,26 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
   headInst.frustumCulled = false;
 
   group.add(bodyInst, cabinInst, poleInst, headInst);
+
+  // Real artist-sculpted CC0 .glb moving traffic fleet (non-blocking upgrade for first 24 cars!)
+  const glbGroup = new THREE.Group();
+  group.add(glbGroup);
+  const glbCars = [];
+  let glbFleetReady = false;
+  Promise.all(
+    Array.from({ length: GLB_TRAFFIC_COUNT }, (_, i) => {
+      const spec = GLB_FLEET_SPECS[i % GLB_FLEET_SPECS.length];
+      return loadKitModel(spec.file, { targetLength: spec.targetLength, tintHex: spec.tintHex });
+    })
+  ).then((models) => {
+    for (const m of models) {
+      if (!m) continue;
+      m.visible = false;
+      glbGroup.add(m);
+      glbCars.push(m);
+    }
+    glbFleetReady = glbCars.length > 0;
+  }).catch(() => {});
 
   const cars = [];
   let furnitureCount = 0;
@@ -229,15 +257,28 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
       const lane = 1.8 * c.dir;
       const wx = c.baseX + sinY * c.offset + cosY * lane;
       const wz = c.baseZ + cosY * c.offset - sinY * lane;
-      const wy = terrain.height(wx, wz) + 0.62 * c.scaleY;
+      const wy = terrain.height(wx, wz);
       const heading = c.dir > 0 ? c.yaw : c.yaw + Math.PI;
 
-      _dummy.position.set(wx, wy, wz);
-      _dummy.rotation.set(0, heading, 0);
-      _dummy.scale.set(c.scaleX, c.scaleY, c.scaleZ);
-      _dummy.updateMatrix();
-      bodyInst.setMatrixAt(i, _dummy.matrix);
-      cabinInst.setMatrixAt(i, _dummy.matrix);
+      if (glbFleetReady && i < glbCars.length) {
+        const gm = glbCars[i];
+        gm.visible = true;
+        gm.position.set(wx, wy + 0.04, wz);
+        gm.rotation.set(0, heading, 0);
+        // Hide placeholder box for this car slot so only the real sculpted .glb shows!
+        _dummy.position.set(0, -999, 0);
+        _dummy.scale.setScalar(0.001);
+        _dummy.updateMatrix();
+        bodyInst.setMatrixAt(i, _dummy.matrix);
+        cabinInst.setMatrixAt(i, _dummy.matrix);
+      } else {
+        _dummy.position.set(wx, wy + 0.62 * c.scaleY, wz);
+        _dummy.rotation.set(0, heading, 0);
+        _dummy.scale.set(c.scaleX, c.scaleY, c.scaleZ);
+        _dummy.updateMatrix();
+        bodyInst.setMatrixAt(i, _dummy.matrix);
+        cabinInst.setMatrixAt(i, _dummy.matrix);
+      }
     }
     bodyInst.instanceMatrix.needsUpdate = true;
     cabinInst.instanceMatrix.needsUpdate = true;

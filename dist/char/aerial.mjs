@@ -605,13 +605,22 @@ export function createAerialController({ scene, loco, terrain }) {
       parachute.group.rotation.set(state.pitch * 0.35, 0, -state.bank * 0.75 + sway * 0.8);
     }
 
-    // Keep skeleton animated cleanly in JumpAir pose
+    // Smoothly blend real skeletal AnimationClips per aerial mode (Skydive / WingsuitGlide / SupersonicFly)
     const { actions, bones } = loco.state;
-    actions.Idle?.setEffectiveWeight(0.1);
-    actions.Walk?.setEffectiveWeight(0);
-    actions.Run?.setEffectiveWeight(0);
-    actions.JumpAir?.setEffectiveWeight(0.9);
-    loco.state.mixer.update(safeDt * 0.6);
+    const wantClip = state.mode === 'WINGSUIT'
+      ? 'WingsuitGlide'
+      : state.mode === 'FREEFALL'
+        ? 'Skydive'
+        : state.mode === 'FLIGHT' && horizSpd > 8
+          ? 'SupersonicFly'
+          : 'JumpAir';
+    for (const k of ['Idle', 'Walk', 'Run', 'JumpAir', 'Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote']) {
+      if (!actions[k]) continue;
+      const targetW = k === wantClip ? 1.0 : 0.0;
+      const curW = actions[k].getEffectiveWeight();
+      actions[k].setEffectiveWeight(curW + (targetW - curW) * Math.min(1, safeDt * 10));
+    }
+    loco.state.mixer.update(safeDt);
 
     // Dynamic aerodynamic air-pressure (q = v^2) drives realistic body buffet, wingsuit flex & limb sweep
     const qPress = clamp((state.airspeed * state.airspeed) / 2800, 0, 1.6);

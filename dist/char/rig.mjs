@@ -131,6 +131,82 @@ function buildDerivedClips(baked, targetScene) {
   makeJumpClip('JumpStart', 0.18, 0.35, -0.25);
   makeJumpClip('JumpAir', 0.55, 0.52, -0.38);
   makeJumpClip('JumpLand', 0.24, 0.38, -0.28);
+
+  // Full-body multi-keyframe skeletal clips for Skydiving, Wingsuit, Supersonic Flight, Afrobeats Dance & Wave!
+  const lArm = findBoneName(/LeftArm$/i);
+  const rArm = findBoneName(/RightArm$/i);
+  const lFore = findBoneName(/LeftForeArm$/i);
+  const rFore = findBoneName(/RightForeArm$/i);
+  const spineName = findBoneName(/Spine$/i);
+
+  const bakePoseClip = (name, dur, keyframes) => {
+    const base = (baked.Idle || baked.Walk).clone();
+    base.name = name;
+    base.duration = dur;
+    base.trim(0, dur);
+    const times = keyframes.map((k) => k.t * dur);
+    const applyAxis = (boneName, axisVec, keyName) => {
+      if (!boneName) return;
+      const track = base.tracks.find((t) => t.name === `${boneName}.quaternion`);
+      if (!track) return;
+      const baseQ = new THREE.Quaternion(track.values[0], track.values[1], track.values[2], track.values[3]);
+      const vals = [];
+      const qDelta = new THREE.Quaternion();
+      const qOut = new THREE.Quaternion();
+      for (const kf of keyframes) {
+        const ang = kf[keyName] || 0;
+        qDelta.setFromAxisAngle(axisVec, ang);
+        qOut.copy(baseQ).multiply(qDelta);
+        vals.push(qOut.x, qOut.y, qOut.z, qOut.w);
+      }
+      base.tracks = base.tracks.filter((t) => t.name !== `${boneName}.quaternion`);
+      base.tracks.push(new THREE.QuaternionKeyframeTrack(`${boneName}.quaternion`, times, vals));
+    };
+    const X = new THREE.Vector3(1, 0, 0);
+    const Y = new THREE.Vector3(0, 1, 0);
+    const Z = new THREE.Vector3(0, 0, 1);
+    applyAxis(spineName, X, 'spineX');
+    applyAxis(spine2Name, Y, 'spineY');
+    applyAxis(headName, X, 'headX');
+    applyAxis(lArm, Z, 'lArmZ');
+    applyAxis(rArm, Z, 'rArmZ');
+    applyAxis(lFore, X, 'lForeX');
+    applyAxis(rFore, X, 'rForeX');
+    applyAxis(lUpLeg, X, 'lHipX');
+    applyAxis(rUpLeg, X, 'rHipX');
+    applyAxis(lLeg, X, 'lKneeX');
+    applyAxis(rLeg, X, 'rKneeX');
+    baked[name] = base;
+  };
+
+  bakePoseClip('Skydive', 1.2, [
+    { t: 0.0, spineX: -0.28, headX: -0.35, lArmZ: -0.82, rArmZ: 0.82, lKneeX: 0.65, rKneeX: 0.58 },
+    { t: 0.5, spineX: -0.34, headX: -0.30, lArmZ: -0.72, rArmZ: 0.90, lKneeX: 0.52, rKneeX: 0.72 },
+    { t: 1.0, spineX: -0.28, headX: -0.35, lArmZ: -0.82, rArmZ: 0.82, lKneeX: 0.65, rKneeX: 0.58 }
+  ]);
+  bakePoseClip('WingsuitGlide', 1.0, [
+    { t: 0.0, spineX: -0.22, headX: -0.45, lArmZ: -0.96, rArmZ: 0.96, lHipX: 0.14, rHipX: 0.14 },
+    { t: 0.5, spineX: -0.26, headX: -0.42, lArmZ: -0.92, rArmZ: 0.92, lHipX: 0.18, rHipX: 0.10 },
+    { t: 1.0, spineX: -0.22, headX: -0.45, lArmZ: -0.96, rArmZ: 0.96, lHipX: 0.14, rHipX: 0.14 }
+  ]);
+  bakePoseClip('SupersonicFly', 0.9, [
+    { t: 0.0, spineX: -0.18, headX: -0.52, lArmZ: -0.28, rArmZ: -0.12, lHipX: 0.16, rHipX: 0.12 },
+    { t: 0.5, spineX: -0.22, headX: -0.50, lArmZ: -0.22, rArmZ: -0.16, lHipX: 0.10, rHipX: 0.18 },
+    { t: 1.0, spineX: -0.18, headX: -0.52, lArmZ: -0.28, rArmZ: -0.12, lHipX: 0.16, rHipX: 0.12 }
+  ]);
+  bakePoseClip('AfrobeatsDance', 1.4, [
+    { t: 0.00, spineY: -0.25, lArmZ: -0.55, rArmZ: 0.85, lHipX: -0.28, rHipX: 0.12, lKneeX: 0.42, rKneeX: 0.12 },
+    { t: 0.25, spineY: 0.25,  lArmZ: -0.85, rArmZ: 0.55, lHipX: 0.12,  rHipX: -0.28, lKneeX: 0.12, rKneeX: 0.42 },
+    { t: 0.50, spineY: -0.28, lArmZ: -0.45, rArmZ: 0.95, lHipX: -0.32, rHipX: 0.14, lKneeX: 0.48, rKneeX: 0.10 },
+    { t: 0.75, spineY: 0.28,  lArmZ: -0.95, rArmZ: 0.45, lHipX: 0.14,  rHipX: -0.32, lKneeX: 0.10, rKneeX: 0.48 },
+    { t: 1.00, spineY: -0.25, lArmZ: -0.55, rArmZ: 0.85, lHipX: -0.28, rHipX: 0.12, lKneeX: 0.42, rKneeX: 0.12 }
+  ]);
+  bakePoseClip('WaveEmote', 1.1, [
+    { t: 0.0, spineY: 0.08, rArmZ: -1.45, rForeX: -0.35 },
+    { t: 0.35, spineY: 0.12, rArmZ: -1.75, rForeX: -0.65 },
+    { t: 0.70, spineY: 0.06, rArmZ: -1.40, rForeX: -0.30 },
+    { t: 1.0, spineY: 0.08, rArmZ: -1.45, rForeX: -0.35 }
+  ]);
 }
 
 /** Loads the character GLB and bakes the 8 M1 retargeted clips once per session. */
