@@ -13,13 +13,7 @@ const overtureCache = new Map(); // "z/x/y" -> Buffer (gzipped) | null
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_ROOT = path.join(__dirname, 'dist');
-const NODE_MODULES = path.join(__dirname, 'node_modules');
-const VENDOR_MAP = {
-  '/vendor/three/': path.join(NODE_MODULES, 'three'),
-  '/vendor/n8ao/': path.join(NODE_MODULES, 'n8ao'),
-  '/vendor/postprocessing/': path.join(NODE_MODULES, 'postprocessing'),
-  '/vendor/three-mesh-bvh/': path.join(NODE_MODULES, 'three-mesh-bvh')
-};
+const THREE_ROOT = path.join(__dirname, 'node_modules', 'three');
 export const DEFAULT_PORT = 8801;
 
 const MIME = {
@@ -38,12 +32,10 @@ const MIME = {
 function resolvePath(rawUrl) {
   const clean = decodeURIComponent((rawUrl || '/').split('?')[0]);
   if (clean === '/favicon.ico') return '__EMPTY__';
-  for (const [prefix, rootDir] of Object.entries(VENDOR_MAP)) {
-    if (clean.startsWith(prefix)) {
-      const rel = clean.slice(prefix.length);
-      const full = path.resolve(rootDir, rel);
-      return full.startsWith(rootDir) ? full : null;
-    }
+  if (clean.startsWith('/vendor/three/')) {
+    const rel = clean.slice('/vendor/three/'.length);
+    const full = path.resolve(THREE_ROOT, rel);
+    return full.startsWith(THREE_ROOT) ? full : null;
   }
   const rel = clean === '/' ? 'index.html' : clean.replace(/^\/+/, '');
   const full = path.resolve(DIST_ROOT, rel);

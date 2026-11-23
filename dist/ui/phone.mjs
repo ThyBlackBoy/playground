@@ -41,6 +41,7 @@ export function createNaijaPhone({
   let open = false;
   let activeApp = 'home';
   let activeCity = 'lagos';
+  let activeRadioTab = 'live'; // 'live' | 'fela'
   let authMode = 'signup'; // 'signup' | 'signin'
   let unreadChat = 0;
 
@@ -172,7 +173,7 @@ export function createNaijaPhone({
     if (quality) {
       const qRow = document.createElement('div');
       qRow.className = 'np-row';
-      for (const [qid, qlbl] of [['low', 'LOW'], ['medium', 'MED · PBR'], ['high', 'HIGH · N8AO']]) {
+      for (const [qid, qlbl] of [['low', 'LOW'], ['medium', 'MED · PBR'], ['high', 'HIGH · GTAO']]) {
         const qb = document.createElement('button');
         qb.type = 'button';
         qb.className = `np-item${quality.id === qid ? ' active' : ''}`;
@@ -517,13 +518,26 @@ export function createNaijaPhone({
     ctrl.append(row, vol);
     screenEl.appendChild(ctrl);
 
-    for (const s of radio.songs) {
+    const tabRow = document.createElement('div');
+    tabRow.className = 'np-row';
+    for (const [tid, tlbl] of [['live', '📻 Live Naija FM'], ['fela', '🎷 Fela Shrine']]) {
+      const tb = document.createElement('button');
+      tb.className = `np-item${activeRadioTab === tid ? ' active' : ''}`;
+      tb.style.flex = '1'; tb.style.justifyContent = 'center'; tb.style.padding = '6px';
+      tb.textContent = tlbl;
+      tb.addEventListener('click', () => { activeRadioTab = tid; renderBody(); });
+      tabRow.appendChild(tb);
+    }
+    screenEl.appendChild(tabRow);
+
+    const filtered = radio.songs.filter((s) => (s.category || 'live') === activeRadioTab);
+    for (const s of filtered) {
       const b = document.createElement('button');
       b.className = `np-item${radio.stationId === s.id ? ' active' : ''}`;
-      b.innerHTML = `<span>📻 ${s.title}<span class="np-sub">${s.artist}</span></span><span>${radio.stationId === s.id ? '🔊' : '▶'}</span>`;
+      b.innerHTML = `<span>${s.category === 'fela' ? '🎷' : '📻'} ${s.title}<span class="np-sub">${s.artist}</span></span><span>${radio.stationId === s.id ? '🔊' : '▶'}</span>`;
       b.addEventListener('click', () => {
         radio.playSongById(s.id);
-        onToast?.(`Tuned Live: ${s.title}`);
+        onToast?.(`Tuned: ${s.title}`);
         renderBody();
       });
       screenEl.appendChild(b);

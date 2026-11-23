@@ -1,0 +1,9 @@
+{
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/overture-buildings/:z/:x/:y.pbf",
+      "destination": "/api/overture-buildings?z=:z&x=:x&y=:y"
+    }
+  ]
+}

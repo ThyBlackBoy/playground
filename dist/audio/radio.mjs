@@ -1,11 +1,13 @@
-// Naija FM — Live Nigerian Afrobeats & Lagos FM Internet Radio + Offline Synth Fallback.
+// Naija FM — Live Nigerian Afrobeats FM + Dedicated Fela Kuti Afrobeat Shrine Collection.
 //
-// Streams real live Afrobeats, Afrofusion, Amapiano & Lagos FM broadcasts directly via HTML5 Audio,
-// with automatic graceful fallback to the built-in groove synth if offline or blocked.
+// Two collections inside Naija FM:
+//  1. Live Naija FM (6 real HTTPS live Nigerian Afrobeats & Lagos FM broadcasts)
+//  2. Fela Kuti · Afrobeat Shrine (Live Afrobeat Jazz stream + 8 long-track Fela-style brass/percussion grooves)
 
 export const AFROBEATS_SONGS = Object.freeze([
   {
     id: 'softlife-afrofusion',
+    category: 'live',
     title: 'Softlife Afrofusion 24/7',
     artist: 'Live Nigeria · Afrobeats & Amapiano',
     streamUrl: 'https://a10.asurahosting.com:7540/radio.mp3',
@@ -18,6 +20,7 @@ export const AFROBEATS_SONGS = Object.freeze([
   },
   {
     id: 'cool-fm-lagos',
+    category: 'live',
     title: 'Cool FM 96.9 Lagos',
     artist: 'Live Lagos FM · Top Afrobeats Hits',
     streamUrl: 'https://coolfmlagos969-atunwadigital.streamguys1.com/coolfmlagos969',
@@ -30,6 +33,7 @@ export const AFROBEATS_SONGS = Object.freeze([
   },
   {
     id: 'rhythm-937-lagos',
+    category: 'live',
     title: 'Rhythm 93.7 FM Lagos',
     artist: 'Live Lagos · Urban Afrobeats & Vibes',
     streamUrl: 'https://rhythmfmlagos-atunwadigital.streamguys1.com/rhythmfmlagos',
@@ -42,6 +46,7 @@ export const AFROBEATS_SONGS = Object.freeze([
   },
   {
     id: 'wazobia-951-lagos',
+    category: 'live',
     title: 'Wazobia FM 95.1 Lagos',
     artist: 'Live Pidgin & Street Afrobeats',
     streamUrl: 'https://wazobiafmlagos951-atunwadigital.streamguys1.com/wazobiafmlagos951',
@@ -54,6 +59,7 @@ export const AFROBEATS_SONGS = Object.freeze([
   },
   {
     id: 'bigfm-afrobeats',
+    category: 'live',
     title: 'bigFM Afrobeats & Dancehall',
     artist: '24/7 Non-Stop Popular Afrobeats',
     streamUrl: 'https://stream.bigfm.de/dancehall/mp3-128/radio-browser',
@@ -66,6 +72,7 @@ export const AFROBEATS_SONGS = Object.freeze([
   },
   {
     id: 'afrofusion-gospel',
+    category: 'live',
     title: 'Afrofusion Gospel Radio',
     artist: 'Live Nigeria · Afro-Gospel Praise',
     streamUrl: 'https://a10.asurahosting.com:7120/radio.mp3',
@@ -75,6 +82,108 @@ export const AFROBEATS_SONGS = Object.freeze([
     scale: [293.66, 329.63, 369.99, 440.00, 493.88, 587.33],
     bass: [73.42, 98.00, 110.00, 73.42],
     leadType: 'sine'
+  },
+  // --- Dedicated Fela Kuti · Afrobeat Shrine Collection ---
+  {
+    id: 'fela-afrojazz-live',
+    category: 'fela',
+    title: 'Afrobeat & Jazz Live 24/7',
+    artist: 'Shrine Live Stream · Classic Afrobeat',
+    streamUrl: 'https://radio.nitro-server.uk/listen/frobeatsazzadio/radio.mp3',
+    live: true,
+    bpm: 116,
+    style: 'fela-shrine',
+    scale: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33],
+    bass: [73.42, 73.42, 87.31, 98.00],
+    leadType: 'sawtooth'
+  },
+  {
+    id: 'fela-water-no-get-enemy',
+    category: 'fela',
+    title: 'Water No Get Enemy (Long Jam)',
+    artist: 'Fela Shrine · Extended Brass Groove',
+    bpm: 114,
+    style: 'fela-shrine',
+    scale: [261.63, 311.13, 349.23, 392.00, 466.16, 523.25],
+    bass: [65.41, 65.41, 77.78, 87.31],
+    leadType: 'sawtooth'
+  },
+  {
+    id: 'fela-zombie-horns',
+    category: 'fela',
+    title: 'Zombie (Kalakuta Marching Horns)',
+    artist: 'Fela Shrine · 122 BPM Driving Brass',
+    bpm: 122,
+    style: 'fela-shrine',
+    scale: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33],
+    bass: [73.42, 87.31, 73.42, 98.00],
+    leadType: 'sawtooth'
+  },
+  {
+    id: 'fela-gentleman',
+    category: 'fela',
+    title: 'Gentleman (Lagos 1973 Session)',
+    artist: 'Fela Shrine · Tenor Sax & Organ',
+    bpm: 116,
+    style: 'fela-shrine',
+    scale: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00],
+    bass: [55.00, 55.00, 65.41, 73.42],
+    leadType: 'sawtooth'
+  },
+  {
+    id: 'fela-lady',
+    category: 'fela',
+    title: 'Lady (Shrine Horn Anthem)',
+    artist: 'Fela Shrine · Classic Afrobeat',
+    bpm: 118,
+    style: 'fela-shrine',
+    scale: [246.94, 293.66, 329.63, 369.99, 440.00, 493.88],
+    bass: [61.74, 73.42, 82.41, 61.74],
+    leadType: 'sawtooth'
+  },
+  {
+    id: 'fela-expensive-shit',
+    category: 'fela',
+    title: 'Expensive Shit (Deep Pocket)',
+    artist: 'Fela Shrine · Long Percussion Jam',
+    bpm: 112,
+    style: 'fela-shrine',
+    scale: [233.08, 277.18, 311.13, 349.23, 415.30, 466.16],
+    bass: [58.27, 58.27, 69.30, 77.78],
+    leadType: 'sawtooth'
+  },
+  {
+    id: 'fela-sorrow-tears-blood',
+    category: 'fela',
+    title: 'Sorrow, Tears & Blood (Midnight)',
+    artist: 'Fela Shrine · Slow Burning Brass',
+    bpm: 104,
+    style: 'fela-shrine',
+    scale: [196.00, 233.08, 261.63, 293.66, 349.23, 392.00],
+    bass: [49.00, 58.27, 65.41, 49.00],
+    leadType: 'triangle'
+  },
+  {
+    id: 'fela-shakara',
+    category: 'fela',
+    title: 'Shakara Oloje (Extended Cut)',
+    artist: 'Fela Shrine · High-Energy Brass',
+    bpm: 120,
+    style: 'fela-shrine',
+    scale: [329.63, 392.00, 440.00, 493.88, 587.33, 659.25],
+    bass: [82.41, 82.41, 98.00, 110.00],
+    leadType: 'sawtooth'
+  },
+  {
+    id: 'fela-itt',
+    category: 'fela',
+    title: 'ITT · International Thief Thief',
+    artist: 'Fela Shrine · Relentless Rhythm',
+    bpm: 115,
+    style: 'fela-shrine',
+    scale: [277.18, 329.63, 369.99, 415.30, 493.88, 554.37],
+    bass: [69.30, 82.41, 69.30, 92.50],
+    leadType: 'sawtooth'
   }
 ]);
 
@@ -102,7 +211,7 @@ export function createRadio() {
     audioEl.addEventListener('error', () => {
       if (!playing) return;
       usingLiveStream = false;
-      streamStatus = 'Offline Synth Fallback';
+      streamStatus = 'Shrine Groove Engine';
       ensureCtx();
     });
   }
@@ -128,13 +237,13 @@ export function createRadio() {
         audioEl.src = song.streamUrl;
         audioEl.volume = volume;
         streamStatus = 'Connecting live FM...';
-        usingLiveStream = true; // Suppress synth while live stream connects
+        usingLiveStream = true;
         const p = audioEl.play();
         if (p && typeof p.catch === 'function') {
           p.catch(() => {
             if (!playing) return;
             usingLiveStream = false;
-            streamStatus = 'Offline Synth Fallback';
+            streamStatus = 'Shrine Groove Engine';
             ensureCtx();
           });
         }
@@ -143,7 +252,10 @@ export function createRadio() {
         usingLiveStream = false;
       }
     }
-    streamStatus = 'Offline Synth Fallback';
+    if (audioEl) {
+      try { audioEl.pause(); } catch { /* ignore */ }
+    }
+    streamStatus = song.category === 'fela' ? '🎷 Fela Shrine Long-Track' : 'Afrobeats Groove';
     ensureCtx();
   }
 
@@ -171,7 +283,7 @@ export function createRadio() {
       osc.frequency.exponentialRampToValueAtTime(Math.max(28, freq * pitchDrop), now + dur);
     }
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(gainPeak * volume, now + 0.014);
+    g.gain.linearRampToValueAtTime(gainPeak * volume, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(g);
     g.connect(c.destination);
@@ -231,7 +343,6 @@ export function createRadio() {
   }
 
   function update(dt) {
-    // Only synthesize fallback groove when playing AND live FM stream is unavailable
     if (!playing || usingLiveStream || dt <= 0) return;
     const song = AFROBEATS_SONGS[songIndex];
     if (!song) return;
@@ -242,10 +353,37 @@ export function createRadio() {
     stepAccum -= sixteenth;
 
     const s = stepIndex % 16;
-    const bar = (stepIndex >> 4) % 4;
+    const bar = (stepIndex >> 4) % 8;
     stepIndex++;
 
     const rootBass = song.bass[bar % song.bass.length];
+    if (song.style === 'fela-shrine') {
+      // Tony Allen Afrobeat kick + off-beat funky bass + brass stabs + shekere clave
+      if (s === 0 || s === 6 || s === 10 || s === 14) {
+        playTone(rootBass * 1.65, 0.16, 'sine', 0.13, 0.48);
+      }
+      if (s === 4 || s === 12) {
+        playTone(rootBass * 2.0, 0.14, 'triangle', 0.08);
+      }
+      if (s === 0 || s === 3 || s === 6 || s === 10 || s === 12) {
+        playTone(740 + (s % 3) * 90, 0.038, 'triangle', 0.036, 0.52);
+      }
+      // Hypnotic Fela brass horn call-and-response across 8-bar long-track cycle
+      const hornPhase = bar >= 2 && (s === 0 || s === 3 || s === 6 || s === 8 || s === 11 || s === 14);
+      if (hornPhase) {
+        const noteIdx = (s + bar * 2) % song.scale.length;
+        const f = song.scale[noteIdx];
+        playTone(f, 0.22, 'sawtooth', 0.036);
+        playTone(f * 0.5, 0.24, 'triangle', 0.042);
+      }
+      // Warm Rhodes organ chop on offbeats
+      if (s === 2 || s === 6 || s === 10 || s === 14) {
+        const chord = song.scale[(bar * 2) % song.scale.length] * 0.5;
+        playTone(chord, 0.16, 'sine', 0.045);
+      }
+      return;
+    }
+
     if (s === 0 || s === 6 || s === 10 || s === 14) {
       playTone(rootBass * 1.75, 0.17, 'sine', 0.12, 0.48);
     }

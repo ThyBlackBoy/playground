@@ -4,13 +4,7 @@
 // and enforces ACESFilmicToneMapping + SRGBColorSpace so golden hour never washes out.
 
 import * as THREE from 'three';
-import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { createPonlaiPipeline } from './ponlai-pipeline.mjs';
-
-// Enable three-mesh-bvh spatial acceleration globally for all raycasts & 3D mesh collision
-THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
-THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
-THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 export const PALETTE = Object.freeze({
   skyZenith: 0x3f8fd0,
