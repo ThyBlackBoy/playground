@@ -113,12 +113,28 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
   const group = new THREE.Group();
   scene.add(group);
 
+  const texLoader = new THREE.TextureLoader();
+  const grassDiff = texLoader.load(new URL('../assets/textures/grass_diff.jpg', import.meta.url).href);
+  grassDiff.wrapS = THREE.RepeatWrapping;
+  grassDiff.wrapT = THREE.RepeatWrapping;
+  grassDiff.repeat.set(14, 14);
+  grassDiff.colorSpace = THREE.SRGBColorSpace;
+  grassDiff.anisotropy = 4;
+
+  const grassNor = texLoader.load(new URL('../assets/textures/grass_nor.jpg', import.meta.url).href);
+  grassNor.wrapS = THREE.RepeatWrapping;
+  grassNor.wrapT = THREE.RepeatWrapping;
+  grassNor.repeat.set(14, 14);
+
   const terrainMat = createToonRimMaterial('terrain', {
     color: 0xffffff,
     vertexColors: true,
     rimAlpha: 0.35,
+    map: grassDiff,
     groundDetail: true
   });
+  terrainMat.normalMap = grassNor;
+  terrainMat.normalScale = new THREE.Vector2(0.75, 0.75);
   const trunkMat = createToonRimMaterial('trunk', {
     color: PALETTE.earthWet,
     rimAlpha: 0.55

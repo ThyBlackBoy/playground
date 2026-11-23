@@ -131,8 +131,24 @@ export function createBridges({ scene, terrain }) {
   const steelMat = getCachedToonMaterial('roofZinc', { color: 0xd8dee6 });
   const goldMat = getCachedToonMaterial('danfoYellow', { color: PALETTE.goldAccent });
 
-  const roadMat = new THREE.MeshLambertMaterial({ map: getLagosBridgeRoadTexture() });
-  const bwMat = new THREE.MeshLambertMaterial({ map: getBlackWhiteBarrierTexture() });
+  const texLoader = new THREE.TextureLoader();
+  const asphaltNor = texLoader.load(new URL('../assets/textures/asphalt_nor.jpg', import.meta.url).href);
+  asphaltNor.wrapS = THREE.RepeatWrapping;
+  asphaltNor.wrapT = THREE.RepeatWrapping;
+  asphaltNor.repeat.set(2, 6);
+
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: getLagosBridgeRoadTexture(),
+    normalMap: asphaltNor,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.78,
+    metalness: 0.06
+  });
+  const bwMat = new THREE.MeshStandardMaterial({
+    map: getBlackWhiteBarrierTexture(),
+    roughness: 0.85,
+    metalness: 0.04
+  });
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd26a });
   const pylonLedGold = new THREE.MeshBasicMaterial({ color: 0xffc845 });
   const pylonLedGreen = new THREE.MeshBasicMaterial({ color: 0x10b981 });

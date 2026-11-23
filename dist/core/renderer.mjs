@@ -323,6 +323,37 @@ export function createRenderer({ canvas }) {
   scene.background = new THREE.Color(PALETTE.skyHorizon);
   scene.fog = new THREE.FogExp2(PALETTE.skyHazeBand, 0.00115);
 
+  // Real Sky & Golden-Hour Sun PMREM Environment Reflection Map (lights all PBR .glb cars, glass & buildings!)
+  let envRT = null;
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(40, 24, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `varying vec3 vD; void main(){
+          float h = clamp(vD.y, -1.0, 1.0);
+          vec3 zenith = vec3(0.24, 0.56, 0.88);
+          vec3 horizon = vec3(0.98, 0.86, 0.68);
+          vec3 ground = vec3(0.42, 0.30, 0.19);
+          vec3 col = h >= 0.0 ? mix(horizon, zenith, pow(h, 0.55)) : mix(horizon * 0.72, ground, clamp(-h * 2.2, 0.0, 1.0));
+          float sun = pow(max(dot(vD, normalize(vec3(0.45, 0.32, 0.83))), 0.0), 32.0);
+          col += vec3(2.2, 1.85, 1.25) * sun;
+          gl_FragColor = vec4(col, 1.0);
+        }`
+      })
+    );
+    envScene.add(skyDome);
+    envRT = pmrem.fromScene(envScene, 0.02);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.88;
+    skyDome.geometry.dispose();
+    skyDome.material.dispose();
+    pmrem.dispose();
+  } catch { /* fallback cleanly on software GPUs */ }
+
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 4200);
   const pipeline = createPonlaiPipeline({
     renderer,
