@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { N8AOPass } from 'n8ao';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -111,16 +111,14 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     const renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    // Pass 2: Ground Truth Ambient Occlusion (enabled on High preset)
-    gtaoPass = new GTAOPass(scene, camera, width, height);
-    gtaoPass.output = GTAOPass.OUTPUT.Default;
-    gtaoPass.updateGtaoMaterial({
-      radius: 0.48,
-      distanceExponent: 1.75,
-      thickness: 1.25,
-      scale: 1.0,
-      samples: 10
-    });
+    // Pass 2: N8AO (Ultra-fast Screen-Space Contact Shadows — enabled on High preset!)
+    gtaoPass = new N8AOPass(scene, camera, width, height);
+    gtaoPass.configuration.aoRadius = 1.8;
+    gtaoPass.configuration.distanceFalloff = 1.0;
+    gtaoPass.configuration.intensity = 2.2;
+    gtaoPass.configuration.aoSamples = 8;
+    gtaoPass.configuration.denoiseSamples = 4;
+    gtaoPass.configuration.halfRes = true;
     gtaoPass.enabled = false;
     composer.addPass(gtaoPass);
 
@@ -151,14 +149,20 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
       if (bloomPass) bloomPass.enabled = false;
     } else if (id === 'high') {
       enabled = true;
-      if (gtaoPass) gtaoPass.enabled = true;
+      if (gtaoPass) {
+        gtaoPass.enabled = true;
+        gtaoPass.configuration.halfRes = true;
+        gtaoPass.configuration.aoSamples = 10;
+        gtaoPass.configuration.denoiseSamples = 4;
+        gtaoPass.configuration.intensity = 2.4;
+      }
       if (bloomPass) {
         bloomPass.enabled = true;
         bloomPass.strength = 0.28;
       }
       dynScale = 1.0;
     } else {
-      // Medium (Balanced — ideal for HP EliteBook Intel UHD 620!)
+      // Medium (Balanced — Ponlai Bloom + Sun Shafts + Filmic LUT + Dynamic Res on Intel UHD 620!)
       enabled = true;
       if (gtaoPass) gtaoPass.enabled = false;
       if (bloomPass) {

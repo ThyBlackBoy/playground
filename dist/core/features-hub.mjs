@@ -182,6 +182,7 @@ export function createFeaturesHub({
     skyRings,
     aerial,
     multiplayer,
+    quality,
     miniGames: {
       games: miniGames.games,
       get activeGame() { return miniGames.activeGame; },

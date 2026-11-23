@@ -30,6 +30,7 @@ export function createNaijaPhone({
   aerial,
   multiplayer,
   miniGames,
+  quality,
   getCurrentGps,
   onTeleportBookmark,
   onStartRings,
@@ -167,6 +168,24 @@ export function createNaijaPhone({
       renderBody();
     });
     screenEl.appendChild(miniRadio);
+
+    if (quality) {
+      const qRow = document.createElement('div');
+      qRow.className = 'np-row';
+      for (const [qid, qlbl] of [['low', 'LOW'], ['medium', 'MED · PBR'], ['high', 'HIGH · N8AO']]) {
+        const qb = document.createElement('button');
+        qb.type = 'button';
+        qb.className = `np-item${quality.id === qid ? ' active' : ''}`;
+        qb.style.flex = '1'; qb.style.justifyContent = 'center'; qb.style.padding = '5px 4px'; qb.style.fontSize = '9.5px';
+        qb.textContent = qlbl;
+        qb.addEventListener('click', () => {
+          quality.set(qid);
+          renderBody();
+        });
+        qRow.appendChild(qb);
+      }
+      screenEl.appendChild(qRow);
+    }
   }
 
   function renderProfile() {

@@ -93,7 +93,65 @@ export function appendBuildingRoofDetails({
   return false;
 }
 
-/** Builds park/landcover-weighted instanced trees & coconut palms for a live tile (2 draw calls). */
+/** ez-tree inspired branching trunk & multi-frond palm / layered canopy builder (0 extra draw calls). */
+function buildOrganicTreeGeos(isPalm) {
+  const trunkParts = [];
+  const canopyParts = [];
+  if (isPalm) {
+    // Curved 3-segment coastal coconut palm trunk
+    for (let s = 0; s < 3; s++) {
+      const seg = new THREE.CylinderGeometry(0.14 + (2 - s) * 0.035, 0.17 + (2 - s) * 0.04, 2.35, 6);
+      seg.rotateZ(0.06 * (s + 1));
+      seg.translate(-0.12 * s * s, 1.15 + s * 2.15, 0);
+      trunkParts.push(seg.index ? seg.toNonIndexed() : seg);
+    }
+    // 7 arching coconut palm fronds radiating from crown
+    for (let f = 0; f < 7; f++) {
+      const a = (f / 7) * Math.PI * 2;
+      const frond = new THREE.ConeGeometry(0.52, 2.9, 4);
+      frond.scale(1.0, 1.0, 0.28);
+      frond.rotateX(Math.PI * 0.5 + 0.38);
+      frond.translate(0, 0, 1.35);
+      frond.rotateY(a);
+      frond.translate(-0.48, 6.55, 0);
+      canopyParts.push(frond.index ? frond.toNonIndexed() : frond);
+    }
+  } else {
+    // Main trunk + 3 organic splayed branches
+    const base = new THREE.CylinderGeometry(0.20, 0.34, 2.8, 6);
+    base.translate(0, 1.4, 0);
+    trunkParts.push(base.index ? base.toNonIndexed() : base);
+    for (let b = 0; b < 3; b++) {
+      const a = (b / 3) * Math.PI * 2 + 0.4;
+      const br = new THREE.CylinderGeometry(0.08, 0.15, 1.85, 5);
+      br.rotateZ(0.52);
+      br.translate(0.45, 2.95, 0);
+      br.rotateY(a);
+      trunkParts.push(br.index ? br.toNonIndexed() : br);
+    }
+    // 4-cluster lush layered tropical foliage crown
+    const crownCfg = [
+      [0, 4.15, 0, 1.85, 1.15],
+      [1.15, 3.55, 0.55, 1.35, 0.92],
+      [-1.05, 3.65, 0.65, 1.30, 0.95],
+      [0.10, 3.50, -1.15, 1.40, 0.90]
+    ];
+    for (const [cx, cy, cz, rx, ry] of crownCfg) {
+      const puff = new THREE.IcosahedronGeometry(rx, 1);
+      puff.scale(1.0, ry / rx, 1.0);
+      puff.translate(cx, cy, cz);
+      canopyParts.push(puff.index ? puff.toNonIndexed() : puff);
+    }
+  }
+  for (const g of trunkParts) if (g.attributes.uv) g.deleteAttribute('uv');
+  for (const g of canopyParts) if (g.attributes.uv) g.deleteAttribute('uv');
+  return {
+    trunkGeo: mergeGeometries(trunkParts, false),
+    canopyGeo: mergeGeometries(canopyParts, false)
+  };
+}
+
+/** Builds park/landcover-weighted instanced branching trees & coconut palms for a live tile (2 draw calls). */
 export function appendTileVegetation({
   tx, ty, layers, bounds, origin, elevation, biome, lagosDist,
   tileColliders, tileCoordToLocal, trunkMat, canopyMat, maxTrees, tileGroup
@@ -101,20 +159,7 @@ export function appendTileVegetation({
   if (maxTrees <= 0) return;
   const rng = mulberry32(hash3(20261121, tx, ty));
   const isPalm = Boolean(lagosDist && lagosDist.palms);
-  const trunkGeo = isPalm
-    ? new THREE.CylinderGeometry(0.14, 0.26, 6.4, 6)
-    : new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
-  trunkGeo.translate(0, isPalm ? 3.2 : 1.45, 0);
-  const canopyGeo = isPalm
-    ? new THREE.ConeGeometry(2.65, 1.35, 7)
-    : new THREE.IcosahedronGeometry(2.15, 1);
-  if (isPalm) {
-    canopyGeo.rotateX(Math.PI);
-    canopyGeo.translate(0, 6.3, 0);
-  } else {
-    canopyGeo.scale(1.25, 0.72, 1.25);
-    canopyGeo.translate(0, 3.4, 0);
-  }
+  const { trunkGeo, canopyGeo } = buildOrganicTreeGeos(isPalm);
 
   const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, maxTrees);
   const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, maxTrees);
