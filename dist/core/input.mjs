@@ -50,7 +50,8 @@ export function createInput({ target = window, canvas = null } = {}) {
             - (pressed.has('KeyA') || pressed.has('ArrowLeft') ? 1 : 0);
     state.forward = Math.abs(f) > 0.01 ? f : virtForward;
     state.right = Math.abs(r) > 0.01 ? r : virtRight;
-    state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight') || virtBoost || Math.hypot(virtForward, virtRight) > 0.72;
+    // Calibrated: thumbstick alone controls proportional cruise speed; Shift or holding Rockets engages Supersonic Boost!
+    state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight') || virtBoost;
     state.jump = pressed.has('Space') || virtJump;
     state.descend = pressed.has('KeyC') || pressed.has('ControlLeft') || pressed.has('ControlRight') || virtDescend;
     state.timeScrubDir = (pressed.has('BracketRight') ? 1 : 0) - (pressed.has('BracketLeft') ? 1 : 0);

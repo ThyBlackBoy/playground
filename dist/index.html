@@ -79,6 +79,18 @@
       font-size: 11px; color: var(--muted); pointer-events: none; z-index: 5;
     }
 
+    /* Clean, uncluttered mobile landscape HUD — hides bulky desktop text overlays so 3D Nigeria fills the screen! */
+    @media (max-height: 520px) {
+      #budgetHud, #controlsHint, #aerialHud { display: none !important; }
+      #viewBadge { top: 6px; right: 6px; padding: 4px 8px; font-size: 10px; }
+      #waypointHud { top: 32px; right: 6px; padding: 3px 7px; font-size: 9.5px; }
+      #interactToast {
+        bottom: auto; top: 44px; padding: 4px 10px; font-size: 10.5px;
+        max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      #interactPrompt { bottom: 42px; padding: 5px 11px; font-size: 10.5px; }
+    }
+
     /* Full-Nigeria 3D Globe & Apple-Maps Overview Map */
     #mapOverlay {
       position: fixed; inset: 0; z-index: 20; display: block;

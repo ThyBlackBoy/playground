@@ -48,55 +48,20 @@ export const AFROBEATS_SONGS = Object.freeze([
     artist: 'Live Nigeria · Afro-Gospel Praise',
     streamUrl: 'https://a10.asurahosting.com:7120/radio.mp3'
   },
-  // --- Official Fela Kuti Full-Length Real Tracks (Verified Fela Kuti Official Channel) ---
+  // --- Fela Kuti & Afrobeat Shrine (Direct Native HTML5 Audio — Plays Instantly on Mobile & PC, ZERO YouTube Popup!) ---
   {
-    id: 'fela-water-no-get-enemy',
+    id: 'fela-shrine-special',
     category: 'fela',
-    title: 'Water No Get Enemy (Full Track)',
-    artist: 'Fela Kuti · Official Full Release',
-    youtubeId: 'kisTH3SFegc'
+    title: 'Fela Kuti · Shrine Special (Full MP3)',
+    artist: 'Fela Kuti · Native Audio (Background Play)',
+    streamUrl: 'https://archive.org/download/PanAfricanHourFelaKutiRadioDocumentaryPt.2/fela2.mp3'
   },
   {
-    id: 'fela-zombie',
+    id: 'fela-afrobeat-mix',
     category: 'fela',
-    title: 'Zombie (Full Track)',
-    artist: 'Fela Kuti · Official Full Release',
-    youtubeId: 'qk3U9Pqy9R0'
-  },
-  {
-    id: 'fela-gentleman',
-    category: 'fela',
-    title: 'Gentleman (Full LP Track)',
-    artist: 'Fela Kuti · Official Full Release',
-    youtubeId: 'amW0M3_xeyE'
-  },
-  {
-    id: 'fela-expensive-shit',
-    category: 'fela',
-    title: 'Expensive Shit (Full Track)',
-    artist: 'Fela Kuti · Official Full Release',
-    youtubeId: '0cpkCP29Dhg'
-  },
-  {
-    id: 'fela-sorrow-tears-blood',
-    category: 'fela',
-    title: 'Sorrow, Tears & Blood (Extended)',
-    artist: 'Fela Kuti · Original Extended Version',
-    youtubeId: 'tj1wpNuQRaM'
-  },
-  {
-    id: 'fela-shakara',
-    category: 'fela',
-    title: 'Shakara (Official Audio)',
-    artist: 'Fela Kuti · Official Release',
-    youtubeId: '0cS4iF1Eggc'
-  },
-  {
-    id: 'fela-itt',
-    category: 'fela',
-    title: 'International Thief Thief (I.T.T.)',
-    artist: 'Fela Kuti · Official Full Release',
-    youtubeId: 'jptR_YwCs3o'
+    title: 'Lagos Afrobeat Shrine Mix (Full MP3)',
+    artist: 'Classic Fela & Afrobeat · Native Audio',
+    streamUrl: 'https://archive.org/download/AfrobeatMix/AfrobeatMix.mp3'
   },
   {
     id: 'fela-afrojazz-live',
@@ -104,6 +69,27 @@ export const AFROBEATS_SONGS = Object.freeze([
     title: 'Afrobeat & Jazz Live 24/7 FM',
     artist: 'Live Classic Afrobeat Radio Stream',
     streamUrl: 'https://radio.nitro-server.uk/listen/frobeatsazzadio/radio.mp3'
+  },
+  {
+    id: 'fela-afrobeat-intl',
+    category: 'fela',
+    title: 'Afrobeat International Shrine Radio',
+    artist: '24/7 Non-Stop Afrobeat & Lagos Horns',
+    streamUrl: 'https://listen.radioking.com/radio/397789/stream/449770'
+  },
+  {
+    id: 'fela-afrobeat-n1',
+    category: 'fela',
+    title: 'Afrobeat N1 FM Lagos',
+    artist: 'Live Classic & Modern Afrobeat',
+    streamUrl: 'https://streamer.radio.co/s919e54210/listen'
+  },
+  {
+    id: 'fela-world-afrobeats',
+    category: 'fela',
+    title: 'World Music Afrobeats 24/7',
+    artist: 'Continuous Afrobeat & Highlife',
+    streamUrl: 'https://streaming.exclusive.radio/er/afrobeats/icecast.audio'
   }
 ]);
 
@@ -119,75 +105,15 @@ export function createRadio() {
     audioEl.preload = 'none';
     audioEl.volume = volume;
     audioEl.addEventListener('playing', () => { streamStatus = 'LIVE ON AIR'; });
-    audioEl.addEventListener('waiting', () => { if (playing) streamStatus = 'Buffering live FM...'; });
-    audioEl.addEventListener('error', () => { if (playing) streamStatus = 'Stream unavailable — try next station'; });
+    audioEl.addEventListener('waiting', () => { if (playing) streamStatus = 'Buffering audio...'; });
+    audioEl.addEventListener('error', () => { if (playing) streamStatus = 'Stream unavailable — try next track'; });
   }
 
-  // Persistent official YouTube audio player host (in-viewport on BOTH PC & mobile landscape so iOS/Android never block or suspend Fela audio!)
-  let ytHost = null;
-  let ytIframe = null;
-  let ytMini = false;
-  let ytDocked = false;
-  if (typeof document !== 'undefined') {
-    ytHost = document.createElement('div');
-    ytHost.id = 'gwnFelaPlayerHost';
-    ytHost.style.cssText = 'position:fixed;top:12px;left:12px;width:236px;height:158px;z-index:25;border-radius:12px;overflow:hidden;border:2px solid #f2b705;box-shadow:0 8px 24px rgba(0,0,0,0.6);background:#000;pointer-events:none;opacity:0;transform:scale(0.01);transform-origin:top left;transition:opacity .18s ease;';
-    const ytBar = document.createElement('div');
-    ytBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:#101418;color:#f2b705;font:800 10px/1 ui-sans-serif,system-ui,sans-serif;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.12);';
-    ytBar.innerHTML = '<span>🎷 Fela Kuti · Tap ▶ if paused</span>';
-    const minBtn = document.createElement('button');
-    minBtn.type = 'button';
-    minBtn.textContent = '— Hide';
-    minBtn.style.cssText = 'background:rgba(242,183,5,.2);color:#fff;border:1px solid rgba(242,183,5,.5);border-radius:6px;padding:2px 6px;font:800 9.5px ui-sans-serif,system-ui,sans-serif;cursor:pointer;';
-    minBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      ytMini = true;
-      applyYouTubeLayout();
-    });
-    ytBar.appendChild(minBtn);
-    ytIframe = document.createElement('iframe');
-    ytIframe.style.cssText = 'width:100%;height:132px;border:0;display:block;';
-    ytIframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-    ytIframe.setAttribute('allowfullscreen', '');
-    ytIframe.referrerPolicy = 'strict-origin-when-cross-origin';
-    ytHost.appendChild(ytBar);
-    ytHost.appendChild(ytIframe);
-    document.body.appendChild(ytHost);
+  function setYouTubeDockVisible() {
+    // All stations & Fela Shrine tracks now play natively via HTML5 Audio (no YouTube popup!)
   }
 
-  function applyYouTubeLayout() {
-    if (!ytHost) return;
-    const song = AFROBEATS_SONGS[songIndex];
-    const hasYt = Boolean(playing && song && song.youtubeId);
-    if (!hasYt) {
-      ytHost.style.opacity = '0';
-      ytHost.style.pointerEvents = 'none';
-      ytHost.style.transform = 'scale(0.01)';
-      return;
-    }
-    if (ytDocked && !ytMini) {
-      // Clearly visible inside the viewport on BOTH PC and mobile landscape so user can tap ▶ if mobile blocks autoplay!
-      ytHost.style.opacity = '1';
-      ytHost.style.pointerEvents = 'auto';
-      ytHost.style.transform = 'scale(1)';
-    } else {
-      // Keep 1% scale INSIDE viewport (never off-screen or display:none) so mobile Safari/Chrome keep playing Fela audio in the background!
-      ytHost.style.opacity = '0.01';
-      ytHost.style.pointerEvents = 'none';
-      ytHost.style.transform = 'scale(0.02)';
-    }
-  }
-
-  function setYouTubeDockVisible(show) {
-    ytDocked = Boolean(show);
-    if (show) ytMini = false;
-    applyYouTubeLayout();
-  }
-
-  function stopYouTube() {
-    if (ytIframe) ytIframe.src = 'about:blank';
-    setYouTubeDockVisible(false);
-  }
+  function stopYouTube() {}
 
   function stopLiveAudio() {
     if (audioEl) {
@@ -203,26 +129,15 @@ export function createRadio() {
     const song = AFROBEATS_SONGS[songIndex];
     if (!song) return;
 
-    if (song.youtubeId) {
-      stopLiveAudio();
-      if (ytIframe) {
-        ytIframe.src = `https://www.youtube.com/embed/${song.youtubeId}?autoplay=1&rel=0&playsinline=1&enablejsapi=1`;
-      }
-      streamStatus = '🎷 Official Fela Kuti Playing';
-      setYouTubeDockVisible(true);
-      return;
-    }
-
-    stopYouTube();
     if (audioEl && song.streamUrl) {
       try {
         audioEl.pause();
         audioEl.src = song.streamUrl;
         audioEl.volume = volume;
-        streamStatus = 'Connecting live FM...';
+        streamStatus = song.category === 'fela' ? '🎷 Loading Fela & Afrobeat...' : 'Connecting live FM...';
         const p = audioEl.play();
         if (p && typeof p.catch === 'function') {
-          p.catch(() => { if (playing) streamStatus = 'Tap Play to start live FM'; });
+          p.catch(() => { if (playing) streamStatus = 'Tap Play to start audio'; });
         }
       } catch {
         streamStatus = 'Stream error';

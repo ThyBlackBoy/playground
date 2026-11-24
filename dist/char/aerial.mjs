@@ -451,11 +451,14 @@ export function createAerialController({ scene, loco, terrain }) {
       state.airCraftName = airVehicles.currentMode.name;
 
       const maxFlightSpd = (state.boosting ? gear.boostSpd : gear.cruiseSpd) + state.diveMomentum;
+      // Smooth non-linear analog curve: gentle stick push = slow precise glide, further push = faster cruise, hold Rockets = Supersonic Boost!
+      const fwdMag = Math.abs(forward);
+      const analogCurve = Math.pow(fwdMag, 1.35);
       const targetFwdSpd = forward > 0.05
-        ? maxFlightSpd * forward
+        ? maxFlightSpd * analogCurve
         : forward < -0.05
-          ? -14.0
-          : state.boosting ? gear.boostSpd * 0.92 : (airVehicles.isInAircraft ? gear.cruiseSpd * 0.65 : 0.0);
+          ? -14.0 * analogCurve
+          : state.boosting ? gear.boostSpd * 0.85 : (airVehicles.isInAircraft ? gear.cruiseSpd * 0.45 : 0.0);
 
       // Vertical climb/dive from Space/Hold-Fly (climb), C/Ctrl (dive), or deliberate steep camera pitch;
       // deadzone around default chase camera tilt keeps level flight rock-steady during Supersonic Boost!

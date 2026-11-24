@@ -35,6 +35,23 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
     #ccBtnFly{right:0;top:0}
     #ccBtnHop{left:40px;bottom:0}
     #ccBtnChute{right:0;bottom:0}
+    @media (max-height: 520px) {
+      #ccCompassWrap{top:6px;gap:2px}
+      .cc-compass{padding:2px 10px;font-size:9.5px;gap:8px}
+      .cc-deg{font-size:8.5px;padding:1px 5px}
+      .cc-telem{padding:2px 9px;font-size:9.5px;gap:6px}
+      #ccStickBase{left:14px;bottom:14px;width:96px;height:96px}
+      #ccStickNub{width:38px;height:38px}
+      #ccModePill{bottom:10px;padding:4px 10px;font-size:10px}
+      .cc-actions{right:12px;bottom:12px;width:152px;height:126px}
+      .cc-act{width:46px;height:46px;font-size:14px}
+      .cc-act span{font-size:7.5px}
+      #ccBtnRockets{left:0;top:20px}
+      #ccBtnWing{left:54px;top:30px}
+      #ccBtnFly{right:0;top:0}
+      #ccBtnHop{left:34px;bottom:0}
+      #ccBtnChute{right:0;bottom:0}
+    }
   `;
   document.head.appendChild(style);
 
