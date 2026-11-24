@@ -16,6 +16,7 @@ const loadGltf = (url) => new Promise((res, rej) => loader.load(url, res, undefi
 
 export const CHARACTER_URL = new URL('player-female.glb', MODEL_BASE).href;
 export const CLIP_URL = new URL('clips.glb', MODEL_BASE).href;
+export const BLENDER_ANIM_URL = new URL('blender/naija_animations.glb', MODEL_BASE).href;
 export const MASK_URL = new URL('player-mask.png', MODEL_BASE).href;
 
 // 8 skin tones and market fabric palette from GAME-DESIGN §5.1
@@ -213,7 +214,11 @@ function buildDerivedClips(baked, targetScene) {
 export function loadRigAssets() {
   if (!cachePromise) {
     cachePromise = (async () => {
-      const [body, clips] = await Promise.all([loadGltf(CHARACTER_URL), loadGltf(CLIP_URL)]);
+      const [body, clips, blenderAnims] = await Promise.all([
+        loadGltf(CHARACTER_URL),
+        loadGltf(CLIP_URL),
+        loadGltf(BLENDER_ANIM_URL).catch(() => null)
+      ]);
       const retarget = buildRetargeter(clips.scene, body.scene);
       const baked = {};
       for (const name of ['Idle', 'Walk', 'Run']) {
@@ -221,6 +226,20 @@ export function loadRigAssets() {
         if (src) baked[name] = retarget(src, name, { fps: 30 });
       }
       buildDerivedClips(baked, body.scene);
+      // Override aerial, dance & emote clips with Blender 5.3 30fps Bezier-baked skeletal tracks!
+      if (blenderAnims && Array.isArray(blenderAnims.animations)) {
+        for (const bClip of blenderAnims.animations) {
+          if (!bClip || !bClip.name) continue;
+          const cleanName = bClip.name.split('|').pop().trim();
+          if (['Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote'].includes(cleanName)) {
+            const c = bClip.clone();
+            c.name = cleanName;
+            // Filter to rotation tracks only so root/hip height never fights locomotion ground IK!
+            c.tracks = c.tracks.filter((tr) => tr.name.endsWith('.quaternion'));
+            if (c.tracks.length > 0) baked[cleanName] = c;
+          }
+        }
+      }
       body.scene.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(body.scene);
       return { body, clips: baked, height: box.max.y - box.min.y };
