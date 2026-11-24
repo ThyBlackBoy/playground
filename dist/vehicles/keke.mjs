@@ -6,17 +6,18 @@
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 import { createVehicle } from './vehicle.mjs';
+import { upgradeVehicleWithGlb } from '../world/glb-assets.mjs';
 
 export function createKeke({ scene, terrain, colliders = [], spawn, id = 'keke-1' }) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
 
-  const paintMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
-  const canopyMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.45 });
-  const seatMat = createToonRimMaterial('propTable', { color: PALETTE.earthWet, rimAlpha: 0.5 });
-  const glassMat = createToonRimMaterial('vehGlass', { color: 0x385967, rimAlpha: 0.35 });
-  const trimMat = createToonRimMaterial('rock', { color: PALETTE.concrete, rimAlpha: 0.45 });
+  const paintMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
+  const canopyMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.045 });
+  const seatMat = createToonRimMaterial('propTable', { color: PALETTE.earthWet, rimAlpha: 0.05 });
+  const glassMat = createToonRimMaterial('vehGlass', { color: 0x385967, rimAlpha: 0.035 });
+  const trimMat = createToonRimMaterial('rock', { color: PALETTE.concrete, rimAlpha: 0.045 });
 
   const addBox = (w, h, l, mat, x, y, z, rx = 0) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat);
@@ -47,6 +48,9 @@ export function createKeke({ scene, terrain, colliders = [], spawn, id = 'keke-1
   addBox(0.72, 0.05, 0.05, trimMat, 0, 1.12, 0.62);
   addBox(0.56, 0.14, 0.42, seatMat, 0, 0.56, 0.25);
   addBox(1.14, 0.16, 0.48, seatMat, 0, 0.58, -0.58);
+
+  // Swap placeholder boxes for our custom Blender-sculpted PBR Nigerian Keke Napep!
+  upgradeVehicleWithGlb(body, '../blender/naija_keke.glb', { targetLength: 2.55 });
 
   // 3 spinning wheels (1 front steerable, 2 rear drive)
   const wheelGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.16, 16).rotateZ(Math.PI * 0.5);

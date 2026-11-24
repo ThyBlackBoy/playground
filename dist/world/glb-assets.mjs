@@ -108,11 +108,13 @@ export function createGlbWorldDressings({ scene, terrain }) {
     if (canonicalHidden) return;
     const treeFile = isCoastal ? 'palm.glb' : 'tree.glb';
 
-    // Real artist-sculpted buildings (balcony houses, column residences, Nigerian shops)
-    spawnAt('building_balcony.glb', cx - 22, cz - 18, 0.35, { targetHeight: 8.5 });
+    // Real artist-sculpted buildings + custom Blender-built Nigerian Duplex Compound (with terracotta roof, gate & blue GeePee tank!)
+    spawnAt('../blender/naija_duplex.glb', cx - 22, cz - 20, 0.32, { targetHeight: 9.2 });
     spawnAt('building_columns.glb', cx + 24, cz - 20, -0.4, { targetHeight: 8.2 });
     spawnAt('building_shop.glb', cx - 18, cz + 22, Math.PI * 0.65, { targetHeight: 5.4 });
-    spawnAt('building_balcony.glb', cx + 26, cz + 18, -Math.PI * 0.75, { targetHeight: 7.8 });
+    spawnAt('../blender/naija_duplex.glb', cx + 28, cz + 18, -Math.PI * 0.72, { targetHeight: 8.6 });
+    spawnAt('../blender/naija_palm.glb', cx - 13, cz - 14, 0.5, { targetHeight: 8.8 });
+    spawnAt('../blender/naija_palm.glb', cx + 15, cz - 14, -0.8, { targetHeight: 9.2 });
 
     // Real artist-sculpted Lagos vehicles parked cleanly along the street
     spawnAt('taxi.glb', cx - 10, cz + 11, 0.85, { targetLength: 4.2 });

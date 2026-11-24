@@ -13,10 +13,10 @@ export function createDanfo({ scene, terrain, colliders = [], spawn, id = 'danfo
   const body = new THREE.Group();
   root.add(body);
 
-  const paintMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
-  const stripeMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.45 });
-  const glassMat = createToonRimMaterial('vehGlass', { color: 0x385967, rimAlpha: 0.35 });
-  const trimMat = createToonRimMaterial('rock', { color: PALETTE.concrete, rimAlpha: 0.45 });
+  const paintMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
+  const stripeMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.045 });
+  const glassMat = createToonRimMaterial('vehGlass', { color: 0x385967, rimAlpha: 0.035 });
+  const trimMat = createToonRimMaterial('rock', { color: PALETTE.concrete, rimAlpha: 0.045 });
 
   const addBox = (w, h, l, mat, x, y, z, rx = 0) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat);
@@ -45,8 +45,8 @@ export function createDanfo({ scene, terrain, colliders = [], spawn, id = 'danfo
   addBox(1.94, 0.20, 0.24, stripeMat, 0, 0.38, -2.22);
   addBox(0.95, 0.18, 0.08, trimMat, 0, 2.08, 1.82);
 
-  // Swap placeholder boxes for real artist-sculpted CC0 danfo.glb painted in Lagos Danfo Yellow!
-  upgradeVehicleWithGlb(body, 'danfo.glb', { targetLength: 4.5, tintHex: PALETTE.goldAccent });
+  // Swap placeholder boxes for our custom Blender-sculpted PBR Lagos Danfo (with dual black stripes & roof rack)!
+  upgradeVehicleWithGlb(body, '../blender/naija_danfo.glb', { targetLength: 4.6 });
 
   // 4 spinning wheels (front 2 steer)
   const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.24, 16).rotateZ(Math.PI * 0.5);
