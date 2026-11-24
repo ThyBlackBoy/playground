@@ -69,8 +69,8 @@ export function createStudioAvatarController({ loco, aerial, onToast }) {
     const clips = gltf.animations || [];
     for (const clip of clips) {
       const n = clip.name.toLowerCase();
+      if (n.includes('tpose') || n.includes('t-pose')) continue;
       const act = mixer.clipAction(clip);
-      act.play();
       if (n.includes('idle')) actions.idle = act;
       else if (n.includes('run')) actions.run = act;
       else if (n.includes('walk')) actions.walk = act;
@@ -78,6 +78,10 @@ export function createStudioAvatarController({ loco, aerial, onToast }) {
     }
     if (!actions.walk) actions.walk = actions.idle;
     if (!actions.run) actions.run = actions.walk || actions.idle;
+    // Play ONLY the matched mocap clips with clean initial weights (never T-pose!)
+    if (actions.idle) { actions.idle.play(); actions.idle.setEffectiveWeight(1); }
+    if (actions.walk && actions.walk !== actions.idle) { actions.walk.play(); actions.walk.setEffectiveWeight(0); }
+    if (actions.run && actions.run !== actions.idle && actions.run !== actions.walk) { actions.run.play(); actions.run.setEffectiveWeight(0); }
 
     const entry = { group: wrap, mixer, actions };
     loaded.set(id, entry);
