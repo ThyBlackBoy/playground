@@ -520,10 +520,10 @@ export function createNaijaPhone({
 
     const tabRow = document.createElement('div');
     tabRow.className = 'np-row';
-    for (const [tid, tlbl] of [['live', '📻 Live Naija FM'], ['fela', '🎷 Fela Shrine']]) {
+    for (const [tid, tlbl] of [['live', '📻 Naija FM'], ['afrobeats', '🔥 Afrobeats'], ['fela', '🎷 Fela Shrine']]) {
       const tb = document.createElement('button');
       tb.className = `np-item${activeRadioTab === tid ? ' active' : ''}`;
-      tb.style.flex = '1'; tb.style.justifyContent = 'center'; tb.style.padding = '6px';
+      tb.style.flex = '1'; tb.style.justifyContent = 'center'; tb.style.padding = '5px 3px'; tb.style.fontSize = '10px';
       tb.textContent = tlbl;
       tb.addEventListener('click', () => { activeRadioTab = tid; renderBody(); });
       tabRow.appendChild(tb);
@@ -534,7 +534,8 @@ export function createNaijaPhone({
     for (const s of filtered) {
       const b = document.createElement('button');
       b.className = `np-item${radio.stationId === s.id ? ' active' : ''}`;
-      b.innerHTML = `<span>${s.category === 'fela' ? '🎷' : '📻'} ${s.title}<span class="np-sub">${s.artist}</span></span><span>${radio.stationId === s.id ? '🔊' : '▶'}</span>`;
+      const icon = s.category === 'fela' ? '🎷' : s.category === 'afrobeats' ? '🔥' : '📻';
+      b.innerHTML = `<span>${icon} ${s.title}<span class="np-sub">${s.artist}</span></span><span>${radio.stationId === s.id ? '🔊' : '▶'}</span>`;
       b.addEventListener('click', () => {
         radio.playSongById(s.id);
         onToast?.(`Tuned: ${s.title}`);
