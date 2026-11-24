@@ -211,6 +211,12 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
 
   btnHop.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (aerial.state.active) {
+      // Mid-air: switch between Hero Flight Suit, Prop Plane, Supersonic Jet, and Chopper!
+      const next = aerial.airVehicles?.cycleAirCraft?.() || aerial.cycleAirCraft?.();
+      if (next) onToast?.(`🛩️ Switched to ${next.name}`);
+      return;
+    }
     if (onToggleVehicle) onToggleVehicle();
     else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
   });
@@ -267,6 +273,7 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
     if (inAir !== lastInAir) {
       lastInAir = inAir;
       telemEl.hidden = !inAir;
+      btnHop.innerHTML = inAir ? '🛩️<span>Craft</span>' : '🚗<span>Ride</span>';
     }
     if (inAir) {
       const kph = Math.round((aerial.state.airspeed || 0) * 3.6);

@@ -123,27 +123,65 @@ export function createRadio() {
     audioEl.addEventListener('error', () => { if (playing) streamStatus = 'Stream unavailable — try next station'; });
   }
 
-  // Persistent official YouTube audio player host (stays alive in background when Phone closes!)
+  // Persistent official YouTube audio player host (in-viewport on BOTH PC & mobile landscape so iOS/Android never block or suspend Fela audio!)
   let ytHost = null;
   let ytIframe = null;
+  let ytMini = false;
+  let ytDocked = false;
   if (typeof document !== 'undefined') {
     ytHost = document.createElement('div');
     ytHost.id = 'gwnFelaPlayerHost';
-    ytHost.style.cssText = 'position:fixed;bottom:-400px;right:16px;width:270px;height:152px;z-index:10;border-radius:12px;overflow:hidden;border:2px solid #f2b705;box-shadow:0 8px 24px rgba(0,0,0,0.5);background:#000;pointer-events:auto;';
+    ytHost.style.cssText = 'position:fixed;top:12px;left:12px;width:236px;height:158px;z-index:25;border-radius:12px;overflow:hidden;border:2px solid #f2b705;box-shadow:0 8px 24px rgba(0,0,0,0.6);background:#000;pointer-events:none;opacity:0;transform:scale(0.01);transform-origin:top left;transition:opacity .18s ease;';
+    const ytBar = document.createElement('div');
+    ytBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:#101418;color:#f2b705;font:800 10px/1 ui-sans-serif,system-ui,sans-serif;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.12);';
+    ytBar.innerHTML = '<span>🎷 Fela Kuti · Tap ▶ if paused</span>';
+    const minBtn = document.createElement('button');
+    minBtn.type = 'button';
+    minBtn.textContent = '— Hide';
+    minBtn.style.cssText = 'background:rgba(242,183,5,.2);color:#fff;border:1px solid rgba(242,183,5,.5);border-radius:6px;padding:2px 6px;font:800 9.5px ui-sans-serif,system-ui,sans-serif;cursor:pointer;';
+    minBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ytMini = true;
+      applyYouTubeLayout();
+    });
+    ytBar.appendChild(minBtn);
     ytIframe = document.createElement('iframe');
-    ytIframe.style.cssText = 'width:100%;height:100%;border:0;';
+    ytIframe.style.cssText = 'width:100%;height:132px;border:0;display:block;';
     ytIframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    ytIframe.setAttribute('allowfullscreen', '');
     ytIframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    ytHost.appendChild(ytBar);
     ytHost.appendChild(ytIframe);
     document.body.appendChild(ytHost);
   }
 
-  function setYouTubeDockVisible(show) {
+  function applyYouTubeLayout() {
     if (!ytHost) return;
     const song = AFROBEATS_SONGS[songIndex];
     const hasYt = Boolean(playing && song && song.youtubeId);
-    // Keep mounted in DOM offscreen when closed so real Fela audio plays continuously in-game!
-    ytHost.style.bottom = (show && hasYt) ? '586px' : '-400px';
+    if (!hasYt) {
+      ytHost.style.opacity = '0';
+      ytHost.style.pointerEvents = 'none';
+      ytHost.style.transform = 'scale(0.01)';
+      return;
+    }
+    if (ytDocked && !ytMini) {
+      // Clearly visible inside the viewport on BOTH PC and mobile landscape so user can tap ▶ if mobile blocks autoplay!
+      ytHost.style.opacity = '1';
+      ytHost.style.pointerEvents = 'auto';
+      ytHost.style.transform = 'scale(1)';
+    } else {
+      // Keep 1% scale INSIDE viewport (never off-screen or display:none) so mobile Safari/Chrome keep playing Fela audio in the background!
+      ytHost.style.opacity = '0.01';
+      ytHost.style.pointerEvents = 'none';
+      ytHost.style.transform = 'scale(0.02)';
+    }
+  }
+
+  function setYouTubeDockVisible(show) {
+    ytDocked = Boolean(show);
+    if (show) ytMini = false;
+    applyYouTubeLayout();
   }
 
   function stopYouTube() {

@@ -699,6 +699,12 @@ export function createAerialController({ scene, loco, terrain }) {
     startSkyDrop,
     startFlight,
     setAerialMode,
+    exitFlight() {
+      if (!state.active) return;
+      finishLanding(terrain.height(loco.root.position.x, loco.root.position.z));
+    },
+    cycleAirCraft: () => airVehicles.cycleAirCraft(),
+    cycleBoostGear: () => airVehicles.cycleBoostGear(),
     setCapeColors(mainHex, trimHex) {
       powerBoost.setCapeColors(mainHex, trimHex);
     },
