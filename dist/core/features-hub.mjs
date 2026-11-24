@@ -46,6 +46,7 @@ import { createCulturePack } from '../world/exp-culture-pack.mjs';
 import { createRpgPack } from '../world/exp-rpg-pack.mjs';
 import { createControlsPack } from '../world/exp-controls-pack.mjs';
 import { createEnvironmentPhysics } from '../world/env-physics.mjs';
+import { createStudioAvatarController } from '../char/studio-avatar.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -108,6 +109,7 @@ export function createFeaturesHub({
   const rpgPack = createRpgPack({ scene, terrain, gameplayPack, aerial, onToast: (msg, d) => hud.showToast(msg, d) });
   const controlsPack = createControlsPack({ aerial, camRig, loco, vehicles, time, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const envPhysics = createEnvironmentPhysics({ scene, terrain, loco, vehicles, getActiveVehicle });
+  const studioAvatar = createStudioAvatarController({ loco, aerial, onToast: (msg) => hud.showToast(msg) });
   const glbDressings = createGlbWorldDressings({ scene, terrain });
   glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
@@ -129,6 +131,7 @@ export function createFeaturesHub({
     atmospherePack,
     rpgPack,
     controlsPack,
+    studioAvatar,
     time,
     getRenderStats: () => ({ ...(debug?.getStats?.() || {}), materialCount: getMaterialCount() }),
     getTileStats: () => liveTiles?.getStats?.() || {},
@@ -237,6 +240,7 @@ export function createFeaturesHub({
     atmospherePack,
     rpgPack,
     controlsPack,
+    studioAvatar,
     time,
     miniGames: {
       games: miniGames.games,
@@ -405,6 +409,7 @@ export function createFeaturesHub({
     rpgPack.update(dt, focusPos, spd, time.state);
     controlsPack.update(dt);
     envPhysics.update(dt, focusPos, time.state);
+    studioAvatar.update(dt);
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;
@@ -464,6 +469,7 @@ export function createFeaturesHub({
     atmospherePack,
     rpgPack,
     controlsPack,
+    studioAvatar,
     time,
     profiler,
     photoMode,

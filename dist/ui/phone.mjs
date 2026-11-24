@@ -42,6 +42,7 @@ export function createNaijaPhone({
   atmospherePack,
   rpgPack,
   controlsPack,
+  studioAvatar,
   time,
   getCurrentGps,
   onTeleportBookmark,
@@ -668,6 +669,24 @@ export function createNaijaPhone({
 
   function renderOutfits() {
     appHeader('👕 Character & Fits', wardrobe.gender === 'male' ? 'Male' : 'Female');
+    if (studioAvatar) {
+      const sTitle = document.createElement('div');
+      sTitle.className = 'np-sub'; sTitle.style.fontWeight = '800';
+      sTitle.textContent = '✨ Studio Mixamo PBR .glb Avatars';
+      screenEl.appendChild(sTitle);
+      for (const av of studioAvatar.avatars) {
+        const isAct = studioAvatar.currentId === av.id;
+        const ab = document.createElement('button');
+        ab.className = `np-item${isAct ? ' active' : ''}`;
+        ab.innerHTML = `<span>${av.label}<span class="np-sub">${av.desc}</span></span><span>${isAct ? 'Active' : 'Use'}</span>`;
+        ab.addEventListener('click', async () => {
+          onEnsureCharacterVisible?.();
+          await studioAvatar.setAvatar(av.id);
+          renderBody();
+        });
+        screenEl.appendChild(ab);
+      }
+    }
     const gRow = document.createElement('div');
     gRow.className = 'np-row';
     for (const [gid, lbl] of [['female', '👩 Female'], ['male', '👨 Male']]) {
