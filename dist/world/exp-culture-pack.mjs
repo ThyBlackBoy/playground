@@ -1,6 +1,7 @@
 // Expansion Pack B (Features #71-#90): Authentic Nigerian Street Culture, Suya Grill, Traffic Lights, Neon Billboards & Fountain.
 
 import * as THREE from 'three';
+import { spawnRiggedNpcInstance } from './life.mjs';
 
 export function createCulturePack({ scene, terrain }) {
   const group = new THREE.Group();
@@ -95,6 +96,22 @@ export function createCulturePack({ scene, terrain }) {
   fountain.add(basin, waterDisc, jet);
   group.add(fountain);
 
+  // Rigged Mai Suya Chef at the Roadside Suya Stand + Waiting Commuter at the Lagos Bus Stop!
+  const stallActors = [];
+  let disposed = false;
+  spawnRiggedNpcInstance({ archetypeIndex: 7, initialMode: 'Idle' }).then((actor) => {
+    if (disposed) return;
+    actor.holder.position.set(0, 0, -0.85);
+    suyaGroup.add(actor.holder);
+    stallActors.push(actor);
+  }).catch(() => {});
+  spawnRiggedNpcInstance({ archetypeIndex: 1, initialMode: 'Idle' }).then((actor) => {
+    if (disposed) return;
+    actor.holder.position.set(-0.8, 0, 0.25);
+    busStop.add(actor.holder);
+    stallActors.push(actor);
+  }).catch(() => {});
+
   let seededX = 1e9, seededZ = 1e9;
   let clock = 0;
   let canonicalHidden = false;
@@ -126,10 +143,14 @@ export function createCulturePack({ scene, terrain }) {
       placeAround(focusPos.x, focusPos.z);
     }
 
-    // Suya smoke rise + Fountain jet pulse
+    // Suya smoke rise + Fountain jet pulse + Rigged stall citizens
     suyaSmoke.position.y = 1.7 + ((clock * 0.85) % 1.4);
     suyaSmoke.scale.setScalar(0.7 + ((clock * 0.85) % 1.4) * 0.6);
     jet.scale.y = 0.78 + Math.sin(clock * 6.5) * 0.24;
+    const safeDt = Math.min(dt, 0.05);
+    if (safeDt > 0 && Math.hypot(focusPos.x - seededX, focusPos.z - seededZ) < 85) {
+      for (let i = 0; i < stallActors.length; i++) stallActors[i].mixer.update(safeDt);
+    }
 
     // Cycling Traffic Light (every 4s)
     const phase = Math.floor(clock / 4) % 3;
@@ -146,6 +167,7 @@ export function createCulturePack({ scene, terrain }) {
     setCanonicalHidden(h) { canonicalHidden = Boolean(h); if (canonicalHidden) group.visible = false; },
     update,
     dispose() {
+      disposed = true;
       bbTex.dispose();
       metalMat.dispose(); yellowMat.dispose(); greenMat.dispose(); whiteMat.dispose(); woodMat.dispose();
       scene.remove(group);

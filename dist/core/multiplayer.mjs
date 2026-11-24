@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { createToonRimMaterial } from './renderer.mjs';
 import { latLngToLocal } from '../world/geo.mjs';
+import { spawnRiggedNpcInstance } from '../world/life.mjs';
 
 const SUPABASE_URL = 'https://hglcqllqxgphzjgndqcj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_s93x5_3CI4yWhPdR1lhBPw_yH3qpLaA';
@@ -66,9 +67,9 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
   group.name = 'RemotePlayers';
   scene.add(group);
 
-  const skinMat = createToonRimMaterial('propTable', { color: 0x5c3824, rimAlpha: 0.45 });
-  const clothMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.45 });
-  const darkMat = createToonRimMaterial('propLamp', { color: 0x1e2832, rimAlpha: 0.4 });
+  const skinMat = createToonRimMaterial('propTable', { color: 0x5c3824, rimAlpha: 0.045 });
+  const clothMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.045 });
+  const darkMat = createToonRimMaterial('propLamp', { color: 0x1e2832, rimAlpha: 0.04 });
 
   let sb = null;
   let initPromise = null;
@@ -101,24 +102,19 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
     return initPromise;
   }
 
-  function buildPeerMesh(meta) {
+  function buildPeerMesh(meta, peerObj) {
     const g = new THREE.Group();
-    const outfitCol = OUTFIT_HEX[meta.outfit] || 0xe8b93a;
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.72, 8), clothMat.clone());
-    body.material.color.setHex(outfitCol);
-    body.position.y = 1.05;
-    g.add(body);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), skinMat);
-    head.position.y = 1.62;
-    g.add(head);
-
-    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.72, 8), darkMat);
-    legs.position.y = 0.36;
-    g.add(legs);
-
     const tag = makeNameSprite(meta.display_name || 'Friend', meta.home_state || 'Nigeria');
     g.add(tag);
+    // Deterministically pick one of our 8 rigged Nigerian Citizen avatars per peer ID/outfit!
+    let hash = 0;
+    const seed = String(meta.id || meta.display_name || meta.outfit || 'naija');
+    for (let i = 0; i < seed.length; i++) hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
+    spawnRiggedNpcInstance({ archetypeIndex: Math.abs(hash), initialMode: 'Idle' }).then((actor) => {
+      if (!peers.has(peerObj.id)) return;
+      g.add(actor.holder);
+      peerObj.actor = actor;
+    }).catch(() => {});
     return g;
   }
 
@@ -126,18 +122,19 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
     if (!peerId || peerId === (user?.id || guestId)) return;
     let p = peers.get(peerId);
     if (!p) {
-      const mesh = buildPeerMesh(payload);
-      group.add(mesh);
       p = {
         id: peerId,
-        mesh,
+        mesh: null,
+        actor: null,
         targetPos: new THREE.Vector3(payload.x || 0, payload.y || 0, payload.z || 0),
         targetYaw: payload.yaw || 0,
         meta: payload,
         lastSeen: performance.now()
       };
-      mesh.position.copy(p.targetPos);
       peers.set(peerId, p);
+      p.mesh = buildPeerMesh(payload, p);
+      group.add(p.mesh);
+      p.mesh.position.copy(p.targetPos);
       onRemoteChange?.();
     }
     p.meta = { ...p.meta, ...payload };
@@ -394,8 +391,15 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
         removePeer(id);
         continue;
       }
+      const prevX = p.mesh.position.x;
+      const prevZ = p.mesh.position.z;
       p.mesh.position.lerp(p.targetPos, Math.min(1, dt * 8));
       p.mesh.rotation.y += (p.targetYaw - p.mesh.rotation.y) * Math.min(1, dt * 8);
+      if (p.actor && dt > 0) {
+        const spd = Math.hypot(p.mesh.position.x - prevX, p.mesh.position.z - prevZ) / Math.max(0.001, dt);
+        p.actor.setLocomotion(spd > 3.2 ? 'Run' : (spd > 0.35 ? 'Walk' : 'Idle'), 1.0);
+        p.actor.mixer.update(Math.min(dt, 0.05));
+      }
     }
 
     bcastTimer += dt;

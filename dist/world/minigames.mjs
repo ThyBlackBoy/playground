@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
+import { spawnRiggedNpcInstance } from './life.mjs';
 
 // Real GPS corridor of the iconic Lagos-Calabar Coastal Highway (Lekki Coastal Expressway)
 export const COASTAL_HIGHWAY_GPS = Object.freeze([
@@ -145,22 +146,22 @@ export function createMiniGames({ scene, terrain, triggerRealNigeriaSkyDrop, onS
 
   function buildTagBot(focusPos) {
     const bot = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 1.15, 8), goldMat);
-    body.position.y = 0.9;
-    bot.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), whiteMat);
-    head.position.y = 1.72;
-    bot.add(head);
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), greenMat);
-    beacon.position.y = 2.8;
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), greenMat);
+    beacon.position.y = 2.45;
     bot.add(beacon);
     const sx = focusPos.x + 28;
     const sz = focusPos.z + 28;
-    const sy = terrain.height(sx, sz) + 1.0;
+    const sy = terrain.height(sx, sz);
     bot.position.set(sx, sy, sz);
     group.add(bot);
     builtMeshes.push(bot);
-    tagBot = { mesh: bot, x: sx, y: sy, z: sz, isIt: false, cooldown: 0, phase: 0 };
+    const state = { mesh: bot, actor: null, x: sx, y: sy, z: sz, isIt: false, cooldown: 0, phase: 0 };
+    tagBot = state;
+    spawnRiggedNpcInstance({ archetypeIndex: 6, initialMode: 'Run' }).then((actor) => {
+      if (tagBot !== state) return;
+      bot.add(actor.holder);
+      state.actor = actor;
+    }).catch(() => {});
   }
 
   function buildSlalomBuoys(focusPos) {
@@ -240,10 +241,11 @@ export function createMiniGames({ scene, terrain, triggerRealNigeriaSkyDrop, onS
       tagBot.x += (dx / dist) * dir * speed * dt + Math.sin(tagBot.phase * 1.6) * 3.5 * dt;
       tagBot.z += (dz / dist) * dir * speed * dt + Math.cos(tagBot.phase * 1.4) * 3.5 * dt;
       const gy = terrain.height(tagBot.x, tagBot.z);
-      const targetY = isAerial ? Math.max(gy + 12, focusPos.y + Math.sin(tagBot.phase) * 8) : gy + 0.2;
+      const targetY = isAerial ? Math.max(gy + 12, focusPos.y + Math.sin(tagBot.phase) * 8) : gy;
       tagBot.y += (targetY - tagBot.y) * Math.min(1, dt * 4);
       tagBot.mesh.position.set(tagBot.x, tagBot.y, tagBot.z);
       tagBot.mesh.rotation.y = Math.atan2(dx * dir, dz * dir);
+      if (tagBot.actor) tagBot.actor.mixer.update(Math.min(dt, 0.05));
 
       if (dist < 4.5 && tagBot.cooldown <= 0) {
         tagBot.isIt = !tagBot.isIt;

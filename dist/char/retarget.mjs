@@ -8,6 +8,8 @@ import * as THREE from 'three';
  * pelvis translation while stripping only forward (Z) root progression so the
  * character moves with genuine weight instead of floating stiffly.
  */
+const bareBoneName = (n = '') => n.replace(/^mixamorig:?/i, '');
+
 export function buildRetargeter(sourceRoot, targetRoot) {
   const srcAll = allNodes(sourceRoot);
   const tgtAll = allNodes(targetRoot);
@@ -120,7 +122,7 @@ export function buildRetargeter(sourceRoot, targetRoot) {
           continue;
         }
 
-        const sBone = srcBones.find(b => b.name === node.name);
+        const sBone = srcBones.find(b => bareBoneName(b.name) === bareBoneName(node.name));
         const sRest = srcRestWorld.get(sBone);
         const sNow = sBone ? srcWorld.get(sBone) : null;
         const tRest = tgtRestWorld.get(node);
@@ -178,7 +180,7 @@ function sampleClip(clip, bones) {
   for (const track of clip.tracks) {
     if (!track.name.endsWith('.quaternion')) continue;
     const boneName = track.name.slice(0, track.name.lastIndexOf('.'));
-    const bone = bones.find(b => b.name === boneName);
+    const bone = bones.find(b => bareBoneName(b.name) === bareBoneName(boneName));
     if (!bone) continue;
     const interp = track.createInterpolant();
     const buffer = interp.resultBuffer;
@@ -191,7 +193,7 @@ function sampleClip(clip, bones) {
 }
 
 function sampleBonePos(clip, bone) {
-  const track = clip.tracks.find(t => t.name === bone.name + '.position');
+  const track = clip.tracks.find(t => t.name.endsWith('.position') && bareBoneName(t.name.slice(0, t.name.lastIndexOf('.'))) === bareBoneName(bone.name));
   if (!track) return null;
   const interp = track.createInterpolant();
   const buffer = interp.resultBuffer;

@@ -1,0 +1,8 @@
+node_modules/
+blender/
+tests/
+tools/
+.claude/
+.swoop/
+*.log
+HANDOVER-chat.md
