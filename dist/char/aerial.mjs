@@ -28,8 +28,8 @@ function buildWingsuitMesh() {
   const group = new THREE.Group();
   group.visible = false;
 
-  const wingMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.5 });
-  const trimMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
+  const wingMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 });
+  const trimMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
 
   // Swept delta wing panel spanning arms-to-hips + central leg wing
   const armWingGeo = new THREE.BufferGeometry();
@@ -73,10 +73,10 @@ function buildParachuteMesh() {
   const group = new THREE.Group();
   group.visible = false;
 
-  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.5 });
-  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
-  const terraMat = createToonRimMaterial('propGen', { color: 0xb8334f, rimAlpha: 0.55 });
-  const lineMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.45 });
+  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 });
+  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
+  const terraMat = createToonRimMaterial('propGen', { color: 0xb8334f, rimAlpha: 0.055 });
+  const lineMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.045 });
 
   // 5 arched ram-air canopy cells spanning 5.2 m across
   const cellGeo = new THREE.BoxGeometry(0.98, 0.24, 1.85);
@@ -122,8 +122,8 @@ function buildPowerBoostMesh() {
   const group = new THREE.Group();
   group.visible = false;
 
-  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
-  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.5 });
+  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
+  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 });
 
   // Sonic shockwave ring around torso during Power Boost
   const ringGeo = new THREE.TorusGeometry(0.66, 0.042, 8, 20);
@@ -610,16 +610,16 @@ export function createAerialController({ scene, loco, terrain }) {
       parachute.group.rotation.set(state.pitch * 0.35, 0, -state.bank * 0.75 + sway * 0.8);
     }
 
-    // Smoothly blend real skeletal AnimationClips per aerial mode (Skydive / WingsuitGlide / SupersonicFly)
+    // Smoothly blend untwisted Blender 5.3 skeletal AnimationClips per aerial mode
     const { actions, bones } = loco.state;
     const wantClip = state.mode === 'WINGSUIT'
       ? 'WingsuitGlide'
       : state.mode === 'FREEFALL'
         ? 'Skydive'
-        : state.mode === 'FLIGHT' && horizSpd > 8
-          ? 'SupersonicFly'
+        : state.mode === 'FLIGHT'
+          ? (horizSpd > 8 ? 'SupersonicFly' : (actions.HoverFly ? 'HoverFly' : 'JumpAir'))
           : 'JumpAir';
-    for (const k of ['Idle', 'Walk', 'Run', 'JumpAir', 'Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote']) {
+    for (const k of ['Idle', 'Walk', 'Run', 'JumpAir', 'HoverFly', 'Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote']) {
       if (!actions[k]) continue;
       const targetW = k === wantClip ? 1.0 : 0.0;
       const curW = actions[k].getEffectiveWeight();
@@ -627,50 +627,13 @@ export function createAerialController({ scene, loco, terrain }) {
     }
     loco.state.mixer.update(safeDt);
 
-    // Dynamic aerodynamic air-pressure (q = v^2) drives realistic body buffet, wingsuit flex & limb sweep
+    // Subtle aerodynamic air-pressure micro-motion ONLY (never double-rotate arm Euler axes!)
     const qPress = clamp((state.airspeed * state.airspeed) / 2800, 0, 1.6);
-    const windBuffet = Math.sin(airClock * (18 + qPress * 16)) * (0.014 + qPress * 0.022);
-
-    // Expressive air-pressure limb & spine poses per aerial mode
-    if (state.mode === 'FLIGHT') {
-      if (horizSpd > 8) {
-        if (bones.rightArm) {
-          bones.rightArm.rotation.x -= 2.35;
-          bones.rightArm.rotation.z -= 0.15 + windBuffet;
-        }
-        if (bones.leftArm) {
-          bones.leftArm.rotation.x += 0.45 + qPress * 0.18;
-          bones.leftArm.rotation.z -= 0.25 - windBuffet;
-        }
-        if (bones.spine) bones.spine.rotation.x -= 0.18 * clamp(qPress, 0, 1);
-        if (bones.leftUpLeg) bones.leftUpLeg.rotation.x += 0.12 + windBuffet * 1.4;
-        if (bones.rightUpLeg) bones.rightUpLeg.rotation.x += 0.12 - windBuffet * 1.4;
-        if (bones.head) {
-          bones.head.rotation.x -= 0.55;
-          bones.head.rotation.y += state.bank * 0.35;
-        }
-      } else {
-        if (bones.leftArm) bones.leftArm.rotation.z -= 0.35;
-        if (bones.rightArm) bones.rightArm.rotation.z += 0.35;
-      }
-    } else if (state.mode === 'WINGSUIT') {
-      // Aerodynamic delta-wing glide: arms swept by dynamic air pressure, arched back, V-legs, membrane flutter
-      const sweep = 0.22 + qPress * 0.24;
-      if (bones.leftArm) { bones.leftArm.rotation.z -= 0.92; bones.leftArm.rotation.x += sweep + windBuffet; }
-      if (bones.rightArm) { bones.rightArm.rotation.z += 0.92; bones.rightArm.rotation.x += sweep - windBuffet; }
-      if (bones.spine) bones.spine.rotation.x -= 0.26;
-      if (bones.leftUpLeg) { bones.leftUpLeg.rotation.z -= 0.22; bones.leftUpLeg.rotation.x += 0.16 + windBuffet * 1.2; }
-      if (bones.rightUpLeg) { bones.rightUpLeg.rotation.z += 0.22; bones.rightUpLeg.rotation.x += 0.16 - windBuffet * 1.2; }
-      if (bones.head) { bones.head.rotation.x -= 0.48; bones.head.rotation.y += state.bank * 0.48; }
+    if (state.mode === 'WINGSUIT') {
+      if (bones.head) bones.head.rotation.y += state.bank * 0.35;
       wingsuit.group.scale.set(1 + qPress * 0.04, 1 + Math.sin(airClock * 32) * 0.025 * qPress, 1);
-    } else if (state.mode === 'FREEFALL') {
-      // Belly-to-earth skydiving arch: cupped arms, bent knees pushed up by rushing air column
-      if (bones.leftArm) { bones.leftArm.rotation.z -= 0.78; bones.leftArm.rotation.x -= 0.35 - windBuffet * 1.6; }
-      if (bones.rightArm) { bones.rightArm.rotation.z += 0.78; bones.rightArm.rotation.x -= 0.35 + windBuffet * 1.6; }
-      if (bones.spine) bones.spine.rotation.x -= 0.32;
-      if (bones.leftLeg) bones.leftLeg.rotation.x += 0.65 + windBuffet * 1.8;
-      if (bones.rightLeg) bones.rightLeg.rotation.x += 0.65 - windBuffet * 1.8;
-      if (bones.head) bones.head.rotation.x -= 0.35;
+    } else if (state.mode === 'FLIGHT') {
+      if (bones.head) bones.head.rotation.y += state.bank * 0.28;
     } else if (state.mode === 'CHUTE') {
       // Hands up gripping the parachute risers, legs dangling gently
       if (bones.leftArm) bones.leftArm.rotation.z += 0.68;

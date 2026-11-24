@@ -27,6 +27,7 @@ const BIRD_COUNT = 24;
 
 const MODEL_BASE = new URL('../assets/models/', import.meta.url);
 const CLIP_URL = new URL('clips.glb', MODEL_BASE).href;
+const BLENDER_ANIM_URL = new URL('blender/naija_animations.glb', MODEL_BASE).href;
 
 /** Builds a natural mocap-grounded friendly Wave clip on the donor skeleton so world-space retargeting works identically on both RPM and Mixamo rigs! */
 function buildDonorWaveClip(srcIdle) {
@@ -73,7 +74,8 @@ export const NPC_ARCHETYPES = Object.freeze([
   { id: 'lastma_officer', file: 'blender/npcs/npc_lastma_officer.glb', rigKind: 'male', targetH: 1.76 },
   { id: 'lekki_lady', file: 'blender/npcs/npc_lekki_lady.glb', rigKind: 'female', targetH: 1.68 },
   { id: 'abuja_youth', file: 'blender/npcs/npc_abuja_youth.glb', rigKind: 'male', targetH: 1.74 },
-  { id: 'hausa_senator', file: 'blender/npcs/npc_hausa_senator.glb', rigKind: 'male', targetH: 1.80 }
+  { id: 'hausa_senator', file: 'blender/npcs/npc_hausa_senator.glb', rigKind: 'male', targetH: 1.80 },
+  { id: 'agbero', file: 'blender/npcs/npc_agbero.glb', rigKind: 'male', targetH: 1.76 }
 ]);
 
 // Single shared vertex-color PBR material across ALL rigged NPCs in the entire game (1 shader compile!)
@@ -93,8 +95,9 @@ let npcTemplatesPromise = null;
 export function loadNpcTemplates() {
   if (!npcTemplatesPromise) {
     npcTemplatesPromise = (async () => {
-      const [clipsGltf, ...archetypeGltfs] = await Promise.all([
+      const [clipsGltf, blenderAnims, ...archetypeGltfs] = await Promise.all([
         loadGltf(CLIP_URL),
+        loadGltf(BLENDER_ANIM_URL).catch(() => null),
         ...NPC_ARCHETYPES.map((a) => loadGltf(new URL(a.file, MODEL_BASE).href))
       ]);
 
@@ -103,14 +106,45 @@ export function loadNpcTemplates() {
       const srcRun = clipsGltf.animations.find((a) => a.name === 'Run') || srcWalk;
       const srcWave = buildDonorWaveClip(srcIdle);
 
-      // Build retargeted clip sets ONLY TWICE total (1x male RPM skeleton, 1x female Mixamo skeleton)!
+      const findBlenderClip = (key) => {
+        if (!blenderAnims || !Array.isArray(blenderAnims.animations)) return null;
+        return blenderAnims.animations.find((c) => c.name && c.name.split('|').pop().trim() === key) || null;
+      };
+      const rawTraffic = findBlenderClip('TrafficDirect');
+      const rawVendor = findBlenderClip('MarketVendor');
+      const rawAgbero = findBlenderClip('AgberoHail');
+      const rawDance = findBlenderClip('AfrobeatsDance');
+
+      // Build retargeted clip sets ONLY TWICE total (1x male T-pose RPM skeleton, 1x female Mixamo skeleton)!
       const buildClipSetForScene = (targetScene) => {
         const retarget = buildRetargeter(clipsGltf.scene, targetScene);
         const idleClip = srcIdle ? retarget(srcIdle, 'Idle', { fps: 24 }) : null;
         const walkClip = srcWalk ? retarget(srcWalk, 'Walk', { fps: 24 }) : null;
         const runClip = srcRun ? retarget(srcRun, 'Run', { fps: 24 }) : walkClip;
         const waveClip = srcWave ? retarget(srcWave, 'Wave', { fps: 24 }) : null;
-        return { Idle: idleClip, Walk: walkClip, Run: runClip, Wave: waveClip };
+        let trafficClip = waveClip;
+        let vendorClip = waveClip;
+        let agberoClip = waveClip;
+        let danceClip = idleClip;
+        if (blenderAnims && blenderAnims.scene) {
+          try {
+            const retargetRole = buildRetargeter(blenderAnims.scene, targetScene);
+            if (rawTraffic) trafficClip = retargetRole(rawTraffic, 'TrafficDirect', { fps: 24 });
+            if (rawVendor) vendorClip = retargetRole(rawVendor, 'MarketVendor', { fps: 24 });
+            if (rawAgbero) agberoClip = retargetRole(rawAgbero, 'AgberoHail', { fps: 24 });
+            if (rawDance) danceClip = retargetRole(rawDance, 'AfrobeatsDance', { fps: 24 });
+          } catch {}
+        }
+        return {
+          Idle: idleClip,
+          Walk: walkClip,
+          Run: runClip,
+          Wave: waveClip,
+          TrafficDirect: trafficClip,
+          MarketVendor: vendorClip,
+          AgberoHail: agberoClip,
+          AfrobeatsDance: danceClip
+        };
       };
 
       const firstMaleIdx = NPC_ARCHETYPES.findIndex((a) => a.rigKind === 'male');
@@ -174,12 +208,10 @@ export async function spawnRiggedNpcInstance({ archetypeIndex = 0, initialMode =
   holder.add(cloned);
 
   const mixer = new THREE.AnimationMixer(cloned);
-  const actions = {
-    Idle: tpl.clips.Idle ? mixer.clipAction(tpl.clips.Idle) : null,
-    Walk: tpl.clips.Walk ? mixer.clipAction(tpl.clips.Walk) : null,
-    Run: tpl.clips.Run ? mixer.clipAction(tpl.clips.Run) : null,
-    Wave: tpl.clips.Wave ? mixer.clipAction(tpl.clips.Wave) : null
-  };
+  const actions = {};
+  for (const k of ['Idle', 'Walk', 'Run', 'Wave', 'TrafficDirect', 'MarketVendor', 'AgberoHail', 'AfrobeatsDance']) {
+    actions[k] = tpl.clips[k] ? mixer.clipAction(tpl.clips[k]) : null;
+  }
   for (const k of Object.keys(actions)) {
     if (actions[k]) {
       actions[k].play();

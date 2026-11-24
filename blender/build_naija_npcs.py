@@ -18,6 +18,7 @@ Exports 8 distinct, fully-rigged Nigerian Citizen .glb archetypes into dist/asse
 
 import os
 import bpy
+import mathutils
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 RPM_GLB = os.path.normpath(os.path.join(SCRIPT_DIR, "src", "rpm.glb"))
@@ -331,13 +332,60 @@ def join_and_export_single_skinned_npc(main_mesh, arm, filename):
     print(f"[NPC_EXPORT] {filename}: {n_meshes} SkinnedMesh, {n_verts} verts, {os.path.getsize(out_path) // 1024} KB")
 
 
+def apply_rpm_true_tpose(arm):
+    """Converts RPM's default A-pose (-60° lowered arms) into a true horizontal Mixamo T-Pose so Walk/Run/Idle never twist hands behind the back!"""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="POSE")
+    arm_targets = [
+        ("LeftArm", (1.0, 0.0, 0.0)),
+        ("LeftForeArm", (1.0, 0.0, 0.0)),
+        ("LeftHand", (1.0, 0.0, 0.0)),
+        ("RightArm", (-1.0, 0.0, 0.0)),
+        ("RightForeArm", (-1.0, 0.0, 0.0)),
+        ("RightHand", (-1.0, 0.0, 0.0)),
+    ]
+    for bn, tvec in arm_targets:
+        pb = arm.pose.bones.get(bn)
+        if not pb:
+            continue
+        cur = (arm.matrix_world @ pb.tail - arm.matrix_world @ pb.head).normalized()
+        rot_w = cur.rotation_difference(mathutils.Vector(tvec))
+        mw = arm.matrix_world @ pb.matrix
+        loc, q, sc = mw.decompose()
+        pb.matrix = arm.matrix_world.inverted() @ mathutils.Matrix.LocRotScale(loc, rot_w @ q, sc)
+        bpy.context.view_layer.update()
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    skinned_meshes = []
+    for obj in list(bpy.data.objects):
+        if obj.type != "MESH" or obj.name.startswith("Icosphere"):
+            continue
+        if obj.data.shape_keys:
+            bpy.context.view_layer.objects.active = obj
+            obj.shape_key_clear()
+        arm_mod = next((m for m in obj.modifiers if m.type == "ARMATURE"), None)
+        if arm_mod:
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.modifier_apply(modifier=arm_mod.name)
+            skinned_meshes.append(obj)
+
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    for obj in skinned_meshes:
+        mod = obj.modifiers.new(name="Armature", type="ARMATURE")
+        mod.object = arm
+
+
 def build_male_variant(filename, skin_rgb, top_rgb, bot_rgb, shoe_rgb, keep_beard=True, headwear="afro", garment=None, garment_rgb=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=RPM_GLB)
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     shared_mat = make_shared_vcol_material()
 
-    # Remove western hat
+    # Remove western hat before T-pose rebind
     hw = bpy.data.objects.get("Wolf3D_Headwear")
     if hw:
         bpy.data.objects.remove(hw, do_unlink=True)
@@ -345,6 +393,9 @@ def build_male_variant(filename, skin_rgb, top_rgb, bot_rgb, shoe_rgb, keep_bear
         bd = bpy.data.objects.get("Wolf3D_Beard")
         if bd:
             bpy.data.objects.remove(bd, do_unlink=True)
+
+    # Convert A-pose -> true horizontal Mixamo T-pose!
+    apply_rpm_true_tpose(arm)
 
     # Smart decimate: preserve crisp facial topology on Wolf3D_Head (0.62) & Eyes (1.0), optimize outfit (0.38)
     for obj in list(bpy.data.objects):
@@ -398,6 +449,25 @@ def build_male_variant(filename, skin_rgb, top_rgb, bot_rgb, shoe_rgb, keep_bear
         visor = bpy.context.active_object
         visor.scale = (0.15, 0.10, 0.014)
         bake_solid_part(visor, (0.12, 0.12, 0.14), arm, "Head", shared_mat)
+    elif headwear == "bucket_hat":
+        # Iconic Nigerian Agbero street Bucket Hat (tilted crown + sloped wrap-around brim!)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.098, depth=0.088, location=(0.008, -0.020, 1.812), rotation=(-0.05, 0.12, 0))
+        crown = bpy.context.active_object
+        bake_solid_part(crown, (0.10, 0.44, 0.24), arm, "Head", shared_mat)
+        bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.148, radius2=0.102, depth=0.042, location=(0.008, -0.020, 1.770), rotation=(-0.05, 0.12, 0))
+        brim = bpy.context.active_object
+        bake_solid_part(brim, (0.90, 0.66, 0.08), arm, "Head", shared_mat)
+
+    if garment == "agbero_pouch":
+        # Sculpted cross-body leather money/ticket Agbero pouch across chest + strap!
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.04, -0.165, 1.24), rotation=(0.0, 0.52, 0.0))
+        pouch = bpy.context.active_object
+        pouch.scale = (0.19, 0.065, 0.11)
+        bake_solid_part(pouch, (0.09, 0.08, 0.07), arm, "Spine1", shared_mat)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.18, minor_radius=0.016, major_segments=16, minor_segments=6, location=(0.0, -0.02, 1.32), rotation=(0.95, 0.58, 0.0))
+        strap = bpy.context.active_object
+        strap.scale = (0.95, 0.78, 1.0)
+        bake_solid_part(strap, (0.88, 0.62, 0.08), arm, "Spine2", shared_mat)
 
     main_mesh = bpy.data.objects.get("Wolf3D_Body")
     join_and_export_single_skinned_npc(main_mesh, arm, filename)
@@ -554,4 +624,16 @@ if __name__ == "__main__":
         head_rgb=(0.05, 0.04, 0.04),
         head_style="bun"
     )
-    print("[BLENDER_NPCS] All 8 single-SkinnedMesh Nigerian Citizen .glb models exported cleanly!")
+    # 9. Popular Nigerian Agbero / Motor-Park Conductor (Green/Gold Bucket Hat + Cross-Body Money Pouch + Maroon/Gold Street Vest)
+    build_male_variant(
+        "npc_agbero.glb",
+        skin_rgb=(0.25, 0.15, 0.09),
+        top_rgb=(0.68, 0.14, 0.12),
+        bot_rgb=(0.15, 0.20, 0.26),
+        shoe_rgb=(0.86, 0.64, 0.08),
+        keep_beard=True,
+        headwear="bucket_hat",
+        garment="agbero_pouch",
+        garment_rgb=(0.92, 0.68, 0.08)
+    )
+    print("[BLENDER_NPCS] All 9 single-SkinnedMesh Nigerian Citizen .glb models exported cleanly!")

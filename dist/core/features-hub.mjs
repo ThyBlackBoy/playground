@@ -43,6 +43,7 @@ import { createNaijaGameplayPack } from '../world/naija-gameplay-pack.mjs';
 import { createNaijaVehicleAndLifePack } from '../world/naija-vehicle-pack.mjs';
 import { createAtmospherePack } from '../world/exp-atmosphere-pack.mjs';
 import { createCulturePack } from '../world/exp-culture-pack.mjs';
+import { createNaijaAssignedLife } from '../world/naija-assigned-life.mjs';
 import { createRpgPack } from '../world/exp-rpg-pack.mjs';
 import { createControlsPack } from '../world/exp-controls-pack.mjs';
 import { createEnvironmentPhysics } from '../world/env-physics.mjs';
@@ -106,6 +107,14 @@ export function createFeaturesHub({
   });
   const atmospherePack = createAtmospherePack({ scene, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const culturePack = createCulturePack({ scene, terrain });
+  const assignedLife = createNaijaAssignedLife({
+    scene,
+    terrain,
+    liveTiles,
+    gameplayPack,
+    getActiveVehicle,
+    onToast: (msg, d) => hud.showToast(msg, d)
+  });
   const rpgPack = createRpgPack({ scene, terrain, gameplayPack, aerial, onToast: (msg, d) => hud.showToast(msg, d) });
   const controlsPack = createControlsPack({ aerial, camRig, loco, vehicles, time, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const envPhysics = createEnvironmentPhysics({ scene, terrain, loco, vehicles, getActiveVehicle });
@@ -129,6 +138,7 @@ export function createFeaturesHub({
     aerialPack,
     vehiclePack,
     atmospherePack,
+    assignedLife,
     rpgPack,
     controlsPack,
     studioAvatar,
@@ -238,6 +248,7 @@ export function createFeaturesHub({
     aerialPack,
     vehiclePack,
     atmospherePack,
+    assignedLife,
     rpgPack,
     controlsPack,
     studioAvatar,
@@ -406,6 +417,7 @@ export function createFeaturesHub({
     vehiclePack.update(dt, focusPos, time.state);
     atmospherePack.update(dt, focusPos, time.state);
     culturePack.update(dt, focusPos);
+    assignedLife.update(dt, focusPos);
     rpgPack.update(dt, focusPos, spd, time.state);
     controlsPack.update(dt);
     envPhysics.update(dt, focusPos, time.state);
@@ -448,6 +460,7 @@ export function createFeaturesHub({
     vehiclePack.setCanonicalHidden(canonicalMode);
     atmospherePack.setCanonicalHidden(canonicalMode);
     culturePack.setCanonicalHidden(canonicalMode);
+    assignedLife.setCanonicalHidden(canonicalMode);
     rpgPack.setCanonicalHidden(canonicalMode);
     envPhysics.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
@@ -467,6 +480,7 @@ export function createFeaturesHub({
     aerialPack,
     vehiclePack,
     atmospherePack,
+    assignedLife,
     rpgPack,
     controlsPack,
     studioAvatar,

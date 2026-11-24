@@ -226,17 +226,16 @@ export function loadRigAssets() {
         if (src) baked[name] = retarget(src, name, { fps: 30 });
       }
       buildDerivedClips(baked, body.scene);
-      // Override aerial, dance & emote clips with Blender 5.3 30fps Bezier-baked skeletal tracks!
-      if (blenderAnims && Array.isArray(blenderAnims.animations)) {
+      // Retarget Blender 5.3 30fps Bezier-baked skeletal clips in world space so bone local axes match 100%!
+      if (blenderAnims && blenderAnims.scene && Array.isArray(blenderAnims.animations)) {
+        const retargetBlender = buildRetargeter(blenderAnims.scene, body.scene);
         for (const bClip of blenderAnims.animations) {
           if (!bClip || !bClip.name) continue;
           const cleanName = bClip.name.split('|').pop().trim();
-          if (['Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote'].includes(cleanName)) {
-            const c = bClip.clone();
-            c.name = cleanName;
-            // Filter to rotation tracks only so root/hip height never fights locomotion ground IK!
-            c.tracks = c.tracks.filter((tr) => tr.name.endsWith('.quaternion'));
-            if (c.tracks.length > 0) baked[cleanName] = c;
+          if (['HoverFly', 'Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote'].includes(cleanName)) {
+            const retargeted = retargetBlender(bClip, cleanName, { fps: 30 });
+            retargeted.tracks = retargeted.tracks.filter((tr) => tr.name.endsWith('.quaternion'));
+            if (retargeted.tracks.length > 0) baked[cleanName] = retargeted;
           }
         }
       }
