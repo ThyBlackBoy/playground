@@ -4,6 +4,7 @@
 // Live Afrobeats Naija FM, Air/Boost Rides, Outfits, City Trips & GPS Bookmarks.
 
 import { LAGOS_LIFE_VENUES, PH_LIFE_VENUES, STATE_HOTSPOT_VENUES } from '../world/city-life-venues.mjs';
+import { renderPassportHub } from './naija-passport-app.mjs';
 
 const NIGERIA_STATES = [
   'Lagos', 'Abuja FCT', 'Rivers', 'Kano', 'Oyo', 'Ogun', 'Enugu', 'Kaduna',
@@ -19,7 +20,8 @@ const APPS = [
   { id: 'radio', icon: '🎵', label: 'Naija FM', bg: 'linear-gradient(135deg,#ea580c,#f59e0b)' },
   { id: 'life', icon: '🏙️', label: 'City Life', bg: 'linear-gradient(135deg,#7c3aed,#c084fc)' },
   { id: 'air', icon: '🛩️', label: 'Rides', bg: 'linear-gradient(135deg,#dc2626,#fb7185)' },
-  { id: 'outfits', icon: '👕', label: 'Fits', bg: 'linear-gradient(135deg,#d97706,#facc15)' }
+  { id: 'outfits', icon: '👕', label: 'Fits', bg: 'linear-gradient(135deg,#d97706,#facc15)' },
+  { id: 'passport', icon: '🏆', label: 'Passport', bg: 'linear-gradient(135deg,#0f766e,#10b981)' }
 ];
 
 export function createNaijaPhone({
@@ -32,6 +34,10 @@ export function createNaijaPhone({
   miniGames,
   quality,
   photoreal3D,
+  gameplayPack,
+  aerialPack,
+  vehiclePack,
+  time,
   getCurrentGps,
   onTeleportBookmark,
   onStartRings,
@@ -731,6 +737,10 @@ export function createNaijaPhone({
     else if (activeApp === 'air') renderAir();
     else if (activeApp === 'outfits') renderOutfits();
     else if (activeApp === 'spots') renderSpots();
+    else if (activeApp === 'passport') renderPassportHub({
+      screenEl, appHeader, gameplay: gameplayPack, aerialPack, vehiclePack, time,
+      onTeleportBookmark, onToast, setOpen, renderBody
+    });
   }
 
   function setOpen(next) {

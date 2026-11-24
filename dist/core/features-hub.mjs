@@ -37,6 +37,10 @@ import { createMiniGames } from '../world/minigames.mjs';
 import { createGlbWorldDressings } from '../world/glb-assets.mjs';
 import { createContactShadows } from '../world/contact-shadows.mjs';
 import { createPhotoreal3DTiles } from '../world/photoreal-3d-tiles.mjs';
+import { createCharlieAerialPack } from '../world/charlie-aerial-pack.mjs';
+import { createNaijaLivingPack } from '../world/naija-living-pack.mjs';
+import { createNaijaGameplayPack } from '../world/naija-gameplay-pack.mjs';
+import { createNaijaVehicleAndLifePack } from '../world/naija-vehicle-pack.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -82,6 +86,18 @@ export function createFeaturesHub({
     terrain,
     onToast: (msg) => hud.showToast(msg)
   });
+  const gameplayPack = createNaijaGameplayPack({ scene, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
+  const aerialPack = createCharlieAerialPack({
+    scene, camera: rendererCore.camera, aerial, loco, terrain,
+    onToast: (msg, d) => hud.showToast(msg, d),
+    onScore: (ev) => gameplayPack.award(ev)
+  });
+  const livingPack = createNaijaLivingPack({ scene, terrain });
+  const vehiclePack = createNaijaVehicleAndLifePack({
+    scene, camRig, terrain, getActiveVehicle,
+    onToast: (msg, d) => hud.showToast(msg, d),
+    onStateVisit: (st) => gameplayPack.recordStateVisit(st)
+  });
   const glbDressings = createGlbWorldDressings({ scene, terrain });
   glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
@@ -97,6 +113,10 @@ export function createFeaturesHub({
   const profiler = createProfilerOverlay({
     quality,
     photoreal3D,
+    gameplayPack,
+    aerialPack,
+    vehiclePack,
+    time,
     getRenderStats: () => ({ ...(debug?.getStats?.() || {}), materialCount: getMaterialCount() }),
     getTileStats: () => liveTiles?.getStats?.() || {},
     onQualityChanged: (preset) => hud.showToast(`Graphics Quality: ${preset.label}`)
@@ -198,6 +218,10 @@ export function createFeaturesHub({
     multiplayer,
     quality,
     photoreal3D,
+    gameplayPack,
+    aerialPack,
+    vehiclePack,
+    time,
     miniGames: {
       games: miniGames.games,
       get activeGame() { return miniGames.activeGame; },
@@ -356,6 +380,11 @@ export function createFeaturesHub({
       profiler.update();
     }
     photoreal3D.update();
+    const spd = focusVel ? Math.hypot(focusVel.x || 0, focusVel.z || 0) : 0;
+    aerialPack.update(dt, focusPos);
+    livingPack.update(dt, focusPos, time.state);
+    gameplayPack.update(dt, focusPos, spd);
+    vehiclePack.update(dt, focusPos, time.state);
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;
@@ -388,6 +417,10 @@ export function createFeaturesHub({
     contactShadows.setCanonicalHidden(canonicalMode);
     glbDressings.setCanonicalHidden(canonicalMode);
     mobileControls.setCanonicalHidden(canonicalMode);
+    aerialPack.setCanonicalHidden(canonicalMode);
+    livingPack.setCanonicalHidden(canonicalMode);
+    gameplayPack.setCanonicalHidden(canonicalMode);
+    vehiclePack.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
@@ -401,6 +434,10 @@ export function createFeaturesHub({
     persistence,
     quality,
     photoreal3D,
+    gameplayPack,
+    aerialPack,
+    vehiclePack,
+    time,
     profiler,
     photoMode,
     interior,
