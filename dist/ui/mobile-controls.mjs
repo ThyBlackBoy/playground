@@ -131,17 +131,69 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
   stickBase.addEventListener('pointerup', (e) => { if (e.pointerId === stickPointerId) resetStick(); });
   stickBase.addEventListener('pointercancel', resetStick);
 
-  // Action button handlers
-  btnFly.addEventListener('click', (e) => {
+  // Action button handlers (holdable multi-touch Boost & Climb so you can steer simultaneously with the left thumbstick!)
+  let flyPointerId = null;
+  let rocketPointerId = null;
+  let lastRocketTapMs = 0;
+
+  function syncVirtualActions() {
+    window.__gwnSetVirtualActions?.({
+      boost: virtualInput.boost,
+      jump: virtualInput.jump,
+      descend: virtualInput.descend
+    });
+  }
+
+  // Hold Fly / Up to launch into flight & climb smoothly without dropping back down!
+  btnFly.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    e.preventDefault();
+    flyPointerId = e.pointerId;
+    btnFly.setPointerCapture?.(e.pointerId);
     if (!aerial.state.active) {
       aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
-      onToast?.('Flight launched! Use Rockets or Wingsuit');
-    } else {
-      aerial.exitFlight();
-      onToast?.('Landed on foot');
+      onToast?.('Flight launched! Hold 🔥 Boost or 🚀 Up while steering');
+    } else if (aerial.state.mode !== 'FLIGHT') {
+      aerial.setAerialMode('FLIGHT');
     }
+    virtualInput.jump = true;
+    syncVirtualActions();
   });
+  function releaseFly(e) {
+    if (flyPointerId != null && e && e.pointerId !== flyPointerId) return;
+    flyPointerId = null;
+    virtualInput.jump = false;
+    syncVirtualActions();
+  }
+  btnFly.addEventListener('pointerup', releaseFly);
+  btnFly.addEventListener('pointercancel', releaseFly);
+
+  // Hold Rockets to sustain continuous Supersonic Power-Boost while steering with the left thumbstick!
+  // Double-tap quickly to cycle boost gear (MACH 1 / SONIC / HYPER).
+  btnRockets.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    rocketPointerId = e.pointerId;
+    btnRockets.setPointerCapture?.(e.pointerId);
+    const now = performance.now();
+    if (!aerial.state.active) aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
+    aerial.setAerialMode('FLIGHT');
+    if (now - lastRocketTapMs < 320) {
+      const gear = aerial.cycleBoostGear?.();
+      onToast?.(`Boost Gear: ${gear?.label || 'SUPERSONIC'}`);
+    }
+    lastRocketTapMs = now;
+    virtualInput.boost = true;
+    syncVirtualActions();
+  });
+  function releaseRockets(e) {
+    if (rocketPointerId != null && e && e.pointerId !== rocketPointerId) return;
+    rocketPointerId = null;
+    virtualInput.boost = false;
+    syncVirtualActions();
+  }
+  btnRockets.addEventListener('pointerup', releaseRockets);
+  btnRockets.addEventListener('pointercancel', releaseRockets);
 
   btnWing.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -155,14 +207,6 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
     if (!aerial.state.active) aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
     aerial.setAerialMode('CHUTE');
     onToast?.('Parachute Deployed!');
-  });
-
-  btnRockets.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!aerial.state.active) aerial.startFlight({ yaw: camRig.state.yaw + Math.PI });
-    aerial.setAerialMode('FLIGHT');
-    const gear = aerial.cycleBoostGear?.();
-    onToast?.(`Rockets: ${gear?.label || 'SUPERSONIC'}`);
   });
 
   btnHop.addEventListener('click', (e) => {
@@ -244,8 +288,8 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
 
     const isWing = inAir && aerial.state.mode === 'WINGSUIT';
     const isChute = inAir && aerial.state.mode === 'CHUTE';
-    const isFly = inAir && aerial.state.mode === 'FLIGHT';
-    const isBoost = inAir && Boolean(aerial.state.boosting);
+    const isFly = (inAir && aerial.state.mode === 'FLIGHT') || virtualInput.jump;
+    const isBoost = (inAir && Boolean(aerial.state.boosting)) || virtualInput.boost;
     if (isWing !== lastWing) { lastWing = isWing; btnWing.classList.toggle('active', isWing); }
     if (isChute !== lastChute) { lastChute = isChute; btnChute.classList.toggle('active', isChute); }
     if (isFly !== lastFly) { lastFly = isFly; btnFly.classList.toggle('active', isFly); }

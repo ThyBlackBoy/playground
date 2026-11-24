@@ -39,6 +39,9 @@ export function createInput({ target = window, canvas = null } = {}) {
 
   let virtForward = 0;
   let virtRight = 0;
+  let virtBoost = false;
+  let virtJump = false;
+  let virtDescend = false;
 
   function recomputeAxes() {
     const f = (pressed.has('KeyW') || pressed.has('ArrowUp') ? 1 : 0)
@@ -47,15 +50,22 @@ export function createInput({ target = window, canvas = null } = {}) {
             - (pressed.has('KeyA') || pressed.has('ArrowLeft') ? 1 : 0);
     state.forward = Math.abs(f) > 0.01 ? f : virtForward;
     state.right = Math.abs(r) > 0.01 ? r : virtRight;
-    state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight') || Math.hypot(virtForward, virtRight) > 0.72;
-    state.jump = pressed.has('Space');
-    state.descend = pressed.has('KeyC') || pressed.has('ControlLeft') || pressed.has('ControlRight');
+    state.run = pressed.has('ShiftLeft') || pressed.has('ShiftRight') || virtBoost || Math.hypot(virtForward, virtRight) > 0.72;
+    state.jump = pressed.has('Space') || virtJump;
+    state.descend = pressed.has('KeyC') || pressed.has('ControlLeft') || pressed.has('ControlRight') || virtDescend;
     state.timeScrubDir = (pressed.has('BracketRight') ? 1 : 0) - (pressed.has('BracketLeft') ? 1 : 0);
   }
 
   window.__gwnSetVirtualStick = (f, r) => {
     virtForward = Math.max(-1, Math.min(1, Number(f) || 0));
     virtRight = Math.max(-1, Math.min(1, Number(r) || 0));
+    recomputeAxes();
+  };
+
+  window.__gwnSetVirtualActions = ({ boost, jump, descend } = {}) => {
+    if (boost !== undefined) virtBoost = Boolean(boost);
+    if (jump !== undefined) virtJump = Boolean(jump);
+    if (descend !== undefined) virtDescend = Boolean(descend);
     recomputeAxes();
   };
 

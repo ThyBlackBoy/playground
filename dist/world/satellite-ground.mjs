@@ -202,7 +202,7 @@ export function createRegionalSatelliteHorizon(parentGroup) {
 
   function updateForPosition(origin, lat, lng, groundY = 0) {
     if (!origin) return;
-    const targetY = Math.min(-3.5, groundY - 14.0);
+    const targetY = Math.min(-2.5, groundY - 8.0);
     horizonGroup.position.y = targetY;
     const { tx: cx, ty: cy } = latLngToTile(lat, lng, REGIONAL_ZOOM);
     const centerKey = `${cx},${cy}`;

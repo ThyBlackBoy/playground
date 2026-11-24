@@ -455,15 +455,17 @@ export function createAerialController({ scene, loco, terrain }) {
         ? maxFlightSpd * forward
         : forward < -0.05
           ? -14.0
-          : state.boosting ? gear.boostSpd * 0.72 : (airVehicles.isInAircraft ? gear.cruiseSpd * 0.65 : 0.0);
+          : state.boosting ? gear.boostSpd * 0.92 : (airVehicles.isInAircraft ? gear.cruiseSpd * 0.65 : 0.0);
 
-      // Vertical climb/dive from Space (climb), C/Ctrl (dive), or camera pitch when flying forward
+      // Vertical climb/dive from Space/Hold-Fly (climb), C/Ctrl (dive), or deliberate steep camera pitch;
+      // deadzone around default chase camera tilt keeps level flight rock-steady during Supersonic Boost!
       const climbLimit = state.boosting ? gear.climbSpd : Math.min(24.0, gear.climbSpd * 0.65);
-      let targetVy = Math.sin(airClock * 2.6) * 0.65;
+      let targetVy = state.boosting ? 0 : Math.sin(airClock * 2.6) * 0.35;
       if (jump) targetVy = climbLimit;
       else if (descend) targetVy = -climbLimit;
-      else if (Math.abs(targetFwdSpd) > 2.0) {
-        targetVy = clamp(-cameraPitch * Math.abs(targetFwdSpd) * 0.45, -climbLimit, climbLimit);
+      else if (Math.abs(targetFwdSpd) > 2.0 && Math.abs(cameraPitch) > 0.20) {
+        const effPitch = cameraPitch > 0 ? cameraPitch - 0.20 : cameraPitch + 0.20;
+        targetVy = clamp(-effPitch * Math.abs(targetFwdSpd) * 0.45, -climbLimit, climbLimit);
       }
 
       // Aerodynamic stall buffet when climbing steeply without boost at low airspeed

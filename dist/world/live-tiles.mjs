@@ -568,8 +568,8 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
       const built = buildTileGroup(job.tx, job.ty, job.layers, job.originSnapshot, job.lod);
       mountBuiltTile(job.key, job.tx, job.ty, built, job.layers, job.originSnapshot, job.lod > 0);
       if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
-      // Pace subsequent mounts (130 ms while flying, 55 ms while walking; 0 ms for very first tile on drop)
-      mountCooldown = loadedTiles.size <= 1 ? 0 : (lastFlightSpeed > 18 ? 0.13 : 0.055);
+      // Zero artificial delay for base tiles so real satellite grass/roads always appear immediately even at supersonic speed!
+      mountCooldown = 0;
       return;
     }
   }
@@ -660,11 +660,14 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     group.visible = false;
   }
 
+  let lastHorizonY = -28.0;
+
   function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
     waterUniforms.uTime.value += dt;
     flushOneQueuedTile(dt);
-    horizonBase.position.set(playerPos.x, -6.0, playerPos.z);
+    // Keep deep fallback plane strictly below the 95 km real satellite horizon carpet (never cover it!)
+    horizonBase.position.set(playerPos.x, lastHorizonY, playerPos.z);
     streamTimer -= dt;
     if (streamTimer > 0) return;
 
@@ -685,7 +688,8 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
 
     const here = localToLatLng(playerPos.x, playerPos.z, activeOrigin);
     const localGroundY = elevation.height(playerPos.x, playerPos.z);
-    horizonBase.position.set(playerPos.x, Math.min(-6.0, localGroundY - 22.0), playerPos.z);
+    lastHorizonY = Math.min(-24.0, localGroundY - 32.0);
+    horizonBase.position.set(playerPos.x, lastHorizonY, playerPos.z);
     // Keep the rolling 95 km × 95 km regional satellite horizon cleanly below local terrain elevation!
     regionalHorizon.updateForPosition(activeOrigin, here.lat, here.lng, localGroundY);
     const hereTile = latLngToTile(here.lat, here.lng, MVT_ZOOM);
