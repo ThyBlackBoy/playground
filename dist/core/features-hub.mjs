@@ -36,6 +36,7 @@ import { createWildlifeAndNature, computeNigerianSeasonLush } from '../world/wil
 import { createMiniGames } from '../world/minigames.mjs';
 import { createGlbWorldDressings } from '../world/glb-assets.mjs';
 import { createContactShadows } from '../world/contact-shadows.mjs';
+import { createPhotoreal3DTiles } from '../world/photoreal-3d-tiles.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -74,6 +75,13 @@ export function createFeaturesHub({
   const streetProps = createStreetProps({ scene, terrain });
   const wildlife = createWildlifeAndNature({ scene, terrain });
   const contactShadows = createContactShadows({ scene, terrain });
+  const photoreal3D = createPhotoreal3DTiles({
+    scene,
+    camera: rendererCore.camera,
+    renderer: rendererCore.renderer,
+    terrain,
+    onToast: (msg) => hud.showToast(msg)
+  });
   const glbDressings = createGlbWorldDressings({ scene, terrain });
   glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
@@ -88,6 +96,7 @@ export function createFeaturesHub({
   });
   const profiler = createProfilerOverlay({
     quality,
+    photoreal3D,
     getRenderStats: () => ({ ...(debug?.getStats?.() || {}), materialCount: getMaterialCount() }),
     getTileStats: () => liveTiles?.getStats?.() || {},
     onQualityChanged: (preset) => hud.showToast(`Graphics Quality: ${preset.label}`)
@@ -188,6 +197,7 @@ export function createFeaturesHub({
     aerial,
     multiplayer,
     quality,
+    photoreal3D,
     miniGames: {
       games: miniGames.games,
       get activeGame() { return miniGames.activeGame; },
@@ -345,6 +355,7 @@ export function createFeaturesHub({
       });
       profiler.update();
     }
+    photoreal3D.update();
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;
@@ -389,6 +400,7 @@ export function createFeaturesHub({
   return {
     persistence,
     quality,
+    photoreal3D,
     profiler,
     photoMode,
     interior,

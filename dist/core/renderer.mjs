@@ -155,23 +155,29 @@ export function getToonGradientMap() {
 
 function inferPbrProfile(key = '') {
   const k = String(key).toLowerCase();
-  if (k.includes('glass')) return { roughness: 0.12, envReflect: 0.58, specPower: 48.0, specStrength: 0.52 };
-  if (k.includes('water')) return { roughness: 0.15, envReflect: 0.46, specPower: 40.0, specStrength: 0.44 };
+  if (k.includes('glass')) return { roughness: 0.08, metalness: 0.72, envMapIntensity: 1.85, envReflect: 0.42, specPower: 64.0, specStrength: 0.35 };
+  if (k.includes('water')) return { roughness: 0.10, metalness: 0.25, envMapIntensity: 1.65, envReflect: 0.36, specPower: 48.0, specStrength: 0.30 };
   if (k.includes('danfo') || k.includes('keke') || k.includes('veh')) {
-    return { roughness: 0.26, envReflect: 0.30, specPower: 28.0, specStrength: 0.34 };
+    return { roughness: 0.28, metalness: 0.42, envMapIntensity: 1.25, envReflect: 0.18, specPower: 32.0, specStrength: 0.18 };
+  }
+  if (k.includes('roof')) {
+    return { roughness: 0.46, metalness: 0.36, envMapIntensity: 1.05, envReflect: 0.10, specPower: 18.0, specStrength: 0.12 };
   }
   if (k.includes('road') || k.includes('asphalt')) {
-    return { roughness: 0.64, envReflect: 0.14, specPower: 14.0, specStrength: 0.16 };
+    return { roughness: 0.74, metalness: 0.04, envMapIntensity: 0.72, envReflect: 0.08, specPower: 14.0, specStrength: 0.08 };
   }
-  if (k.includes('wall') || k.includes('concrete') || k.includes('roof')) {
-    return { roughness: 0.72, envReflect: 0.12, specPower: 10.0, specStrength: 0.12 };
+  if (k.includes('wall') || k.includes('concrete') || k.includes('zuma')) {
+    return { roughness: 0.84, metalness: 0.02, envMapIntensity: 0.68, envReflect: 0.06, specPower: 10.0, specStrength: 0.06 };
   }
-  return { roughness: 0.78, envReflect: 0.10, specPower: 8.0, specStrength: 0.08 };
+  if (k.includes('skin') || k.includes('char') || k.includes('cloth') || k.includes('shirt') || k.includes('pants')) {
+    return { roughness: 0.64, metalness: 0.02, envMapIntensity: 0.78, envReflect: 0.06, specPower: 12.0, specStrength: 0.06 };
+  }
+  return { roughness: 0.80, metalness: 0.02, envMapIntensity: 0.72, envReflect: 0.06, specPower: 10.0, specStrength: 0.05 };
 }
 
 /**
- * Creates or returns a cached MeshToonMaterial with the 3-step gradient map and
- * a watercolour dark rim + warm sun highlight edge injected via onBeforeCompile (§5.1, §5.3).
+ * Creates or returns a cached true-PBR MeshStandardMaterial with PMREM sky reflections,
+ * real roughness/metalness, ground-bounce radiance, aerial perspective, rain puddles & night windows.
  */
 export function createToonRimMaterial(key, {
   color = PALETTE.foliageMid,
@@ -185,16 +191,17 @@ export function createToonRimMaterial(key, {
   const cacheKey = `${key}:${color}:${rimColor}:${rimAlpha}:${vertexColors}:${flatShading}:${map ? map.uuid : ''}:${groundDetail}`;
   if (materialCache.has(cacheKey)) return materialCache.get(cacheKey);
 
-  const mat = new THREE.MeshToonMaterial({
+  const rimVec = new THREE.Color(rimColor);
+  const pbr = inferPbrProfile(key);
+  const mat = new THREE.MeshStandardMaterial({
     color,
-    gradientMap: getToonGradientMap(),
+    roughness: pbr.roughness,
+    metalness: pbr.metalness,
+    envMapIntensity: pbr.envMapIntensity,
     vertexColors,
     flatShading,
     map
   });
-
-  const rimVec = new THREE.Color(rimColor);
-  const pbr = inferPbrProfile(key);
   const useEnvFx = Boolean(groundDetail || map);
   const envRefStr = pbr.envReflect.toFixed(3);
   const specPowStr = pbr.specPower.toFixed(1);

@@ -1,0 +1,145 @@
+// Optional Google Photorealistic 3D Tiles Streamer (Zero-Overhead Until Enabled).
+//
+// Lets the player optionally enter their own Google Maps Platform API key in the in-game Phone
+// to stream real aerial-scanned 3D photogrammetry cities (Lagos, Abuja, Port Harcourt, etc.)
+// directly in Three.js via 3d-tiles-renderer (lazy-loaded from jsDelivr CDN).
+// When disabled or without a key, consumes 0 bytes, 0 network calls, and 0 CPU/GPU.
+
+import * as THREE from 'three';
+
+const STORAGE_KEY_API = 'gwn_google_3dtiles_key';
+const STORAGE_KEY_ON = 'gwn_google_3dtiles_on';
+const TILES_CDN = 'https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.7/+esm';
+
+const WGS84_A = 6378137.0;
+const WGS84_F = 1 / 298.257223563;
+const WGS84_E2 = 2 * WGS84_F - WGS84_F * WGS84_F;
+
+/** Computes the exact inverse ENU transform matrix to anchor ECEF 3D Tiles onto local (lat, lng) origin. */
+function makeEcefToLocalMatrix(latDeg, lngDeg, altM = 0) {
+  const lat = THREE.MathUtils.degToRad(latDeg);
+  const lng = THREE.MathUtils.degToRad(lngDeg);
+  const sinLat = Math.sin(lat), cosLat = Math.cos(lat);
+  const sinLng = Math.sin(lng), cosLng = Math.cos(lng);
+  const N = WGS84_A / Math.sqrt(1 - WGS84_E2 * sinLat * sinLat);
+  const x = (N + altM) * cosLat * cosLng;
+  const y = (N + altM) * cosLat * sinLng;
+  const z = (N * (1 - WGS84_E2) + altM) * sinLat;
+
+  // East (+X), Up (+Y), South (+Z in Three.js local coordinates: -North)
+  const east = new THREE.Vector3(-sinLng, cosLng, 0);
+  const north = new THREE.Vector3(-sinLat * cosLng, -sinLat * sinLng, cosLat);
+  const up = new THREE.Vector3(cosLat * cosLng, cosLat * sinLng, sinLat);
+  const south = north.clone().negate();
+
+  const enuToEcef = new THREE.Matrix4().makeBasis(east, up, south);
+  enuToEcef.setPosition(x, y, z);
+  return enuToEcef.invert();
+}
+
+export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToast } = {}) {
+  const group = new THREE.Group();
+  group.name = 'GooglePhotoreal3DTiles';
+  group.visible = false;
+  scene.add(group);
+
+  let apiKey = '';
+  let enabled = false;
+  try {
+    apiKey = localStorage.getItem(STORAGE_KEY_API) || '';
+    enabled = localStorage.getItem(STORAGE_KEY_ON) === '1' && Boolean(apiKey);
+  } catch {}
+
+  let tilesRenderer = null;
+  let loadingModule = false;
+  let anchoredOriginKey = '';
+  let status = enabled ? 'Ready (Real Nigeria)' : 'Off (PBR OpenFreeMap Active)';
+
+  function teardown() {
+    if (tilesRenderer) {
+      try {
+        group.remove(tilesRenderer.group);
+        tilesRenderer.dispose?.();
+      } catch {}
+      tilesRenderer = null;
+    }
+    group.visible = false;
+    anchoredOriginKey = '';
+  }
+
+  async function initRenderer() {
+    if (tilesRenderer || loadingModule || !apiKey) return;
+    loadingModule = true;
+    status = 'Loading Google 3D Tiles...';
+    try {
+      const mod = await import(/* @vite-ignore */ TILES_CDN);
+      const { TilesRenderer } = mod;
+      const rootUrl = `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(apiKey)}`;
+      const tr = new TilesRenderer(rootUrl);
+      tr.setCamera(camera);
+      tr.setResolutionFromRenderer(camera, renderer);
+      tr.errorTarget = 12;
+      tr.maxDepth = 18;
+      tr.lruCache.minSize = 60;
+      tr.lruCache.maxSize = 180;
+      group.add(tr.group);
+      tilesRenderer = tr;
+      status = 'Google Photoreal 3D Active';
+      onToast?.('🌍 Google Photorealistic 3D Tiles connected!');
+    } catch (err) {
+      status = 'Failed — check API key';
+      onToast?.('Google 3D Tiles failed to load (check API key / billing)');
+      enabled = false;
+    } finally {
+      loadingModule = false;
+    }
+  }
+
+  function setConfig({ key, active }) {
+    if (typeof key === 'string') {
+      apiKey = key.trim();
+      try { localStorage.setItem(STORAGE_KEY_API, apiKey); } catch {}
+    }
+    const want = Boolean(active && apiKey);
+    enabled = want;
+    try { localStorage.setItem(STORAGE_KEY_ON, enabled ? '1' : '0'); } catch {}
+    teardown();
+    status = enabled ? 'Connecting...' : 'Off (PBR OpenFreeMap Active)';
+    if (enabled && terrain?.realMode) initRenderer();
+  }
+
+  function update() {
+    if (!enabled || !apiKey || !terrain?.realMode || !terrain?.origin) {
+      if (group.visible) group.visible = false;
+      return;
+    }
+    if (!tilesRenderer && !loadingModule) {
+      initRenderer();
+      return;
+    }
+    if (!tilesRenderer) return;
+    group.visible = true;
+
+    const o = terrain.origin;
+    const oKey = `${o.lat.toFixed(5)},${o.lng.toFixed(5)}`;
+    if (oKey !== anchoredOriginKey) {
+      anchoredOriginKey = oKey;
+      const m = makeEcefToLocalMatrix(o.lat, o.lng, 0);
+      tilesRenderer.group.matrixAutoUpdate = false;
+      tilesRenderer.group.matrix.copy(m);
+      tilesRenderer.group.matrixWorldNeedsUpdate = true;
+    }
+    tilesRenderer.setCamera(camera);
+    tilesRenderer.setResolutionFromRenderer(camera, renderer);
+    tilesRenderer.update();
+  }
+
+  return {
+    get enabled() { return enabled; },
+    get apiKey() { return apiKey; },
+    get status() { return status; },
+    setConfig,
+    update,
+    dispose: teardown
+  };
+}

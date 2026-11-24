@@ -105,34 +105,37 @@ export function createSky({ scene, renderer }) {
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 sky = mix(uHorizon, uZenith, pow(h, 0.58));
-        float hazeBand = exp(-abs(dir.y) * 9.5);
-        sky = mix(sky, uHaze, hazeBand * 0.72);
+        // Physical Rayleigh + Mie atmospheric scattering curve (crisp zenith -> humid coastal horizon)
+        float rayleigh = pow(h, 0.48);
+        vec3 sky = mix(uHorizon, uZenith, rayleigh);
+        float airMass = exp(-max(dir.y, 0.0) * 6.8);
+        sky = mix(sky, uHaze, airMass * 0.78);
 
         vec3 sd = normalize(uSunDir);
         float sunCos = max(dot(dir, sd), 0.0);
 
-        // Warm scatter low in the sky, wrapped around the sun azimuth.
-        float lowSun = exp(-abs(dir.y) * 3.2) *
-          pow(max(dot(normalize(vec3(dir.x, 0.0001, dir.z)), normalize(vec3(sd.x, 0.0001, sd.z))), 0.0), 2.5);
-        sky = mix(sky, uSunColor, lowSun * 0.16);
+        // Mie forward scattering (Henyey-Greenstein phase approximation around sun azimuth)
+        float g = 0.76;
+        float miePhase = (1.0 - g * g) / (4.0 * 3.14159 * pow(max(0.05, 1.0 + g * g - 2.0 * g * sunCos), 1.5));
+        float lowSun = exp(-abs(dir.y) * 2.8) * clamp(miePhase * 0.14, 0.0, 0.55);
+        sky = mix(sky, uSunColor, lowSun * 0.42);
 
-        // Cirrus streaks: mid/upper band only, lit stronger near the sun, gone at the horizon.
-        float band = smoothstep(0.04, 0.30, dir.y) * (1.0 - smoothstep(0.62, 1.0, dir.y));
+        // High-altitude sunlit cirrus streaks
+        float band = smoothstep(0.04, 0.28, dir.y) * (1.0 - smoothstep(0.65, 1.0, dir.y));
         if (band > 0.001) {
           vec2 cuv = dir.xz / max(dir.y, 0.14);
           float w = cirrus(cuv * 0.055 + vec2(sd.x, sd.z) * 0.6);
           float sunLit = 0.55 + 0.45 * pow(sunCos, 3.0);
-          vec3 cirrusColor = mix(vec3(1.0), uSunColor, 0.35 * (1.0 - smoothstep(0.0, 0.45, dir.y)));
-          sky = mix(sky, cirrusColor, w * band * 0.42 * sunLit);
+          vec3 cirrusColor = mix(vec3(1.0), uSunColor, 0.38 * (1.0 - smoothstep(0.0, 0.45, dir.y)));
+          sky = mix(sky, cirrusColor, w * band * 0.38 * sunLit);
         }
 
-        // Layered sun: broad corona, tight glow, bright core — no hard-edged disc.
-        float corona = pow(sunCos, 3.5) * 0.10;
-        float halo = pow(sunCos, 22.0) * 0.34;
-        float glow = pow(sunCos, 480.0) * 0.70;
-        float core = smoothstep(0.99935, 0.99982, sunCos);
-        vec3 col = sky + uSunColor * (corona + halo + glow + core * 1.25);
+        // Physical sun corona + Mie aureole + crisp solar disc
+        float corona = pow(sunCos, 4.0) * 0.12;
+        float halo = pow(sunCos, 28.0) * 0.36;
+        float glow = pow(sunCos, 520.0) * 0.75;
+        float core = smoothstep(0.99945, 0.99985, sunCos);
+        vec3 col = sky + uSunColor * (corona + halo + glow + core * 1.35);
 
         // Interleaved-gradient dither kills 8-bit banding across the long smooth gradient.
         float dither = (hash21(gl_FragCoord.xy) - 0.5) * (1.6 / 255.0);
@@ -144,13 +147,15 @@ export function createSky({ scene, renderer }) {
   skyDome.frustumCulled = false;
   scene.add(skyDome);
 
-  // 5. Puffy 3D sunlit Ghibli cumulus clouds (1 InstancedMesh draw call, drifts gently)
+  // 5. Soft PBR sunlit cumulus clouds (1 InstancedMesh draw call, smooth real light falloff instead of cartoon bands)
   const cloudGeo = new THREE.IcosahedronGeometry(1, 2);
-  const cloudMat = new THREE.MeshToonMaterial({
+  const cloudMat = new THREE.MeshStandardMaterial({
     color: PALETTE.cloudLit,
-    gradientMap: getToonGradientMap(),
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.65,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.84,
     fog: true
   });
   const cloudInst = new THREE.InstancedMesh(cloudGeo, cloudMat, CLOUD_TOTAL);
