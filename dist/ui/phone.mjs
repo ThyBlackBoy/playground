@@ -5,6 +5,7 @@
 
 import { LAGOS_LIFE_VENUES, PH_LIFE_VENUES, STATE_HOTSPOT_VENUES } from '../world/city-life-venues.mjs';
 import { renderPassportHub } from './naija-passport-app.mjs';
+import { renderProExpansionApp } from './exp-phone-pro.mjs';
 
 const NIGERIA_STATES = [
   'Lagos', 'Abuja FCT', 'Rivers', 'Kano', 'Oyo', 'Ogun', 'Enugu', 'Kaduna',
@@ -21,7 +22,8 @@ const APPS = [
   { id: 'life', icon: '🏙️', label: 'City Life', bg: 'linear-gradient(135deg,#7c3aed,#c084fc)' },
   { id: 'air', icon: '🛩️', label: 'Rides', bg: 'linear-gradient(135deg,#dc2626,#fb7185)' },
   { id: 'outfits', icon: '👕', label: 'Fits', bg: 'linear-gradient(135deg,#d97706,#facc15)' },
-  { id: 'passport', icon: '🏆', label: 'Passport', bg: 'linear-gradient(135deg,#0f766e,#10b981)' }
+  { id: 'passport', icon: '🏆', label: 'Passport', bg: 'linear-gradient(135deg,#0f766e,#10b981)' },
+  { id: 'pro', icon: '⚡', label: 'Naija Pro', bg: 'linear-gradient(135deg,#7c3aed,#ec4899)' }
 ];
 
 export function createNaijaPhone({
@@ -37,6 +39,9 @@ export function createNaijaPhone({
   gameplayPack,
   aerialPack,
   vehiclePack,
+  atmospherePack,
+  rpgPack,
+  controlsPack,
   time,
   getCurrentGps,
   onTeleportBookmark,
@@ -740,6 +745,10 @@ export function createNaijaPhone({
     else if (activeApp === 'passport') renderPassportHub({
       screenEl, appHeader, gameplay: gameplayPack, aerialPack, vehiclePack, time,
       onTeleportBookmark, onToast, setOpen, renderBody
+    });
+    else if (activeApp === 'pro') renderProExpansionApp({
+      screenEl, appHeader, gameplayPack, rpgPack, atmospherePack, controlsPack,
+      getCurrentGps, onToast, setOpen, renderBody
     });
   }
 

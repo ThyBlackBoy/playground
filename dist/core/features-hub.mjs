@@ -41,6 +41,10 @@ import { createCharlieAerialPack } from '../world/charlie-aerial-pack.mjs';
 import { createNaijaLivingPack } from '../world/naija-living-pack.mjs';
 import { createNaijaGameplayPack } from '../world/naija-gameplay-pack.mjs';
 import { createNaijaVehicleAndLifePack } from '../world/naija-vehicle-pack.mjs';
+import { createAtmospherePack } from '../world/exp-atmosphere-pack.mjs';
+import { createCulturePack } from '../world/exp-culture-pack.mjs';
+import { createRpgPack } from '../world/exp-rpg-pack.mjs';
+import { createControlsPack } from '../world/exp-controls-pack.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -98,6 +102,10 @@ export function createFeaturesHub({
     onToast: (msg, d) => hud.showToast(msg, d),
     onStateVisit: (st) => gameplayPack.recordStateVisit(st)
   });
+  const atmospherePack = createAtmospherePack({ scene, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
+  const culturePack = createCulturePack({ scene, terrain });
+  const rpgPack = createRpgPack({ scene, terrain, gameplayPack, aerial, onToast: (msg, d) => hud.showToast(msg, d) });
+  const controlsPack = createControlsPack({ aerial, camRig, loco, vehicles, time, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const glbDressings = createGlbWorldDressings({ scene, terrain });
   glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
@@ -116,6 +124,9 @@ export function createFeaturesHub({
     gameplayPack,
     aerialPack,
     vehiclePack,
+    atmospherePack,
+    rpgPack,
+    controlsPack,
     time,
     getRenderStats: () => ({ ...(debug?.getStats?.() || {}), materialCount: getMaterialCount() }),
     getTileStats: () => liveTiles?.getStats?.() || {},
@@ -221,6 +232,9 @@ export function createFeaturesHub({
     gameplayPack,
     aerialPack,
     vehiclePack,
+    atmospherePack,
+    rpgPack,
+    controlsPack,
     time,
     miniGames: {
       games: miniGames.games,
@@ -385,6 +399,10 @@ export function createFeaturesHub({
     livingPack.update(dt, focusPos, time.state);
     gameplayPack.update(dt, focusPos, spd);
     vehiclePack.update(dt, focusPos, time.state);
+    atmospherePack.update(dt, focusPos, time.state);
+    culturePack.update(dt, focusPos);
+    rpgPack.update(dt, focusPos, spd, time.state);
+    controlsPack.update(dt);
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;
@@ -421,6 +439,9 @@ export function createFeaturesHub({
     livingPack.setCanonicalHidden(canonicalMode);
     gameplayPack.setCanonicalHidden(canonicalMode);
     vehiclePack.setCanonicalHidden(canonicalMode);
+    atmospherePack.setCanonicalHidden(canonicalMode);
+    culturePack.setCanonicalHidden(canonicalMode);
+    rpgPack.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
@@ -437,6 +458,9 @@ export function createFeaturesHub({
     gameplayPack,
     aerialPack,
     vehiclePack,
+    atmospherePack,
+    rpgPack,
+    controlsPack,
     time,
     profiler,
     photoMode,
