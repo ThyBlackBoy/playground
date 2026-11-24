@@ -108,7 +108,7 @@ export function createCulturePack({ scene, terrain }) {
     };
     place(suyaGroup, -14, -12, 0.4);
     place(busStop, 16, -15, -0.35);
-    place(bbGroup, 26, -34, -0.2);
+    place(bbGroup, 36, -46, -0.25);
     place(tlGroup, 10, 14, Math.PI);
     place(mastGroup, -42, -48, 0);
     place(fountain, -22, 16, 0);

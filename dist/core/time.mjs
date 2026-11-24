@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 export const GAME_SECONDS_PER_REAL_SECOND = 40;
-export const GOLDEN_HOUR = 17.5;
+export const GOLDEN_HOUR = 14.5;
 export const SEASONS = Object.freeze(['sunny', 'harmattan', 'rainy', 'snow']);
 export const MONTHS = Object.freeze([
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -49,44 +49,44 @@ const KEYFRAMES = [
   {
     name: 'morning',
     hour: 9.0,
-    elevationDeg: 40,
+    elevationDeg: 42,
     azimuthDeg: 105,
-    sunColor: 0xfff6df,
-    sunIntensity: 2.45,
-    skyZenith: 0x3f8fd0,
-    skyHorizon: 0xd8ecf4,
-    fogColor: 0xf6e7c8,
-    fogDensity: 0.00038,
-    hemiIntensity: 0.55,
-    exposure: 1.05
+    sunColor: 0xfffaf0,
+    sunIntensity: 2.65,
+    skyZenith: 0x1e78cf,
+    skyHorizon: 0xbde0f8,
+    fogColor: 0xcbe6f8,
+    fogDensity: 0.00020,
+    hemiIntensity: 0.64,
+    exposure: 1.06
   },
   {
     name: 'noon',
     hour: 13.0,
-    elevationDeg: 72,
+    elevationDeg: 68,
     azimuthDeg: 165,
-    sunColor: 0xfff6df,
-    sunIntensity: 2.6,
-    skyZenith: 0x3f8fd0,
-    skyHorizon: 0xd8ecf4,
-    fogColor: 0xf6e7c8,
-    fogDensity: 0.00034,
-    hemiIntensity: 0.55,
-    exposure: 1.05
+    sunColor: 0xfffdf5,
+    sunIntensity: 2.85,
+    skyZenith: 0x1870c8,
+    skyHorizon: 0xb8dff8,
+    fogColor: 0xc8e4f7,
+    fogDensity: 0.00017,
+    hemiIntensity: 0.68,
+    exposure: 1.06
   },
   {
     name: 'goldenHour',
     hour: 17.5,
-    elevationDeg: 16,
+    elevationDeg: 18,
     azimuthDeg: 248,
-    sunColor: 0xffcc7a,
-    sunIntensity: 2.35,
-    skyZenith: 0x3a6ea8,
-    skyHorizon: 0xf6d3a4,
-    fogColor: 0xf4cfa0,
-    fogDensity: 0.00044,
-    hemiIntensity: 0.54,
-    exposure: 1.14
+    sunColor: 0xffd088,
+    sunIntensity: 2.55,
+    skyZenith: 0x2a69b0,
+    skyHorizon: 0xf4d2a6,
+    fogColor: 0xebd0aa,
+    fogDensity: 0.00028,
+    hemiIntensity: 0.58,
+    exposure: 1.12
   },
   {
     name: 'dusk',

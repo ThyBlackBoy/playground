@@ -166,8 +166,11 @@ function inferPbrProfile(key = '') {
   if (k.includes('road') || k.includes('asphalt')) {
     return { roughness: 0.74, metalness: 0.04, envMapIntensity: 0.72, envReflect: 0.08, specPower: 14.0, specStrength: 0.08 };
   }
+  if (k.includes('terrain') || k.includes('ground') || k.includes('grass') || k.includes('earth')) {
+    return { roughness: 0.94, metalness: 0.0, envMapIntensity: 0.32, envReflect: 0.02, specPower: 6.0, specStrength: 0.02 };
+  }
   if (k.includes('wall') || k.includes('concrete') || k.includes('zuma')) {
-    return { roughness: 0.84, metalness: 0.02, envMapIntensity: 0.68, envReflect: 0.06, specPower: 10.0, specStrength: 0.06 };
+    return { roughness: 0.88, metalness: 0.02, envMapIntensity: 0.45, envReflect: 0.04, specPower: 8.0, specStrength: 0.04 };
   }
   if (k.includes('skin') || k.includes('char') || k.includes('cloth') || k.includes('shirt') || k.includes('pants')) {
     return { roughness: 0.64, metalness: 0.02, envMapIntensity: 0.78, envReflect: 0.06, specPower: 12.0, specStrength: 0.06 };

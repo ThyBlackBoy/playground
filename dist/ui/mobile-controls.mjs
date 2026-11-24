@@ -18,6 +18,7 @@ export function createMobileControls({ aerial, camRig, loco, getActiveVehicle, o
     .cc-compass{background:rgba(15,23,30,.72);backdrop-filter:blur(8px);color:#f1f5f9;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:3px 16px;font-size:11px;font-weight:800;letter-spacing:.14em;display:flex;align-items:center;gap:12px}
     .cc-deg{background:rgba(15,23,30,.82);color:#f2b705;border-radius:6px;padding:1px 6px;font-size:10px;font-weight:900;margin-top:-2px}
     .cc-telem{background:rgba(15,23,30,.78);backdrop-filter:blur(8px);color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:4px 14px;font-size:11.5px;font-weight:800;display:flex;align-items:center;gap:10px}
+    .cc-telem[hidden]{display:none}
     .cc-mode-tag{background:#2563eb;color:#fff;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:900;text-transform:uppercase}
     #ccTouchLayer{position:fixed;inset:0;pointer-events:none;z-index:6;font-family:ui-sans-serif,system-ui,sans-serif}
     #ccTouchLayer[hidden]{display:none}

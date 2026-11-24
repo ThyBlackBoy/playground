@@ -270,10 +270,9 @@ export function createFeaturesHub({
   // Minimal Cockpit / Flight Helmet HUD reticle (only shown when V = FP inside vehicle or flight)
   const cockpitEl = document.createElement('div');
   cockpitEl.id = 'cockpitHud';
-  cockpitEl.hidden = true;
   cockpitEl.style.cssText = [
     'position:fixed', 'inset:0', 'pointer-events:none', 'z-index:5',
-    'display:flex', 'align-items:center', 'justify-content:center'
+    'display:none', 'align-items:center', 'justify-content:center'
   ].join(';');
   cockpitEl.innerHTML = `
     <div style="width:120px;height:120px;border:2px solid rgba(242,183,5,0.75);border-radius:50%;position:relative;box-shadow:0 0 18px rgba(0,0,0,0.22);">
@@ -412,7 +411,7 @@ export function createFeaturesHub({
     const inCockpit = camRig.state.mode === 'FP' && (Boolean(veh) || (aerial.state.active && (aerial.state.mode === 'FLIGHT' || aerial.state.mode === 'WINGSUIT')));
     if (lastCockpitHidden !== !inCockpit) {
       lastCockpitHidden = !inCockpit;
-      cockpitEl.hidden = lastCockpitHidden;
+      cockpitEl.style.display = lastCockpitHidden ? 'none' : 'flex';
     }
     if (inCockpit && cockpitReadout) {
       if (veh) {
