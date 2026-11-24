@@ -271,7 +271,8 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
       if (glbFleetReady && i < glbCars.length) {
         const gm = glbCars[i];
         gm.visible = true;
-        gm.position.set(wx, wy + 0.04, wz);
+        // Ride cleanly on top of the sloped terrain-hugging asphalt deck (zero tire clipping!)
+        gm.position.set(wx, wy + 0.42, wz);
         gm.rotation.set(0, heading, 0);
         // Hide placeholder box for this car slot so only the real sculpted .glb shows!
         _dummy.position.set(0, -999, 0);

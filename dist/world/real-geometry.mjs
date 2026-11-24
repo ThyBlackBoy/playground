@@ -113,13 +113,15 @@ export function buildExactPolygonBuilding(pts, gy, height, wallHex, roofHex) {
 }
 
 /**
- * Builds a seamlessly connected road segment + rounded ash-grey asphalt junction
- * caps at vertices so every corner, curve, and T/4-way intersection connects cleanly.
+ * Builds a true 3D sloped, terrain-hugging road segment + endpoint-matched asphalt junction
+ * caps so roads smoothly follow hills/valleys with ZERO floating stairs, ZERO clipping, and ZERO Z-fighting.
  */
 export function appendConnectedRoadSegment({
   p1,
   p2,
   rw,
+  y1,
+  y2,
   my,
   isBridge,
   isExpressway,
@@ -132,32 +134,42 @@ export function appendConnectedRoadSegment({
   const len = Math.hypot(dx, dz);
   if (len < 1.2) return false;
 
+  const h1 = y1 != null ? y1 : my;
+  const h2 = y2 != null ? y2 : my;
+  const dy = h2 - h1;
+  const len3d = Math.hypot(len, dy);
   const mx = (p1.x + p2.x) * 0.5;
   const mz = (p1.z + p2.z) * 0.5;
+  const midY = (h1 + h2) * 0.5;
   const yaw = Math.atan2(dx, dz);
+  const pitch = Math.max(-0.48, Math.min(0.48, -Math.atan2(dy, len)));
 
   // Pure ash-grey asphalt tint (multiplies cleanly with the ash-grey road texture)
-  const asphaltTint = isBridge ? 0xc2c6cc : 0xb4b8be;
-  const seg = applyRoadBoxUVs(new THREE.BoxGeometry(rw, isBridge ? 1.05 : 0.82, len + 0.35), len + 0.35);
+  const asphaltTint = isBridge ? 0xc4c8ce : isExpressway ? 0xb8bcc2 : 0xb0b4ba;
+  const deckH = isBridge ? 1.05 : 0.72;
+  const seg = applyRoadBoxUVs(new THREE.BoxGeometry(rw, deckH, len3d + 0.45), len3d + 0.45);
+  if (Math.abs(pitch) > 0.002) seg.rotateX(pitch);
   seg.rotateY(yaw);
-  seg.translate(mx, my - 0.36, mz);
+  seg.translate(mx, midY - deckH * 0.46, mz);
   roadGeos.push(paintGeometry(seg, asphaltTint));
 
-  // Seamless rounded asphalt junction disc at vertices so corners & intersections never show V-gaps
-  for (const pt of [p1, p2]) {
+  // Seamless rounded asphalt junction disc placed at each endpoint's exact elevation (zero staircase steps!)
+  const endpoints = [[p1, h1], [p2, h2]];
+  for (const [pt, eh] of endpoints) {
     const qx = Math.round(pt.x * 0.5);
     const qz = Math.round(pt.z * 0.5);
     const jKey = `${qx},${qz},${Math.round(rw)}`;
     if (!junctionSet.has(jKey)) {
       junctionSet.add(jKey);
-      const disc = new THREE.CylinderGeometry(rw * 0.5, rw * 0.5, isBridge ? 1.03 : 0.80, 10);
+      const discH = isBridge ? 1.02 : 0.68;
+      const disc = new THREE.CylinderGeometry(rw * 0.5, rw * 0.5, discH, 10);
       // Map top cap UVs to the pure asphalt center of the road texture (u=0.35) so no kerb stripes appear in junctions!
       const uv = disc.attributes.uv;
       if (uv) {
         for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.35, 0.5);
         uv.needsUpdate = true;
       }
-      disc.translate(pt.x, my - 0.365, pt.z);
+      disc.translate(pt.x, eh - discH * 0.47, pt.z);
       roadGeos.push(paintGeometry(disc, asphaltTint));
     }
   }
@@ -165,24 +177,38 @@ export function appendConnectedRoadSegment({
   if (isBridge && roadCount % 2 === 0) {
     const pier = new THREE.BoxGeometry(rw * 0.58, 8.2, 2.2);
     pier.rotateY(yaw);
-    pier.translate(mx, my - 4.8, mz);
+    pier.translate(mx, midY - 4.8, mz);
     roadGeos.push(paintGeometry(pier, 0xd4d7dc));
+  }
+
+  // Bridge side safety barriers (subtle concrete crash rails)
+  if (isBridge && len > 5) {
+    for (const side of [-1, 1]) {
+      const rail = new THREE.BoxGeometry(0.32, 0.78, len3d + 0.2);
+      if (Math.abs(pitch) > 0.002) rail.rotateX(pitch);
+      rail.rotateY(yaw);
+      const perpX = Math.cos(yaw) * (rw * 0.48) * side;
+      const perpZ = -Math.sin(yaw) * (rw * 0.48) * side;
+      rail.translate(mx + perpX, midY + 0.42, mz + perpZ);
+      roadGeos.push(paintGeometry(rail, 0xe2e6eb));
+    }
   }
 
   // Expressway center median divider + double-arm streetlamps
   if (isExpressway || (isBridge && len > 14)) {
-    const median = new THREE.BoxGeometry(0.48, 0.65, len + 0.2);
+    const median = new THREE.BoxGeometry(0.48, 0.62, len3d + 0.2);
+    if (Math.abs(pitch) > 0.002) median.rotateX(pitch);
     median.rotateY(yaw);
-    median.translate(mx, my + 0.32, mz);
+    median.translate(mx, midY + 0.32, mz);
     roadGeos.push(paintGeometry(median, 0xd8dce0));
 
     if (roadCount % 6 === 0) {
       const pole = new THREE.BoxGeometry(0.20, 6.0, 0.20);
-      pole.translate(mx, my + 3.0, mz);
+      pole.translate(mx, midY + 3.0, mz);
       roadGeos.push(paintGeometry(pole, 0x454a52));
       const arm = new THREE.BoxGeometry(3.0, 0.16, 0.20);
       arm.rotateY(yaw);
-      arm.translate(mx, my + 5.95, mz);
+      arm.translate(mx, midY + 5.95, mz);
       roadGeos.push(paintGeometry(arm, 0xe8edf2));
     }
   }

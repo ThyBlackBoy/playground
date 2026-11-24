@@ -370,21 +370,42 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
         const rw = ROAD_WIDTH[cls] || 6.0;
         const isBridge = f.props.brunnel === 'bridge';
         const isExpressway = cls === 'motorway' || cls === 'trunk';
-        const lift = isBridge ? 5.6 : 0.65;
+        // Staggered hierarchy lift prevents Z-fighting where highways cross secondary/minor streets!
+        const lift = isBridge
+          ? 5.6
+          : cls === 'motorway' ? 0.58
+          : cls === 'trunk' ? 0.54
+          : cls === 'primary' ? 0.50
+          : cls === 'secondary' ? 0.46
+          : cls === 'tertiary' ? 0.42
+          : cls === 'minor' ? 0.38 : 0.34;
 
         for (const line of f.paths) {
           for (let i = 0; i < line.length - 2 && roadCount < limits.maxRoads; i += 2) {
-            const p1 = tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin);
-            const p2 = tileCoordToLocal(line[i + 2], line[i + 3], ext, bounds, origin);
-            const mx = (p1.x + p2.x) * 0.5;
-            const mz = (p1.z + p2.z) * 0.5;
-            const my = Math.max(elevation.height(p1.x, p1.z), elevation.height(mx, mz), elevation.height(p2.x, p2.z)) + lift;
+            const rawP1 = tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin);
+            const rawP2 = tileCoordToLocal(line[i + 2], line[i + 3], ext, bounds, origin);
+            const segDist = Math.hypot(rawP2.x - rawP1.x, rawP2.z - rawP1.z);
+            if (segDist < 1.2) continue;
 
-            if (appendConnectedRoadSegment({ p1, p2, rw, my, isBridge, isExpressway, roadCount, roadGeos, junctionSet })) {
-              roadCount++;
-              roadSegments.push({ x1: p1.x, z1: p1.z, x2: p2.x, z2: p2.z, rw, isBridge });
-              if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
-                roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
+            // Subdivide long segments (> 22 m) so roads smoothly hug 3D Nigerian hills & valleys!
+            const steps = segDist > 22 ? Math.min(6, Math.ceil(segDist / 22)) : 1;
+            for (let s = 0; s < steps && roadCount < limits.maxRoads; s++) {
+              const t0 = s / steps;
+              const t1 = (s + 1) / steps;
+              const p1 = s === 0 ? rawP1 : { x: rawP1.x + (rawP2.x - rawP1.x) * t0, z: rawP1.z + (rawP2.z - rawP1.z) * t0 };
+              const p2 = s === steps - 1 ? rawP2 : { x: rawP1.x + (rawP2.x - rawP1.x) * t1, z: rawP1.z + (rawP2.z - rawP1.z) * t1 };
+              const y1 = elevation.height(p1.x, p1.z) + lift;
+              const y2 = elevation.height(p2.x, p2.z) + lift;
+              const mx = (p1.x + p2.x) * 0.5;
+              const mz = (p1.z + p2.z) * 0.5;
+              const my = (y1 + y2) * 0.5;
+
+              if (appendConnectedRoadSegment({ p1, p2, rw, y1, y2, my, isBridge, isExpressway, roadCount, roadGeos, junctionSet })) {
+                roadCount++;
+                if (s === 0) roadSegments.push({ x1: rawP1.x, z1: rawP1.z, x2: rawP2.x, z2: rawP2.z, rw, isBridge });
+                if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
+                  roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
+                }
               }
             }
           }

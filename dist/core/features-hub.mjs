@@ -45,6 +45,7 @@ import { createAtmospherePack } from '../world/exp-atmosphere-pack.mjs';
 import { createCulturePack } from '../world/exp-culture-pack.mjs';
 import { createRpgPack } from '../world/exp-rpg-pack.mjs';
 import { createControlsPack } from '../world/exp-controls-pack.mjs';
+import { createEnvironmentPhysics } from '../world/env-physics.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
 export function createFeaturesHub({
@@ -106,6 +107,7 @@ export function createFeaturesHub({
   const culturePack = createCulturePack({ scene, terrain });
   const rpgPack = createRpgPack({ scene, terrain, gameplayPack, aerial, onToast: (msg, d) => hud.showToast(msg, d) });
   const controlsPack = createControlsPack({ aerial, camRig, loco, vehicles, time, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
+  const envPhysics = createEnvironmentPhysics({ scene, terrain, loco, vehicles, getActiveVehicle });
   const glbDressings = createGlbWorldDressings({ scene, terrain });
   glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
@@ -403,6 +405,7 @@ export function createFeaturesHub({
     culturePack.update(dt, focusPos);
     rpgPack.update(dt, focusPos, spd, time.state);
     controlsPack.update(dt);
+    envPhysics.update(dt, focusPos, time.state);
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;
@@ -442,6 +445,7 @@ export function createFeaturesHub({
     atmospherePack.setCanonicalHidden(canonicalMode);
     culturePack.setCanonicalHidden(canonicalMode);
     rpgPack.setCanonicalHidden(canonicalMode);
+    envPhysics.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);

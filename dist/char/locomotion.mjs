@@ -156,7 +156,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (x >= c.minX - 0.15 && x <= c.maxX + 0.15 && z >= c.minZ - 0.15 && z <= c.maxZ + 0.15) {
-        if (curY >= c.maxY - 0.45 && c.maxY > bestY) {
+        // Allow smooth auto step-up onto curbs/ledges <= 0.65m AND rooftop/bridge standing!
+        if (curY >= c.maxY - 0.65 && c.maxY > bestY) {
           bestY = c.maxY;
         }
       }
@@ -184,7 +185,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < colliders.length; i++) {
         const c = colliders[i];
-        if (root.position.y >= c.maxY - 0.35) continue;
+        // Allow stepping smoothly onto curbs/ledges <= 0.62m above feet
+        if (root.position.y >= c.maxY - 0.62) continue;
         if (
           x + PLAYER_RADIUS < c.minX ||
           x - PLAYER_RADIUS > c.maxX ||
@@ -294,6 +296,15 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     let turnDiff = 0;
     state.turnRate = 0;
 
+    // Sample live terrain slope normal & coastal water wading state for physical movement response
+    terrain.normalInto(prevX, prevZ, _groundNormal);
+    const ny = clamp(_groundNormal[1], 0, 1);
+    const slopeAngleDeg = Math.acos(ny) * (180 / Math.PI);
+    const isCoastalWater = Boolean(terrain.realMode && terrain.origin && terrain.origin.lat < 6.75 && root.position.y <= 0.85);
+    state.inWater = isCoastalWater;
+    state.slopeDeg = slopeAngleDeg;
+    state.sliding = state.grounded && slopeAngleDeg > 42;
+
     if (mag > 0.02) {
       const dirX = -Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * right;
       const dirZ = -Math.cos(cameraYaw) * forward - Math.sin(cameraYaw) * right;
@@ -312,18 +323,17 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       root.rotation.y += dYaw;
       state.turnRate = dYaw / safeDt;
 
-      // Slope tangent movement (§8: walkable ≤ 42°, slide 42–56°, blocked > 56°)
-      terrain.normalInto(prevX, prevZ, _groundNormal);
-      const ny = clamp(_groundNormal[1], 0, 1);
-      const slopeAngleDeg = Math.acos(ny) * (180 / Math.PI);
-      const slopeScale = slopeAngleDeg > 56 ? 0 : slopeAngleDeg > 42 ? 0.45 : 1.0;
+      // Directional slope physics: uphill slows down realistically, downhill accelerates gently, water adds wading drag!
+      const slopeDot = ux * _groundNormal[0] + uz * _groundNormal[2]; // >0 downhill, <0 uphill
+      const gradeFactor = clamp(1.0 + slopeDot * 0.35, 0.72, 1.18);
+      const slopeScale = (slopeAngleDeg > 56 ? 0.12 : slopeAngleDeg > 42 ? 0.42 : gradeFactor) * (isCoastalWater ? 0.68 : 1.0);
 
       const step = state.speed * slopeScale * safeDt;
       const res = resolveHorizontalColliders(prevX + ux * step, prevZ + uz * step);
       root.position.x = res.x;
       root.position.z = res.z;
     } else if (state.speed > 0.01) {
-      const step = state.speed * safeDt;
+      const step = state.speed * (isCoastalWater ? 0.68 : 1.0) * safeDt;
       const res = resolveHorizontalColliders(
         prevX + Math.sin(root.rotation.y) * step,
         prevZ + Math.cos(root.rotation.y) * step
@@ -335,6 +345,19 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       const res = resolveHorizontalColliders(prevX, prevZ);
       root.position.x = res.x;
       root.position.z = res.z;
+    }
+
+    // Steep cliff gravity sliding (e.g. Zuma Rock granite face > 42°): slide smoothly downhill with dust puffs!
+    if (state.sliding) {
+      const slideSpd = clamp((slopeAngleDeg - 42) * 0.28, 0.8, 7.5);
+      const sx = _groundNormal[0] * slideSpd * safeDt;
+      const sz = _groundNormal[2] * slideSpd * safeDt;
+      const sRes = resolveHorizontalColliders(root.position.x + sx, root.position.z + sz);
+      root.position.x = sRes.x;
+      root.position.z = sRes.z;
+      if (Math.random() < 0.25) {
+        spawnDust(root.position.x, root.position.y, root.position.z, -_groundNormal[0] * 1.2, 0.6, -_groundNormal[2] * 1.2, 0.42);
+      }
     }
 
     // Jump, ledge vaulting & gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)
