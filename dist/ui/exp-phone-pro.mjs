@@ -31,6 +31,39 @@ const NAIJA_PROVERBS = [
 let proTab = 'shop'; // 'shop' | 'events' | 'achieve' | 'trivia'
 let triviaIdx = 0;
 
+export function renderIwajuApp({ screenEl, appHeader, iwajuPack, setOpen, renderBody }) {
+  appHeader('🦎 Iwájú · Future Lagos', iwajuPack?.enabled ? 'ACTIVE' : 'PAUSED');
+
+  const heroCard = document.createElement('div');
+  heroCard.className = 'np-card';
+  heroCard.style.borderColor = '#06f9f9';
+  heroCard.innerHTML = `<div style="font-size:11.5px;font-weight:900;color:#06f9f9;">Africanfuturist Nigeria (Eko 2045)</div><div class="np-sub">Hover-Danfos, Micro-Chopper Kekes, Otin Cyber-Agama Companion, Sky-Hawker Drones & Island vs. Mainland Holograms!</div>`;
+  screenEl.appendChild(heroCard);
+
+  const actions = [
+    ['🚌 Pilot Iwájú Hover-Danfo (U)', () => { iwajuPack?.pilotIwajuCraft?.('hover_danfo'); setOpen(false); }],
+    ['🛺 Pilot Flying Aero-Keke (U)', () => { iwajuPack?.pilotIwajuCraft?.('aero_keke'); setOpen(false); }],
+    [
+      `🦎 Otin "Ija Mode" Shield (K): ${iwajuPack?.ijaMode ? 'ENGAGED ⚡' : 'Standby'}`,
+      () => { iwajuPack?.toggleIjaMode?.(); renderBody(); }
+    ],
+    ['🏙️ Drop: Island Skyline (VI & Ikoyi)', () => { iwajuPack?.jumpToIwajuDistrict?.('island'); setOpen(false); }],
+    ['🔧 Drop: Mainland Tech Hub (Yaba)', () => { iwajuPack?.jumpToIwajuDistrict?.('mainland'); setOpen(false); }],
+    [
+      `✨ Iwájú Sky-Traffic & Holograms: ${iwajuPack?.enabled ? 'ON' : 'OFF'}`,
+      () => { iwajuPack?.setEnabled?.(!iwajuPack.enabled); renderBody(); }
+    ]
+  ];
+
+  for (const [label, fn] of actions) {
+    const b = document.createElement('button');
+    b.className = `np-item${label.includes('ENGAGED') ? ' active' : ''}`;
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    screenEl.appendChild(b);
+  }
+}
+
 export function renderProExpansionApp({
   screenEl,
   appHeader,

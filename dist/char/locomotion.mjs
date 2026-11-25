@@ -469,6 +469,11 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     if (bones.spine) bones.spine.rotation.x += state.pitchLean * 0.52;
     if (bones.spine1) bones.spine1.rotation.x += state.pitchLean * 0.48 + breath;
 
+    // Subtle Iwájú (Disney × Kugali) expressive elastic squash-and-stretch on jump/landing & brisk turn follow-through!
+    const airStretch = !state.grounded ? clamp(state.vel.y * 0.008, -0.04, 0.06) : 0;
+    const squash = state.landDip * 0.45 - airStretch;
+    rig.model.scale.set(1 + squash * 0.65, 1 - squash, 1 + squash * 0.65);
+
     const wantLook = clamp(turnDiff * 0.68, -0.48, 0.48);
     state.turnAnticipation = expSpring(state.turnAnticipation, wantLook, 11.0, safeDt);
     if (bones.head) bones.head.rotation.y += state.turnAnticipation * 0.72;

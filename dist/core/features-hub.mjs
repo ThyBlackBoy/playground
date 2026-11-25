@@ -44,6 +44,7 @@ import { createNaijaVehicleAndLifePack } from '../world/naija-vehicle-pack.mjs';
 import { createAtmospherePack } from '../world/exp-atmosphere-pack.mjs';
 import { createCulturePack } from '../world/exp-culture-pack.mjs';
 import { createNaijaAssignedLife } from '../world/naija-assigned-life.mjs';
+import { createIwajuPack } from '../world/iwaju-pack.mjs';
 import { createRpgPack } from '../world/exp-rpg-pack.mjs';
 import { createControlsPack } from '../world/exp-controls-pack.mjs';
 import { createEnvironmentPhysics } from '../world/env-physics.mjs';
@@ -115,6 +116,16 @@ export function createFeaturesHub({
     getActiveVehicle,
     onToast: (msg, d) => hud.showToast(msg, d)
   });
+  const iwajuPack = createIwajuPack({
+    scene,
+    terrain,
+    loco,
+    aerial,
+    camRig,
+    gameplayPack,
+    triggerRealNigeriaSkyDrop,
+    onToast: (msg, d) => hud.showToast(msg, d)
+  });
   const rpgPack = createRpgPack({ scene, terrain, gameplayPack, aerial, onToast: (msg, d) => hud.showToast(msg, d) });
   const controlsPack = createControlsPack({ aerial, camRig, loco, vehicles, time, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const envPhysics = createEnvironmentPhysics({ scene, terrain, loco, vehicles, getActiveVehicle });
@@ -141,6 +152,7 @@ export function createFeaturesHub({
     assignedLife,
     rpgPack,
     controlsPack,
+    iwajuPack,
     studioAvatar,
     time,
     getRenderStats: () => ({ ...(debug?.getStats?.() || {}), materialCount: getMaterialCount() }),
@@ -251,6 +263,7 @@ export function createFeaturesHub({
     assignedLife,
     rpgPack,
     controlsPack,
+    iwajuPack,
     studioAvatar,
     time,
     miniGames: {
@@ -418,6 +431,7 @@ export function createFeaturesHub({
     atmospherePack.update(dt, focusPos, time.state);
     culturePack.update(dt, focusPos);
     assignedLife.update(dt, focusPos);
+    iwajuPack.update(dt, focusPos, spd);
     rpgPack.update(dt, focusPos, spd, time.state);
     controlsPack.update(dt);
     envPhysics.update(dt, focusPos, time.state);
@@ -461,6 +475,7 @@ export function createFeaturesHub({
     atmospherePack.setCanonicalHidden(canonicalMode);
     culturePack.setCanonicalHidden(canonicalMode);
     assignedLife.setCanonicalHidden(canonicalMode);
+    iwajuPack.setCanonicalHidden(canonicalMode);
     rpgPack.setCanonicalHidden(canonicalMode);
     envPhysics.setCanonicalHidden(canonicalMode);
     if (canonicalMode) {
@@ -483,6 +498,7 @@ export function createFeaturesHub({
     assignedLife,
     rpgPack,
     controlsPack,
+    iwajuPack,
     studioAvatar,
     time,
     profiler,

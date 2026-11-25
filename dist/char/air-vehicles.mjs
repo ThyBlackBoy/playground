@@ -15,7 +15,11 @@
 // Reuses existing cached materials -> 0 new materials added!
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
+
+const IWAJU_MODEL_BASE = new URL('../assets/models/blender/iwaju/', import.meta.url);
+const gltfLoader = new GLTFLoader();
 
 export const BOOST_GEARS = Object.freeze([
   { id: 1, name: 'SONIC', label: 'Gear 1 · Sonic (400 km/h)', cruiseSpd: 34, boostSpd: 110, climbSpd: 30 },
@@ -26,6 +30,8 @@ export const BOOST_GEARS = Object.freeze([
 
 export const AIR_MODES = Object.freeze([
   { id: 'hero', name: 'Hero Flight Suit', icon: '🦅', defaultGear: 1 },
+  { id: 'hover_danfo', name: 'Iwájú Hover-Danfo', icon: '🚌', defaultGear: 1 },
+  { id: 'aero_keke', name: 'Iwájú Flying Aero-Keke', icon: '🛺', defaultGear: 1 },
   { id: 'plane', name: 'Naija Bush Plane', icon: '🛩️', defaultGear: 2 },
   { id: 'jet', name: 'Supersonic Eagle Jet', icon: '✈️', defaultGear: 3 },
   { id: 'chopper', name: 'Naija Air Chopper', icon: '🚁', defaultGear: 1 }
@@ -111,6 +117,36 @@ export function createMidAirVehicles(parentGroup) {
   chopperGroup.add(cBody, cGlass, cBoom, cRotor);
   root.add(chopperGroup);
 
+  // 4. 🚌 Iwájú Hover-Danfo & 5. 🛺 Iwájú Flying Aero-Keke (Blender 5.3 PBR vertex-color .glb!)
+  const hoverDanfoGroup = new THREE.Group();
+  hoverDanfoGroup.visible = false;
+  root.add(hoverDanfoGroup);
+
+  const aeroKekeGroup = new THREE.Group();
+  aeroKekeGroup.visible = false;
+  root.add(aeroKekeGroup);
+
+  const iwajuVcolMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.34,
+    metalness: 0.28,
+    envMapIntensity: 0.95
+  });
+
+  gltfLoader.load(new URL('iwaju_hover_danfo.glb', IWAJU_MODEL_BASE).href, (gltf) => {
+    const s = gltf.scene || gltf.scenes?.[0];
+    if (!s) return;
+    s.traverse((o) => { if (o.isMesh) { o.material = iwajuVcolMat; o.castShadow = true; } });
+    hoverDanfoGroup.add(s);
+  });
+  gltfLoader.load(new URL('iwaju_aero_keke.glb', IWAJU_MODEL_BASE).href, (gltf) => {
+    const s = gltf.scene || gltf.scenes?.[0];
+    if (!s) return;
+    s.traverse((o) => { if (o.isMesh) { o.material = iwajuVcolMat; o.castShadow = true; } });
+    aeroKekeGroup.add(s);
+  });
+
   let modeIndex = 0;
   let gearIndex = 0;
 
@@ -121,6 +157,8 @@ export function createMidAirVehicles(parentGroup) {
     planeGroup.visible = mode.id === 'plane';
     jetGroup.visible = mode.id === 'jet';
     chopperGroup.visible = mode.id === 'chopper';
+    hoverDanfoGroup.visible = mode.id === 'hover_danfo';
+    aeroKekeGroup.visible = mode.id === 'aero_keke';
     return mode;
   }
 
@@ -160,8 +198,15 @@ export function createMidAirVehicles(parentGroup) {
     planeGroup.visible = mode.id === 'plane';
     jetGroup.visible = mode.id === 'jet';
     chopperGroup.visible = mode.id === 'chopper';
+    hoverDanfoGroup.visible = mode.id === 'hover_danfo';
+    aeroKekeGroup.visible = mode.id === 'aero_keke';
 
     root.rotation.set(-pitch * 0.85, 0, -bank);
+    if (mode.id === 'hover_danfo' || mode.id === 'aero_keke') {
+      root.position.y = Math.sin(performance.now() * 0.006) * 0.14;
+    } else {
+      root.position.y = 0;
+    }
     if (mode.id === 'plane') {
       pProp.rotation.z += dt * (boosting ? 48 : 26);
     } else if (mode.id === 'jet') {
