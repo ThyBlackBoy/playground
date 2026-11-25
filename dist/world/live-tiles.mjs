@@ -7,7 +7,7 @@ import { getRegionalArchitectureAt } from './state-architecture.mjs';
 import { decodeMvt } from './mvt.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
-import { getBuildingFacadeTexture, getBuildingBumpTexture, getGlassTowerTexture, getRoofTexture, getRoofBumpTexture, getRoadTexture, applyBuildingBoxUVs } from './textures.mjs';
+import { getBuildingFacadeTexture, getBuildingBumpTexture, getBuildingRoughnessTexture, getBuildingAOTex, getGlassTowerTexture, getRoofTexture, getRoofBumpTexture, getRoofRoughnessTexture, getRoadTexture, getRoadRoughnessTexture, applyBuildingBoxUVs } from './textures.mjs';
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
 import { buildSatelliteGroundMesh, createRegionalSatelliteHorizon } from './satellite-ground.mjs';
 import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
@@ -66,6 +66,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(rep, rep);
+    t.anisotropy = 8;
     return t;
   };
   const wallPlasterNor = loadTilePbr('wall_plaster_nor.jpg', 2);
@@ -74,23 +75,23 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   const roofZincNor = loadTilePbr('roof_zinc_nor.jpg', 2);
   const liveAsphaltNor = loadTilePbr('asphalt_nor.jpg', 1);
 
-  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48, map: getBuildingFacadeTexture() });
+  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.048, map: getBuildingFacadeTexture(), roughnessMap: getBuildingRoughnessTexture(), aoMap: getBuildingAOTex() });
   wallMat.normalMap = wallPlasterNor;
   wallMat.normalScale = new THREE.Vector2(0.55, 0.55);
-  const glassWallMat = createToonRimMaterial('lagosGlassTower', { color: 0xffffff, vertexColors: true, rimAlpha: 0.32, map: getGlassTowerTexture() });
+  const glassWallMat = createToonRimMaterial('lagosGlassTower', { color: 0xffffff, vertexColors: true, rimAlpha: 0.032, map: getGlassTowerTexture() });
   glassWallMat.roughness = 0.08;
   glassWallMat.metalness = 0.76;
   glassWallMat.envMapIntensity = 2.0;
-  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55, map: roofZincDiff });
+  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.055, map: roofZincDiff, roughnessMap: getRoofRoughnessTexture() });
   roofMat.normalMap = roofZincNor;
   roofMat.normalScale = new THREE.Vector2(0.75, 0.75);
-  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });
+  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.025, map: getRoadTexture(), roughnessMap: getRoadRoughnessTexture() });
   roadMat.normalMap = liveAsphaltNor;
   roadMat.normalScale = new THREE.Vector2(0.6, 0.6);
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -2;
   const waterUniforms = { uTime: { value: 0 } };
-  const waterMat = createToonRimMaterial('vehGlass', { color: 0x1b5c7a, rimAlpha: 0.14 });
+  const waterMat = createToonRimMaterial('vehGlass', { color: 0x1b5c7a, rimAlpha: 0.014 });
   waterMat.roughness = 0.06;
   waterMat.metalness = 0.35;
   waterMat.envMapIntensity = 2.0;
@@ -134,8 +135,8 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
       );
   };
   waterMat.customProgramCacheKey = () => 'lagoon-water-pbr';
-  const trunkMat = createToonRimMaterial('trunk', { color: PALETTE.earthWet, rimAlpha: 0.55 });
-  const canopyMat = createToonRimMaterial('canopy', { color: PALETTE.foliageMid, rimAlpha: 0.55 });
+  const trunkMat = createToonRimMaterial('trunk', { color: PALETTE.earthWet, rimAlpha: 0.055 });
+  const canopyMat = createToonRimMaterial('canopy', { color: PALETTE.foliageMid, rimAlpha: 0.055 });
   const canopyUniforms = { uSeasonLush: { value: 1.0 } };
   const prevCanopyCompile = canopyMat.onBeforeCompile;
   canopyMat.onBeforeCompile = (shader, r) => {

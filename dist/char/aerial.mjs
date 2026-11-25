@@ -401,7 +401,10 @@ export function createAerialController({ scene, loco, terrain }) {
     loco.state.actualSpeed = 0;
     loco.state.landDip = 0.06;
     loco.state.landTimer = 0.28;
-    loco.state.actions.JumpLand?.reset().play();
+    if (loco.state.actions.JumpLand) {
+      loco.state.actions.JumpLand.enabled = true;
+      loco.state.actions.JumpLand.reset().play();
+    }
 
     state.active = false;
     state.mode = 'NONE';
@@ -622,8 +625,10 @@ export function createAerialController({ scene, loco, terrain }) {
     for (const k of ['Idle', 'Walk', 'Run', 'JumpAir', 'HoverFly', 'Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote']) {
       if (!actions[k]) continue;
       const targetW = k === wantClip ? 1.0 : 0.0;
-      const curW = actions[k].getEffectiveWeight();
-      actions[k].setEffectiveWeight(curW + (targetW - curW) * Math.min(1, safeDt * 10));
+      const curW = actions[k].enabled ? actions[k].getEffectiveWeight() : 0.0;
+      const nextW = curW + (targetW - curW) * Math.min(1, safeDt * 10);
+      actions[k].enabled = nextW > 0.002;
+      if (actions[k].enabled) actions[k].setEffectiveWeight(nextW);
     }
     loco.state.mixer.update(safeDt);
 

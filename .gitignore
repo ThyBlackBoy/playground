@@ -11,3 +11,5 @@ tests/.shots/
 # Local screenshot sweeps and throwaway probes
 .swoop/
 tests/.probe-*.mjs
+
+.vercel

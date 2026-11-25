@@ -190,7 +190,7 @@ export function createZumaLandmark({ scene, terrain }) {
   const monolithMat = createToonRimMaterial('zumaMonolith', {
     color: 0xffffff,
     vertexColors: true,
-    rimAlpha: 0.2,
+    rimAlpha: 0.02,
     groundDetail: true // world-space granite grain layered over the authored vertex weathering
   });
   const monolithGeo = buildMonolithGeometry(terrain);
@@ -271,8 +271,8 @@ export function createZumaLandmark({ scene, terrain }) {
   roofGeos.push(paintGeo(plaqueGeo, PALETTE.goldAccent));
 
   // Reuse existing streetWall & streetRoof toon/rim materials (0 new materials!)
-  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48 });
-  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55 });
+  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.048 });
+  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.055 });
 
   const villageWalls = new THREE.Mesh(mergeGeometries(wallGeos, false), wallMat);
   villageWalls.castShadow = true;
@@ -284,7 +284,7 @@ export function createZumaLandmark({ scene, terrain }) {
 
   // 4. Instanced Stone Cairns along the climbable shoulder trail + Village Trading Umbrellas
   const cairnGeo = new THREE.DodecahedronGeometry(0.65, 0);
-  const cairnMat = createToonRimMaterial('rock', { color: PALETTE.concrete, rimAlpha: 0.55 });
+  const cairnMat = createToonRimMaterial('rock', { color: PALETTE.concrete, rimAlpha: 0.055 });
   const cairnPositions = [];
   for (let i = 0; i < ZUMA_TRAIL_POINTS.length - 1; i++) {
     const [ax, az] = ZUMA_TRAIL_POINTS[i];
@@ -320,7 +320,7 @@ export function createZumaLandmark({ scene, terrain }) {
   // Village umbrellas (8 instances)
   const umbGeo = new THREE.ConeGeometry(1.4, 0.75, 7);
   umbGeo.translate(0, 2.25, 0);
-  const umbMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.5 });
+  const umbMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.05 });
   const umbInst = new THREE.InstancedMesh(umbGeo, umbMat, 8);
   const _col = new THREE.Color();
   for (let i = 0; i < 8; i++) {

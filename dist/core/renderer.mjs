@@ -185,7 +185,7 @@ function inferPbrProfile(key = '') {
 export function createToonRimMaterial(key, {
   color = PALETTE.foliageMid,
   rimColor = PALETTE.rimInk,
-  rimAlpha = 0.55,
+  rimAlpha = 0.05,
   vertexColors = false,
   flatShading = false,
   map = null,

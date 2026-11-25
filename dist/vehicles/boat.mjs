@@ -17,10 +17,10 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
   const hullGroup = new THREE.Group();
   root.add(hullGroup);
 
-  const whiteMat = createToonRimMaterial('zumaHero', { color: 0xffffff, vertexColors: false, rimAlpha: 0.35 });
-  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.5 });
-  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
-  const glassMat = createToonRimMaterial('vehGlass', { color: PALETTE.waterSurface, rimAlpha: 0.22 });
+  const whiteMat = createToonRimMaterial('zumaHero', { color: 0xffffff, vertexColors: false, rimAlpha: 0.035 });
+  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 });
+  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
+  const glassMat = createToonRimMaterial('vehGlass', { color: PALETTE.waterSurface, rimAlpha: 0.022 });
 
   const boatMeshGroup = new THREE.Group();
   hullGroup.add(boatMeshGroup);

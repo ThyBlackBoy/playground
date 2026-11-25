@@ -7,10 +7,14 @@ import * as THREE from 'three';
 
 let _facadeTex = null;
 let _facadeBumpTex = null;
+let _facadeRoughTex = null;
+let _facadeAOTex = null;
 let _glassTowerTex = null;
 let _roofTex = null;
 let _roofBumpTex = null;
+let _roofRoughTex = null;
 let _roadTex = null;
+let _roadRoughTex = null;
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -184,7 +188,7 @@ export function getBuildingFacadeTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   _facadeTex = tex;
   return tex;
@@ -215,7 +219,7 @@ export function getRoofTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   _roofTex = tex;
   return tex;
@@ -293,7 +297,7 @@ export function getGlassTowerTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   _glassTowerTex = tex;
   return tex;
@@ -352,7 +356,7 @@ export function getRoadTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   _roadTex = tex;
   return tex;
@@ -457,4 +461,105 @@ export function applyRoadBoxUVs(boxGeo, len) {
   }
   uv.needsUpdate = true;
   return boxGeo;
+}
+
+/**
+ * Procedural PBR roughness maps - deterministic, matches facade/roof/road.
+ * Uses the same deterministic hash so worldgen stays seed-reproducible.
+ */
+function hashN(n) {
+  let h = n * 374761393 + 668265263;
+  h = (h ^ (h >> 13)) * 1274126177;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+
+export function getBuildingRoughnessTexture() {
+  if (_facadeRoughTex) return _facadeRoughTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const n = hashN(x * 31 + y * 101) * 0.35;
+      const base = 0.82 - n;
+      const idx = (y * W + x) * 4;
+      img.data[idx] = img.data[idx + 1] = img.data[idx + 2] = Math.round(base * 255);
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  _facadeRoughTex = tex;
+  return tex;
+}
+
+export function getBuildingAOTex() {
+  if (_facadeAOTex) return _facadeAOTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  const stories = 4;
+  const storyH = H / stories;
+  for (let s = 0; s < stories; s++) {
+    const y = s * storyH;
+    ctx.fillStyle = 'rgba(80,68,52,0.28)';
+    ctx.fillRect(0, y + 8, W, 10);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  _facadeAOTex = tex;
+  return tex;
+}
+
+export function getRoofRoughnessTexture() {
+  if (_roofRoughTex) return _roofRoughTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const band = (Math.floor(y / 16) % 2) * 0.12;
+      const n = hashN(x * 17 + y * 59) * 0.18;
+      const base = 0.55 - band - n;
+      const idx = (y * W + x) * 4;
+      img.data[idx] = img.data[idx + 1] = img.data[idx + 2] = Math.round(base * 255);
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  _roofRoughTex = tex;
+  return tex;
+}
+
+export function getRoadRoughnessTexture() {
+  if (_roadRoughTex) return _roadRoughTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const n = hashN(x * 43 + y * 7) * 0.22;
+      const base = 0.88 - n;
+      const idx = (y * W + x) * 4;
+      img.data[idx] = img.data[idx + 1] = img.data[idx + 2] = Math.round(base * 255);
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  _roadRoughTex = tex;
+  return tex;
 }

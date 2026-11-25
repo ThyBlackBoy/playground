@@ -129,7 +129,7 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
   const terrainMat = createToonRimMaterial('terrain', {
     color: 0xffffff,
     vertexColors: true,
-    rimAlpha: 0.35,
+    rimAlpha: 0.035,
     map: grassDiff,
     groundDetail: true
   });
@@ -137,15 +137,15 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
   terrainMat.normalScale = new THREE.Vector2(0.75, 0.75);
   const trunkMat = createToonRimMaterial('trunk', {
     color: PALETTE.earthWet,
-    rimAlpha: 0.55
+    rimAlpha: 0.055
   });
   const canopyMat = createToonRimMaterial('canopy', {
     color: PALETTE.foliageMid,
-    rimAlpha: 0.55
+    rimAlpha: 0.055
   });
   const rockMat = createToonRimMaterial('rock', {
     color: PALETTE.concrete,
-    rimAlpha: 0.55
+    rimAlpha: 0.055
   });
 
   const skirtGeo = buildSkirtGeometry(terrain);

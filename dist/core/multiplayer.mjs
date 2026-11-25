@@ -381,9 +381,11 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
   }
 
   let bcastTimer = 0;
+  let lastBcastWallMs = 0;
   let dbGpsTimer = 0;
 
   function update(dt, playerPos, playerYaw, gpsInfo, outfitId = 'explorer') {
+    if (typeof window !== 'undefined' && window.__gw?.isRafPaused?.()) return;
     // Smoothly interpolate remote 3D friend avatars
     const now = performance.now();
     for (const [id, p] of peers) {
@@ -403,8 +405,9 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
     }
 
     bcastTimer += dt;
-    if (bcastTimer >= 0.12 && channel && playerPos) {
+    if (bcastTimer >= 0.12 && now - lastBcastWallMs >= 120 && channel && playerPos) {
       bcastTimer = 0;
+      lastBcastWallMs = now;
       channel.send({
         type: 'broadcast',
         event: 'pos',

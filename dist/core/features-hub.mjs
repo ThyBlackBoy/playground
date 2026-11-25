@@ -346,7 +346,8 @@ export function createFeaturesHub({
     } else if (e.code === 'KeyJ' && !aerial.state.active && !getActiveVehicle?.()) {
       const act = loco.state.actions?.AfrobeatsDance;
       if (act) {
-        const playing = act.getEffectiveWeight() > 0.5;
+        const playing = act.enabled && act.getEffectiveWeight() > 0.5;
+        act.enabled = !playing;
         act.setEffectiveWeight(playing ? 0 : 1);
         if (!playing) act.reset().play();
         hud.showToast(playing ? 'Stopped dancing' : '💃 Afrobeats Dance! (Press J to stop)');
@@ -363,6 +364,7 @@ export function createFeaturesHub({
   });
 
   let envClock = 0;
+  let envTick = 0;
   let lastOriginKey = '';
   let canonicalMode = false;
   let lastCockpitHidden = true;
@@ -386,6 +388,9 @@ export function createFeaturesHub({
 
   function update(dt, focusPos, focusVel) {
     envClock += dt;
+    envTick = (envTick + 1) | 0;
+    const oddTick = (envTick & 1) === 1;
+    const dt2 = dt * 2;
     updateEnvironmentUniforms(time.state, envClock);
     const localStorm = weatherFronts.update(dt, focusPos, time.state, terrain.realMode);
     if (localStorm > 0.05) {
@@ -425,17 +430,20 @@ export function createFeaturesHub({
     photoreal3D.update();
     const spd = focusVel ? Math.hypot(focusVel.x || 0, focusVel.z || 0) : 0;
     aerialPack.update(dt, focusPos);
-    livingPack.update(dt, focusPos, time.state);
     gameplayPack.update(dt, focusPos, spd);
     vehiclePack.update(dt, focusPos, time.state);
-    atmospherePack.update(dt, focusPos, time.state);
-    culturePack.update(dt, focusPos);
-    assignedLife.update(dt, focusPos);
-    iwajuPack.update(dt, focusPos, spd);
-    rpgPack.update(dt, focusPos, spd, time.state);
     controlsPack.update(dt);
     envPhysics.update(dt, focusPos, time.state);
     studioAvatar.update(dt);
+    if (oddTick) {
+      livingPack.update(dt2, focusPos, time.state);
+      atmospherePack.update(dt2, focusPos, time.state);
+      rpgPack.update(dt2, focusPos, spd, time.state);
+    } else {
+      culturePack.update(dt2, focusPos);
+      assignedLife.update(dt2, focusPos);
+      iwajuPack.update(dt2, focusPos, spd);
+    }
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
     const veh = getActiveVehicle ? getActiveVehicle() : null;

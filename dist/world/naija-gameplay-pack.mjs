@@ -12,6 +12,9 @@
 // 30. Unlockable VIP Ranks (JJC Explorer -> Lagos Hustler -> Naija Aviator -> Supersonic Chief -> Oga at the Top!)
 
 import * as THREE from 'three';
+import { mulberry32 } from './terrain.mjs';
+
+const _gpRng = mulberry32(0x77a219);
 
 const SAVE_KEY = 'gwn_gameplay_save_v1';
 const TOKEN_COUNT = 14;
@@ -62,10 +65,12 @@ export function createNaijaGameplayPack({ scene, terrain, onToast }) {
 
   let audioCtx = null;
   function playCoinChime(freq = 880) {
+    if (typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
-      if (!audioCtx) audioCtx = new AC();
+      if (!window.__gwnSharedAudioCtx) window.__gwnSharedAudioCtx = new AC();
+      audioCtx = window.__gwnSharedAudioCtx;
       if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       const now = audioCtx.currentTime;
       const o = audioCtx.createOscillator();
@@ -164,7 +169,7 @@ export function createNaijaGameplayPack({ scene, terrain, onToast }) {
     if (!focusPos) return;
     const isCourier = type === 'courier';
     const dist = isCourier ? 520 : 280;
-    const ang = Math.random() * Math.PI * 2;
+    const ang = _gpRng() * Math.PI * 2;
     const tx = focusPos.x + Math.cos(ang) * dist;
     const tz = focusPos.z + Math.sin(ang) * dist;
     activeMission = {

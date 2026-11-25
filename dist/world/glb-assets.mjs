@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { waitLiveFrame } from './life.mjs';
 
 const KIT_BASE = new URL('../assets/models/kits/', import.meta.url).href;
 const loader = new GLTFLoader();
@@ -20,8 +21,10 @@ export async function loadKitModel(filename, { targetHeight = null, targetLength
     const url = new URL(filename, KIT_BASE).href;
     cache.set(
       filename,
-      loader.loadAsync(url)
-        .then((gltf) => {
+      waitLiveFrame()
+        .then(() => loader.loadAsync(url))
+        .then(async (gltf) => {
+          await waitLiveFrame();
           const root = gltf.scene || gltf.scenes?.[0];
           if (!root) return null;
           root.traverse((o) => {

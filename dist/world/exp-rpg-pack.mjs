@@ -1,6 +1,9 @@
 // Expansion Pack C (Features #91-#110): Upgrades Shop, 12 Achievements, Mystery Crate, Ring-Rush, Odometer & Energy Surge.
 
 import * as THREE from 'three';
+import { mulberry32 } from './terrain.mjs';
+
+const _rpgRng = mulberry32(0x91a7c3);
 
 const RPG_SAVE_KEY = 'gwn_rpg_exp_v2';
 
@@ -121,8 +124,8 @@ export function createRpgPack({ scene, terrain, gameplayPack, aerial, onToast })
 
   function spawnMysteryCrate(focusPos) {
     if (!focusPos) return;
-    const a = Math.random() * Math.PI * 2;
-    const r = 45 + Math.random() * 65;
+    const a = _rpgRng() * Math.PI * 2;
+    const r = 45 + _rpgRng() * 65;
     const x = focusPos.x + Math.cos(a) * r;
     const z = focusPos.z + Math.sin(a) * r;
     const y = terrain.height(x, z) + 1.4;
@@ -143,11 +146,11 @@ export function createRpgPack({ scene, terrain, gameplayPack, aerial, onToast })
   function startRingRush(focusPos) {
     if (!focusPos) return;
     const nextPt = () => {
-      const a = Math.random() * Math.PI * 2;
-      const r = 85 + Math.random() * 60;
+      const a = _rpgRng() * Math.PI * 2;
+      const r = 85 + _rpgRng() * 60;
       const x = focusPos.x + Math.cos(a) * r;
       const z = focusPos.z + Math.sin(a) * r;
-      return { x, y: terrain.height(x, z) + 26 + Math.random() * 35, z };
+      return { x, y: terrain.height(x, z) + 26 + _rpgRng() * 35, z };
     };
     const pt = nextPt();
     rush = { left: 5, target: pt, timeLeft: 40, nextPt };
@@ -176,7 +179,9 @@ export function createRpgPack({ scene, terrain, gameplayPack, aerial, onToast })
   }
 
   let clock = 0;
-  let lastPos = null;
+  let hasLastPos = false;
+  let lastPosX = 0;
+  let lastPosZ = 0;
   let speedStreak = 0;
   let daredevilStreak = 0;
   let saveTimer = 0;
@@ -191,12 +196,14 @@ export function createRpgPack({ scene, terrain, gameplayPack, aerial, onToast })
     clock += dt;
     if (surgeTimer > 0) surgeTimer = Math.max(0, surgeTimer - dt);
 
-    // #100 Lifetime Odometer & #99 Altitude Record
-    if (lastPos) {
-      const stepM = Math.hypot(focusPos.x - lastPos.x, focusPos.z - lastPos.z);
+    // #100 Lifetime Odometer & #99 Altitude Record (zero heap allocation!)
+    if (hasLastPos) {
+      const stepM = Math.hypot(focusPos.x - lastPosX, focusPos.z - lastPosZ);
       if (stepM < 400) state.totalKm += stepM / 1000;
     }
-    lastPos = { x: focusPos.x, z: focusPos.z };
+    lastPosX = focusPos.x;
+    lastPosZ = focusPos.z;
+    hasLastPos = true;
     const altM = Math.max(0, Math.round(focusPos.y));
     if (altM > state.peakAltM) state.peakAltM = altM;
 
@@ -233,7 +240,7 @@ export function createRpgPack({ scene, terrain, gameplayPack, aerial, onToast })
       crateMesh.rotation.y += dt * 1.8;
       crateMesh.position.y = cratePos.y + Math.sin(clock * 3) * 0.4;
       if (Math.hypot(focusPos.x - cratePos.x, focusPos.z - cratePos.z) < 5.5) {
-        const prize = (1 + Math.floor(Math.random() * 5)) * 1000;
+        const prize = (1 + Math.floor(_rpgRng() * 5)) * 1000;
         cratePos = null;
         crateMesh.visible = false;
         unlockAchievement('crate_hunter');

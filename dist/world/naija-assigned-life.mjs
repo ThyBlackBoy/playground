@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
-import { spawnRiggedNpcInstance } from './life.mjs';
+import { spawnRiggedNpcInstance, waitLiveFrame } from './life.mjs';
 
 // 39 Real-GPS Flagship Nigerian Markets across ALL 36 States + FCT!
 export const NIGERIA_MARKETS = Object.freeze([
@@ -129,35 +129,45 @@ function makeSignboardMesh(title, subtitle, bgHex, borderHex, w = 3.6, h = 0.85)
   );
 }
 
-function makeSpeechSprite(initialText) {
+const _chantMatCache = new Map();
+
+function getCachedSpeechMat(txt, accent = '#f2b705') {
+  const key = `${accent}:${txt}`;
+  let mat = _chantMatCache.get(key);
+  if (mat) return mat;
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 96;
   const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(12, 18, 24, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(8, 10, 496, 72, 22);
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '900 22px ui-sans-serif, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(txt.slice(0, 44), 256, 54);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
+  mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  _chantMatCache.set(key, mat);
+  return mat;
+}
+
+function makeSpeechSprite(initialText) {
+  const sprite = new THREE.Sprite(getCachedSpeechMat(initialText));
   sprite.scale.set(3.4, 0.64, 1);
   sprite.position.set(0, 2.25, 0);
-
-  function setText(txt, accent = '#f2b705') {
-    ctx.clearRect(0, 0, 512, 96);
-    ctx.fillStyle = 'rgba(12, 18, 24, 0.88)';
-    ctx.beginPath();
-    ctx.roundRect(8, 10, 496, 72, 22);
-    ctx.fill();
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.fillStyle = '#fef08a';
-    ctx.font = '900 22px ui-sans-serif, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(txt.slice(0, 44), 256, 54);
-    tex.needsUpdate = true;
-  }
-  setText(initialText);
-  return { sprite, setText, dispose: () => { tex.dispose(); mat.dispose(); } };
+  return {
+    sprite,
+    setText(txt, accent = '#f2b705') {
+      sprite.material = getCachedSpeechMat(txt, accent);
+    },
+    dispose() {}
+  };
 }
 
 export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPack, getActiveVehicle, onToast }) {
@@ -343,6 +353,7 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     for (let i = 0; i < specs.length; i++) {
       const s = specs[i];
       try {
+        await waitLiveFrame();
         const actor = await spawnRiggedNpcInstance({ archetypeIndex: s.arch, initialMode: s.mode });
         if (disposed) return;
         actor.holder.position.set(s.x, 0, s.z);
@@ -354,6 +365,8 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
       } catch {}
     }
   }
+  // Pre-warm sandbox Agbero speech materials once at boot so runtime swaps are 0.00ms O(1)!
+  for (const ch of getRegionalAgberoChants(null)) getCachedSpeechMat(ch);
   mountAssignedActors();
 
   let anchorX = 1e9;
@@ -361,6 +374,7 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
   let lastOriginKey = '';
   let roadSyncedForAnchor = false;
   let clock = 0;
+  let animTick = 0;
   let chantIdx = 0;
   let chantTimer = 0;
   let marketToastCooldown = 0;
@@ -471,7 +485,7 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     const originKey = terrain.realMode && terrain.origin
       ? `${terrain.origin.lat.toFixed(3)},${terrain.origin.lng.toFixed(3)}`
       : 'sandbox';
-    if (originKey !== lastOriginKey || Math.hypot(focusPos.x - anchorX, focusPos.z - anchorZ) > 210) {
+    if (originKey !== lastOriginKey || Math.hypot(focusPos.x - anchorX, focusPos.z - anchorZ) > 280) {
       lastOriginKey = originKey;
       layoutZonesAround(focusPos.x, focusPos.z);
     } else if (terrain.realMode && !roadSyncedForAnchor) {
@@ -479,13 +493,16 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
       if (spots && spots.length >= 6) layoutZonesAround(focusPos.x, focusPos.z);
     }
 
-    // Animate nearby assigned NPCs (< 85m) for butter-smooth 60 FPS!
+    // Animate nearby assigned NPCs (< 75m) at alternating cadence for < 3ms JS frame budget!
+    animTick = (animTick + 1) | 0;
+    const oddFrame = animTick & 1;
     for (let i = 0; i < allActors.length; i++) {
+      if ((i & 1) !== oddFrame) continue;
       const entry = allActors[i];
       const gp = entry.rootGroup.position;
       const dSq = (gp.x - focusPos.x) ** 2 + (gp.z - focusPos.z) ** 2;
-      if (dSq < 7225 && safeDt > 0) {
-        entry.actor.mixer.update(safeDt);
+      if (dSq < 5625 && safeDt > 0) {
+        entry.actor.mixer.update(safeDt * 2);
       }
     }
 

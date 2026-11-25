@@ -19,10 +19,12 @@ export function createEnvironmentPhysics({ scene, terrain, loco, vehicles, getAc
 
   let audioCtx = null;
   function playImpactTone(freq = 180, dur = 0.11, vol = 0.08, type = 'triangle') {
+    if (typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
-      if (!audioCtx) audioCtx = new AC();
+      if (!window.__gwnSharedAudioCtx) window.__gwnSharedAudioCtx = new AC();
+      audioCtx = window.__gwnSharedAudioCtx;
       if (audioCtx.state === 'suspended') return;
       const now = audioCtx.currentTime;
       const o = audioCtx.createOscillator();

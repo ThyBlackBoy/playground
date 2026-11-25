@@ -144,7 +144,9 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       act.clampWhenFinished = true;
     }
     act.play();
-    act.setEffectiveWeight(name === 'Idle' ? 1 : 0);
+    const isIdle = name === 'Idle';
+    act.setEffectiveWeight(isIdle ? 1 : 0);
+    act.enabled = isIdle;
     actions[name] = act;
   }
 
@@ -261,6 +263,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     if (Math.abs(diff) > 0.96) { // > 55° heading delta at low speed (§6.2)
       const name = diff > 0 ? 'TurnLeft90' : 'TurnRight90';
       if (actions[name]) {
+        actions[name].enabled = true;
         actions[name].reset().play();
         state.turnClipName = name;
         state.turnClipTimer = 0.42;
@@ -355,7 +358,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       const sRes = resolveHorizontalColliders(root.position.x + sx, root.position.z + sz);
       root.position.x = sRes.x;
       root.position.z = sRes.z;
-      if (Math.random() < 0.25) {
+      if (((Math.floor(breathClock * 60)) & 3) === 0) {
         spawnDust(root.position.x, root.position.y, root.position.z, -_groundNormal[0] * 1.2, 0.6, -_groundNormal[2] * 1.2, 0.42);
       }
     }
@@ -376,8 +379,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       state.vel.y = isVault ? JUMP_VEL * 1.24 : JUMP_VEL;
       state.airTime = 0;
       state.mode = 'JUMP';
-      actions.JumpStart?.reset().play();
-      actions.JumpAir?.reset().play();
+      if (actions.JumpStart) { actions.JumpStart.enabled = true; actions.JumpStart.reset().play(); }
+      if (actions.JumpAir) { actions.JumpAir.enabled = true; actions.JumpAir.reset().play(); }
     }
 
     if (!state.grounded || root.position.y > groundY + 0.02) {
@@ -394,7 +397,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
         state.mode = 'GROUNDED';
         state.landDip = Math.max(state.landDip, impact * 0.06);
         state.landTimer = 0.22;
-        actions.JumpLand?.reset().play();
+        if (actions.JumpLand) { actions.JumpLand.enabled = true; actions.JumpLand.reset().play(); }
         if (impact > 0.25) emitLandingBurst(root.position.x, groundY, root.position.z, 5);
       }
     } else {
@@ -434,24 +437,35 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     }
 
     // Skinned-rig speed matching (§6.3): timeScale = actualSpeed / clipStrideSpeed
-    actions.Idle?.setEffectiveWeight(state.blend.idle);
+    const setActW = (act, w) => {
+      if (!act) return;
+      act.enabled = w > 0.002;
+      if (act.enabled) act.setEffectiveWeight(w);
+    };
+    setActW(actions.Idle, state.blend.idle);
     if (actions.Walk) {
-      actions.Walk.setEffectiveWeight(state.blend.walk);
-      actions.Walk.setEffectiveTimeScale(clamp(s / WALK_STRIDE_SPEED, 0.35, 1.85));
+      setActW(actions.Walk, state.blend.walk);
+      if (actions.Walk.enabled) actions.Walk.setEffectiveTimeScale(clamp(s / WALK_STRIDE_SPEED, 0.35, 1.85));
     }
     if (actions.Run) {
-      actions.Run.setEffectiveWeight(state.blend.run);
-      actions.Run.setEffectiveTimeScale(clamp(s / RUN_STRIDE_SPEED, 0.55, 1.75));
+      setActW(actions.Run, state.blend.run);
+      if (actions.Run.enabled) actions.Run.setEffectiveTimeScale(clamp(s / RUN_STRIDE_SPEED, 0.55, 1.75));
     }
 
     // Turn90 & JumpStart/JumpAir/JumpLand clip weights
     for (const tName of ['TurnLeft90', 'TurnRight90']) {
       const w = state.turnClipName === tName && state.turnClipTimer > 0 ? 0.45 : 0;
-      actions[tName]?.setEffectiveWeight(w);
+      setActW(actions[tName], w);
     }
-    actions.JumpStart?.setEffectiveWeight(!state.grounded && state.airTime < 0.15 ? 0.65 : 0);
-    actions.JumpAir?.setEffectiveWeight(!state.grounded && state.airTime >= 0.15 ? 0.75 : 0);
-    actions.JumpLand?.setEffectiveWeight(state.grounded && state.landTimer > 0 ? 0.55 : 0);
+    setActW(actions.JumpStart, !state.grounded && state.airTime < 0.15 ? 0.65 : 0);
+    setActW(actions.JumpAir, !state.grounded && state.airTime >= 0.15 ? 0.75 : 0);
+    setActW(actions.JumpLand, state.grounded && state.landTimer > 0 ? 0.55 : 0);
+    for (const airKey of ['HoverFly', 'Skydive', 'WingsuitGlide', 'SupersonicFly']) {
+      if (actions[airKey]?.enabled) {
+        actions[airKey].setEffectiveWeight(0);
+        actions[airKey].enabled = false;
+      }
+    }
 
     mixer.update(safeDt);
 

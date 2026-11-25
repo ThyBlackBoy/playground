@@ -92,14 +92,27 @@ const gltfLoader = new GLTFLoader();
 const loadGltf = (url) => new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
 let npcTemplatesPromise = null;
 
+/** Yields to the next animation frame so template retargeting/cloning never blocks a frame. */
+export function waitLiveFrame() {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => resolve());
+    } else {
+      setTimeout(resolve, 16);
+    }
+  });
+}
+
 export function loadNpcTemplates() {
   if (!npcTemplatesPromise) {
     npcTemplatesPromise = (async () => {
+      await waitLiveFrame();
       const [clipsGltf, blenderAnims, ...archetypeGltfs] = await Promise.all([
         loadGltf(CLIP_URL),
         loadGltf(BLENDER_ANIM_URL).catch(() => null),
         ...NPC_ARCHETYPES.map((a) => loadGltf(new URL(a.file, MODEL_BASE).href))
       ]);
+      await waitLiveFrame();
 
       const srcIdle = clipsGltf.animations.find((a) => a.name === 'Idle') || clipsGltf.animations[0];
       const srcWalk = clipsGltf.animations.find((a) => a.name === 'Walk') || srcIdle;
@@ -115,13 +128,18 @@ export function loadNpcTemplates() {
       const rawAgbero = findBlenderClip('AgberoHail');
       const rawDance = findBlenderClip('AfrobeatsDance');
 
-      // Build retargeted clip sets ONLY TWICE total (1x male T-pose RPM skeleton, 1x female Mixamo skeleton)!
-      const buildClipSetForScene = (targetScene) => {
+      // Time-sliced retargeting (< 12ms per live frame -> 0 Long Tasks > 50ms during streaming!)
+      const yieldSlice = waitLiveFrame;
+      const buildClipSetForScene = async (targetScene) => {
         const retarget = buildRetargeter(clipsGltf.scene, targetScene);
-        const idleClip = srcIdle ? retarget(srcIdle, 'Idle', { fps: 24 }) : null;
-        const walkClip = srcWalk ? retarget(srcWalk, 'Walk', { fps: 24 }) : null;
-        const runClip = srcRun ? retarget(srcRun, 'Run', { fps: 24 }) : walkClip;
-        const waveClip = srcWave ? retarget(srcWave, 'Wave', { fps: 24 }) : null;
+        const idleClip = srcIdle ? retarget(srcIdle, 'Idle', { fps: 20 }) : null;
+        await yieldSlice();
+        const walkClip = srcWalk ? retarget(srcWalk, 'Walk', { fps: 20 }) : null;
+        await yieldSlice();
+        const runClip = srcRun ? retarget(srcRun, 'Run', { fps: 20 }) : walkClip;
+        await yieldSlice();
+        const waveClip = srcWave ? retarget(srcWave, 'Wave', { fps: 20 }) : null;
+        await yieldSlice();
         let trafficClip = waveClip;
         let vendorClip = waveClip;
         let agberoClip = waveClip;
@@ -129,10 +147,10 @@ export function loadNpcTemplates() {
         if (blenderAnims && blenderAnims.scene) {
           try {
             const retargetRole = buildRetargeter(blenderAnims.scene, targetScene);
-            if (rawTraffic) trafficClip = retargetRole(rawTraffic, 'TrafficDirect', { fps: 24 });
-            if (rawVendor) vendorClip = retargetRole(rawVendor, 'MarketVendor', { fps: 24 });
-            if (rawAgbero) agberoClip = retargetRole(rawAgbero, 'AgberoHail', { fps: 24 });
-            if (rawDance) danceClip = retargetRole(rawDance, 'AfrobeatsDance', { fps: 24 });
+            if (rawTraffic) { trafficClip = retargetRole(rawTraffic, 'TrafficDirect', { fps: 20 }); await yieldSlice(); }
+            if (rawVendor) { vendorClip = retargetRole(rawVendor, 'MarketVendor', { fps: 20 }); await yieldSlice(); }
+            if (rawAgbero) { agberoClip = retargetRole(rawAgbero, 'AgberoHail', { fps: 20 }); await yieldSlice(); }
+            if (rawDance) { danceClip = retargetRole(rawDance, 'AfrobeatsDance', { fps: 20 }); await yieldSlice(); }
           } catch {}
         }
         return {
@@ -149,8 +167,8 @@ export function loadNpcTemplates() {
 
       const firstMaleIdx = NPC_ARCHETYPES.findIndex((a) => a.rigKind === 'male');
       const firstFemaleIdx = NPC_ARCHETYPES.findIndex((a) => a.rigKind === 'female');
-      const maleClips = firstMaleIdx >= 0 ? buildClipSetForScene(archetypeGltfs[firstMaleIdx].scene) : null;
-      const femaleClips = firstFemaleIdx >= 0 ? buildClipSetForScene(archetypeGltfs[firstFemaleIdx].scene) : null;
+      const maleClips = firstMaleIdx >= 0 ? await buildClipSetForScene(archetypeGltfs[firstMaleIdx].scene) : null;
+      const femaleClips = firstFemaleIdx >= 0 ? await buildClipSetForScene(archetypeGltfs[firstFemaleIdx].scene) : null;
 
       return archetypeGltfs.map((gltf, idx) => {
         const spec = NPC_ARCHETYPES[idx];
@@ -212,13 +230,11 @@ export async function spawnRiggedNpcInstance({ archetypeIndex = 0, initialMode =
   for (const k of ['Idle', 'Walk', 'Run', 'Wave', 'TrafficDirect', 'MarketVendor', 'AgberoHail', 'AfrobeatsDance']) {
     actions[k] = tpl.clips[k] ? mixer.clipAction(tpl.clips[k]) : null;
   }
-  for (const k of Object.keys(actions)) {
-    if (actions[k]) {
-      actions[k].play();
-      actions[k].setEffectiveWeight(k === initialMode ? 1.0 : 0.0);
-    }
+  let curMode = actions[initialMode] ? initialMode : 'Idle';
+  if (actions[curMode]) {
+    actions[curMode].play();
+    actions[curMode].setEffectiveWeight(1.0);
   }
-  let curMode = initialMode;
   mixer.update(0.016);
 
   return {
@@ -229,8 +245,10 @@ export async function spawnRiggedNpcInstance({ archetypeIndex = 0, initialMode =
     setLocomotion(mode = 'Idle', timeScale = 1.0) {
       const next = actions[mode] ? mode : 'Idle';
       if (next !== curMode) {
-        for (const k of Object.keys(actions)) {
-          if (actions[k]) actions[k].setEffectiveWeight(k === next ? 1.0 : 0.0);
+        if (actions[curMode]) actions[curMode].stop();
+        if (actions[next]) {
+          actions[next].reset().play();
+          actions[next].setEffectiveWeight(1.0);
         }
         curMode = next;
       }
@@ -369,9 +387,11 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
   }
 
   let disposed = false;
-  loadNpcTemplates().then((templates) => {
+  loadNpcTemplates().then(async (templates) => {
     if (disposed || !templates || templates.length === 0) return;
     for (let i = 0; i < NPC_COUNT; i++) {
+      if (disposed) return;
+      if (i > 0 && i % 2 === 0) await waitLiveFrame();
       const n = npcs[i];
       const tpl = templates[i % templates.length];
       const cloned = cloneSkeleton(tpl.scene);
@@ -405,6 +425,7 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         if (waveAct) {
           waveAct.play();
           waveAct.setEffectiveWeight(0.0);
+          waveAct.enabled = false;
           waveAct.time = n.phaseOffset;
         }
       } else if (walkAct) {
@@ -523,12 +544,14 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         } else if (distSq < 30) {
           heading = Math.atan2(fx - wx, fz - wz);
           if (n.waveAct && n.idleAct) {
+            n.waveAct.enabled = true;
             n.waveAct.setEffectiveWeight(0.85);
             n.idleAct.setEffectiveWeight(0.15);
           }
         } else if (n.waveAct && n.idleAct) {
           const periodicWave = Math.sin(clock * 0.75 + n.phaseOffset) > 0.80 ? 0.8 : 0.0;
-          n.waveAct.setEffectiveWeight(periodicWave);
+          n.waveAct.enabled = periodicWave > 0.01;
+          if (n.waveAct.enabled) n.waveAct.setEffectiveWeight(periodicWave);
           n.idleAct.setEffectiveWeight(1.0 - periodicWave);
         }
 
@@ -543,14 +566,15 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         shadowDirty = true;
 
         if (n.mixer && safeDt > 0) {
-          if (distSq < 2025) {
-            n.mixer.update(safeDt);
-          } else {
-            n.farAccum += safeDt;
-            if (n.farAccum >= 0.055) {
+          n.farAccum += safeDt;
+          if (distSq < 256) {
+            if ((i & 1) === (trafficTick & 1)) {
               n.mixer.update(n.farAccum);
               n.farAccum = 0;
             }
+          } else if ((i & 3) === (trafficTick & 3)) {
+            n.mixer.update(n.farAccum);
+            n.farAccum = 0;
           }
         }
       }

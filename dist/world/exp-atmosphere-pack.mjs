@@ -1,6 +1,9 @@
 // Expansion Pack A (Features #51-#70): Stars, Moon, Rainbow, Fireworks, Sky Lanterns, Searchlights & Ambient Soundscape.
 
 import * as THREE from 'three';
+import { mulberry32 } from './terrain.mjs';
+
+const _atmRng = mulberry32(0x51a9e3);
 
 const STAR_COUNT = 600;
 const LANTERN_COUNT = 22;
@@ -17,9 +20,11 @@ export function createAtmospherePack({ scene, terrain, onToast }) {
   let sfxMuted = false;
   function getCtx() {
     if (sfxMuted) return null;
+    if (typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    if (!audioCtx) audioCtx = new AC();
+    if (!window.__gwnSharedAudioCtx) window.__gwnSharedAudioCtx = new AC();
+    audioCtx = window.__gwnSharedAudioCtx;
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     return audioCtx;
   }
@@ -27,8 +32,8 @@ export function createAtmospherePack({ scene, terrain, onToast }) {
   // #51 Twinkling Night Starfield Dome (1 Points draw call)
   const starPos = new Float32Array(STAR_COUNT * 3);
   for (let i = 0; i < STAR_COUNT; i++) {
-    const u = Math.random() * Math.PI * 2;
-    const v = Math.acos(0.15 + Math.random() * 0.85);
+    const u = _atmRng() * Math.PI * 2;
+    const v = Math.acos(0.15 + _atmRng() * 0.85);
     const r = 2400;
     starPos[i * 3] = r * Math.sin(v) * Math.cos(u);
     starPos[i * 3 + 1] = r * Math.cos(v);
@@ -82,20 +87,20 @@ export function createAtmospherePack({ scene, terrain, onToast }) {
 
   function launchFireworks(pos) {
     if (!pos) return;
-    const cx = pos.x + (Math.random() - 0.5) * 40;
-    const cy = pos.y + 42 + Math.random() * 25;
-    const cz = pos.z - 45 + (Math.random() - 0.5) * 40;
-    fwMat.color.setHex(fwColorList[Math.floor(Math.random() * fwColorList.length)]);
+    const cx = pos.x + (_atmRng() - 0.5) * 40;
+    const cy = pos.y + 42 + _atmRng() * 25;
+    const cz = pos.z - 45 + (_atmRng() - 0.5) * 40;
+    fwMat.color.setHex(fwColorList[Math.floor(_atmRng() * fwColorList.length)]);
     for (let i = 0; i < FW_PARTICLES; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const b = Math.acos(2 * Math.random() - 1);
-      const spd = 12 + Math.random() * 24;
+      const a = _atmRng() * Math.PI * 2;
+      const b = Math.acos(2 * _atmRng() - 1);
+      const spd = 12 + _atmRng() * 24;
       fwParts[i] = {
         x: cx, y: cy, z: cz,
         vx: Math.sin(b) * Math.cos(a) * spd,
         vy: Math.cos(b) * spd + 6,
         vz: Math.sin(b) * Math.sin(a) * spd,
-        life: 1.4 + Math.random() * 0.7
+        life: 1.4 + _atmRng() * 0.7
       };
     }
     fwActive = true;
@@ -232,7 +237,7 @@ export function createAtmospherePack({ scene, terrain, onToast }) {
     if (nightAmt > 0.5) {
       meteorTimer -= stepDt;
       if (meteorTimer <= 0 && meteorLife <= 0) {
-        meteorTimer = 14 + Math.random() * 18;
+        meteorTimer = 14 + _atmRng() * 18;
         meteorLife = 1.2;
         meteor.visible = true;
         meteor.position.set(focusPos.x - 600, 720, focusPos.z - 900);

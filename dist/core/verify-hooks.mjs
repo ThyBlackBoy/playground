@@ -93,6 +93,7 @@ export function installVerifyHooks({
     setKey: (code, isDown) => input.setKey(code, isDown),
     setCameraMode: (mode, instant = false) => camRig.setMode(mode, instant),
     setSpeedMode: (mode) => setSpeedOverride(mode),
+    isRafPaused: () => getRafPaused(),
     setRafPaused,
     openMap: (open) => worldMap.setOpen(open),
     skyDropAt: (opts) => triggerSkyDrop(opts),

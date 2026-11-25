@@ -7,10 +7,12 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { waitLiveFrame } from './life.mjs';
 
 const MODEL_BASE = new URL('../assets/models/blender/iwaju/', import.meta.url);
 const loader = new GLTFLoader();
 const loadGltf = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+const _agamaTarget = new THREE.Vector3();
 
 function makeHoloBillboard(line1, line2, accent = '#06f9f9', bg = 'rgba(6, 22, 38, 0.80)', w = 8.8, h = 3.0) {
   const canvas = document.createElement('canvas');
@@ -163,13 +165,14 @@ export function createIwajuPack({
 
   let disposed = false;
 
-  // Load all 4 Blender-sculpted Iwájú .glb assets in parallel!
-  Promise.all([
+  // Load all 4 Blender-sculpted Iwájú .glb assets in parallel on live frames!
+  waitLiveFrame().then(() => Promise.all([
     loadGltf(new URL('iwaju_cyber_agama.glb', MODEL_BASE).href),
     loadGltf(new URL('iwaju_hover_danfo.glb', MODEL_BASE).href),
     loadGltf(new URL('iwaju_aero_keke.glb', MODEL_BASE).href),
     loadGltf(new URL('iwaju_hawker_drone.glb', MODEL_BASE).href)
-  ]).then(([agamaGltf, danfoGltf, kekeGltf, droneGltf]) => {
+  ])).then(async ([agamaGltf, danfoGltf, kekeGltf, droneGltf]) => {
+    await waitLiveFrame();
     if (disposed) return;
     const prep = (gltf) => {
       const root = gltf.scene || gltf.scenes?.[0];
@@ -338,7 +341,8 @@ export function createIwajuPack({
       agamaPos.set(targetX, targetY, targetZ);
       agamaInit = true;
     } else {
-      agamaPos.lerp(new THREE.Vector3(targetX, targetY, targetZ), Math.min(1, safeDt * 9.5));
+      _agamaTarget.set(targetX, targetY, targetZ);
+      agamaPos.lerp(_agamaTarget, 1 - Math.exp(-9.5 * safeDt));
     }
     agamaHolder.position.copy(agamaPos);
     agamaHolder.rotation.y = pYaw;

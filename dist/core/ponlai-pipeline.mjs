@@ -109,7 +109,24 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
   let broken = false;
 
   try {
-    composer = new EffectComposer(renderer);
+    // Antialiasing: WebGLRenderer antialias:true only affects the DEFAULT framebuffer.
+    // Once the scene renders into a composer target that MSAA is lost and every edge
+    // turns jagged (the "sketchy" look). Give the composer an explicitly multisampled
+    // target so geometry edges stay clean through the whole post chain.
+    const _bufSize = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const _maxSamples = renderer.capabilities?.maxSamples ?? 0;
+    const _msaaTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, _bufSize.x),
+      Math.max(1, _bufSize.y),
+      {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        samples: Math.min(4, _maxSamples),
+        depthBuffer: true,
+        stencilBuffer: false
+      }
+    );
+    composer = new EffectComposer(renderer, _msaaTarget);
     composer.setPixelRatio(Math.min(isTouch ? 1.0 : 1.2, window.devicePixelRatio || 1));
     composer.setSize(width, height);
 
@@ -202,8 +219,8 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
 
     // Cooldown-gated dynamic resolution scaling (min 2.5s between resizes so GPU render targets NEVER thrash!)
     if (qualityId === 'medium' && (now - lastResizeMs) > 2500) {
-      if (emaMs > 30 && dynScale > 0.74) {
-        dynScale = Math.max(0.74, dynScale - 0.08);
+      if (emaMs > 30 && dynScale > 0.85) {
+        dynScale = Math.max(0.85, dynScale - 0.05);
         lastResizeMs = now;
         setSize(width, height);
       } else if (emaMs < 18 && dynScale < 1.0) {

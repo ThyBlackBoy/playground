@@ -73,7 +73,7 @@ function createFirstPersonLimbs(camera) {
   });
   const trouserMat = createToonRimMaterial('fpTrouser', {
     color: 0x3d4f60,
-    rimAlpha: 0.35
+    rimAlpha: 0.035
   });
 
   const forearmGeo = new THREE.CapsuleGeometry(0.042, 0.24, 5, 8);

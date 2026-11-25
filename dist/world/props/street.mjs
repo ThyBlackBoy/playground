@@ -149,9 +149,9 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
     }
   }
 
-  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.48, map: getBuildingFacadeTexture() });
-  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.55, map: getRoofTexture() });
-  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.25, map: getRoadTexture() });
+  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.048, map: getBuildingFacadeTexture() });
+  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.055, map: getRoofTexture() });
+  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.025, map: getRoadTexture() });
 
   if (wallGeos.length > 0) {
     const mergedWalls = mergeGeometries(wallGeos, false);
@@ -232,12 +232,12 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
   const signGeo = new THREE.BoxGeometry(1.15, 1.8, 0.12);
   signGeo.translate(0, 0.9, 0);
 
-  const umbrellaMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.5 });
-  const tableMat = createToonRimMaterial('propTable', { color: PALETTE.earthWet, rimAlpha: 0.5 });
-  const kioskMat = createToonRimMaterial('propKiosk', { color: PALETTE.goldAccent, rimAlpha: 0.55 });
-  const genMat = createToonRimMaterial('propGen', { color: 0xb8334f, rimAlpha: 0.55 });
-  const lampMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.45 });
-  const signMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.5 });
+  const umbrellaMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.05 });
+  const tableMat = createToonRimMaterial('propTable', { color: PALETTE.earthWet, rimAlpha: 0.05 });
+  const kioskMat = createToonRimMaterial('propKiosk', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
+  const genMat = createToonRimMaterial('propGen', { color: 0xb8334f, rimAlpha: 0.055 });
+  const lampMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.045 });
+  const signMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 });
 
   const UMBRELLA_COUNT = 56;
   const TABLE_COUNT = 56;

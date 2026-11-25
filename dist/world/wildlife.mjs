@@ -107,9 +107,9 @@ export function createWildlifeAndNature({ scene, terrain }) {
   scene.add(group);
 
   // Reuse existing cached materials (0 new materials!)
-  const animalMat = createToonRimMaterial('zumaHero', { color: 0xffffff, vertexColors: true, rimAlpha: 0.35 });
-  const colorInstMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.45 });
-  const eagleMat = createToonRimMaterial('propTable', { color: 0x3b2a1e, rimAlpha: 0.45 });
+  const animalMat = createToonRimMaterial('zumaHero', { color: 0xffffff, vertexColors: true, rimAlpha: 0.035 });
+  const colorInstMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.045 });
+  const eagleMat = createToonRimMaterial('propTable', { color: 0x3b2a1e, rimAlpha: 0.045 });
 
   const flowerGeo = buildFlowerGeo();
   const flowerInst = new THREE.InstancedMesh(flowerGeo, colorInstMat, FLOWER_COUNT);
