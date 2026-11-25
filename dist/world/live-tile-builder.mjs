@@ -1,0 +1,289 @@
+// Tile mesh construction for Live Real-Nigeria 3D Tiles (§1 split, zero behaviour change).
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { tileToBounds, latLngToLocal, nigeriaBiomeAt } from './geo.mjs';
+import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
+import { getRegionalArchitectureAt } from './state-architecture.mjs';
+import { applyBuildingBoxUVs } from './textures.mjs';
+import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
+import { buildSatelliteGroundMesh } from './satellite-ground.mjs';
+import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
+import { appendBuildingRoofDetails, appendTileVegetation } from './building-details.mjs';
+import { getLodLimits, estimateTileBytes } from './tile-lod.mjs';
+
+export const MVT_ZOOM = 14;
+
+export const ROAD_WIDTH = {
+  motorway: 12.0,
+  trunk: 10.5,
+  primary: 9.5,
+  secondary: 8.2,
+  tertiary: 7.2,
+  minor: 6.0,
+  service: 4.5,
+  path: 2.8
+};
+
+export function paintGeo(geo, hex) {
+  const nonIdx = geo.index ? geo.toNonIndexed() : geo;
+  if (!nonIdx.attributes.uv) {
+    const cnt = nonIdx.attributes.position.count;
+    nonIdx.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(cnt * 2), 2));
+  }
+  const col = new THREE.Color(hex);
+  const count = nonIdx.attributes.position.count;
+  const arr = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i += 3) {
+    arr[i] = col.r;
+    arr[i + 1] = col.g;
+    arr[i + 2] = col.b;
+  }
+  nonIdx.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return nonIdx;
+}
+
+export function tileCoordToLocal(px, py, extent, bounds, origin) {
+  const u = px / extent;
+  const v = py / extent;
+  const lng = bounds.west + u * (bounds.east - bounds.west);
+  const lat = bounds.north - v * (bounds.north - bounds.south);
+  return latLngToLocal(lat, lng, origin);
+}
+
+export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, elevation, materials }) {
+  const { wallMat, glassWallMat, roofMat, roadMat, waterMat, trunkMat, canopyMat } = materials;
+  const limits = getLodLimits(lod, preset);
+  const tileGroup = new THREE.Group();
+  const bounds = tileToBounds(tx, ty, MVT_ZOOM);
+  const biome = nigeriaBiomeAt((bounds.north + bounds.south) * 0.5);
+  const tileColliders = [];
+  const roadSpots = [];
+
+  // 1. Real Satellite-Draped Mapterhorn 3D Ground Surface (LOD-scaled mesh tessellation)
+  tileGroup.add(buildSatelliteGroundMesh({
+    z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome,
+    segs: lod === 0 ? 24 : lod === 1 ? 16 : 8
+  }));
+
+  // 2. Real OSM/OpenFreeMap Buildings (district-aware Lagos glass towers, modern duplexes & regional walls)
+  const bLayer = layers.building;
+  const wallGeos = [];
+  const glassGeos = [];
+  const roofGeos = [];
+  let bCount = 0;
+  const tileLat = (bounds.north + bounds.south) * 0.5;
+  const tileLng = (bounds.west + bounds.east) * 0.5;
+  const lagosDist = getLagosDistrictAt(tileLat, tileLng);
+  const lagosPal = lagosDist ? LAGOS_STYLE_PALETTES[lagosDist.style] : null;
+  const regArch = getRegionalArchitectureAt(tileLat, tileLng);
+  const wallPal = lagosPal ? lagosPal.walls : regArch.walls;
+  const roofPal = lagosPal ? lagosPal.roofs : regArch.roofs;
+  const glassThreshold = lagosPal ? lagosPal.glassMinHeight : regArch.glassMinHeight;
+
+  if (bLayer && bLayer.features.length > 0) {
+    const ext = bLayer.extent || 4096;
+    const candidates = [];
+    for (const f of bLayer.features) {
+      const hRaw = Number(f.props.render_height || f.props.height || 0);
+      for (const ring of f.paths) {
+        if (ring.length < 6) continue;
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        const pts = [];
+        for (let i = 0; i < ring.length; i += 2) {
+          const pt = tileCoordToLocal(ring[i], ring[i + 1], ext, bounds, origin);
+          pts.push(pt);
+          if (pt.x < minX) minX = pt.x;
+          if (pt.x > maxX) maxX = pt.x;
+          if (pt.z < minZ) minZ = pt.z;
+          if (pt.z > maxZ) maxZ = pt.z;
+        }
+        const w = maxX - minX;
+        const d = maxZ - minZ;
+        if (w < limits.minFootprintM || d < limits.minFootprintM || w > 160 || d > 160) continue;
+        const cx = (minX + maxX) * 0.5;
+        const cz = (minZ + maxZ) * 0.5;
+        candidates.push({ cx, cz, w, d, pts, hRaw, area: w * d, dist: Math.hypot(cx, cz) });
+      }
+    }
+    if (lod === 2) candidates.sort((a, b) => (b.hRaw * 20 + b.area) - (a.hRaw * 20 + a.area));
+    else candidates.sort((a, b) => a.dist - b.dist);
+    const limit = Math.min(candidates.length, limits.maxBuildings);
+
+    for (let i = 0; i < limit; i++) {
+      const c = candidates[i];
+      const gy = elevation.height(c.cx, c.cz);
+      const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : 4.5 + ((i * 7) % 5) * 1.4));
+      const isGlass = h >= glassThreshold;
+      const wallHex = isGlass ? 0xffffff : wallPal[i % wallPal.length];
+      const roofHex = roofPal[i % roofPal.length];
+
+      // LOD0: exact OSM/Overture polygons; LOD1/LOD2: ultra-fast BoxGeometry massing
+      const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
+      const pitched = appendBuildingRoofDetails({
+        cx: c.cx, cz: c.cz, w: c.w, d: c.d, gy, h, roofHex, wallHex,
+        seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos
+      });
+      if (poly) {
+        if (isGlass) glassGeos.push(poly.wallGeo);
+        else wallGeos.push(poly.wallGeo);
+        if (!pitched) roofGeos.push(poly.roofGeo);
+      } else {
+        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
+        box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
+        if (isGlass) glassGeos.push(paintGeo(box, 0xffffff));
+        else wallGeos.push(paintGeo(box, wallHex));
+        if (!pitched) {
+          const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
+          cap.translate(c.cx, gy + h - 0.15, c.cz);
+          roofGeos.push(paintGeo(cap, roofHex));
+        }
+      }
+
+      tileColliders.push({
+        minX: c.cx - c.w * 0.5,
+        maxX: c.cx + c.w * 0.5,
+        minZ: c.cz - c.d * 0.5,
+        maxZ: c.cz + c.d * 0.5,
+        maxY: gy + h
+      });
+      bCount++;
+    }
+  }
+
+  // 2B. Real Connected Ash-Grey Roads & Bridges (collected before building merge for street-lined OSM gap infill!)
+  const rLayer = layers.transportation;
+  const roadGeos = [];
+  const roadSegments = [];
+  const junctionSet = new Set();
+  let roadCount = 0;
+  if (rLayer && rLayer.features.length > 0) {
+    const ext = rLayer.extent || 4096;
+    for (const f of rLayer.features) {
+      const cls = f.props.class || 'minor';
+      if (cls === 'ferry' || cls === 'rail' || cls === 'transit') continue;
+      if (limits.arterialRoadsOnly && cls !== 'motorway' && cls !== 'trunk' && cls !== 'primary' && cls !== 'secondary') continue;
+      const rw = ROAD_WIDTH[cls] || 6.0;
+      const isBridge = f.props.brunnel === 'bridge';
+      const isExpressway = cls === 'motorway' || cls === 'trunk';
+      const lift = isBridge
+        ? 5.6
+        : cls === 'motorway' ? 0.58
+        : cls === 'trunk' ? 0.54
+        : cls === 'primary' ? 0.50
+        : cls === 'secondary' ? 0.46
+        : cls === 'tertiary' ? 0.42
+        : cls === 'minor' ? 0.38 : 0.34;
+
+      for (const line of f.paths) {
+        for (let i = 0; i < line.length - 2 && roadCount < limits.maxRoads; i += 2) {
+          const rawP1 = tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin);
+          const rawP2 = tileCoordToLocal(line[i + 2], line[i + 3], ext, bounds, origin);
+          const segDist = Math.hypot(rawP2.x - rawP1.x, rawP2.z - rawP1.z);
+          if (segDist < 1.2) continue;
+
+          const steps = segDist > 22 ? Math.min(6, Math.ceil(segDist / 22)) : 1;
+          for (let s = 0; s < steps && roadCount < limits.maxRoads; s++) {
+            const t0 = s / steps;
+            const t1 = (s + 1) / steps;
+            const p1 = s === 0 ? rawP1 : { x: rawP1.x + (rawP2.x - rawP1.x) * t0, z: rawP1.z + (rawP2.z - rawP1.z) * t0 };
+            const p2 = s === steps - 1 ? rawP2 : { x: rawP1.x + (rawP2.x - rawP1.x) * t1, z: rawP1.z + (rawP2.z - rawP1.z) * t1 };
+            const y1 = elevation.height(p1.x, p1.z) + lift;
+            const y2 = elevation.height(p2.x, p2.z) + lift;
+            const mx = (p1.x + p2.x) * 0.5;
+            const mz = (p1.z + p2.z) * 0.5;
+            const my = (y1 + y2) * 0.5;
+
+            if (appendConnectedRoadSegment({ p1, p2, rw, y1, y2, my, isBridge, isExpressway, roadCount, roadGeos, junctionSet })) {
+              roadCount++;
+              if (s === 0) roadSegments.push({ x1: rawP1.x, z1: rawP1.z, x2: rawP2.x, z2: rawP2.z, rw, isBridge });
+              if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
+                roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  if (roadGeos.length > 0) {
+    const m = new THREE.Mesh(mergeGeometries(roadGeos, false), roadMat);
+    m.receiveShadow = true;
+    tileGroup.add(m);
+  }
+
+  // 3. Real Water Polygons (Lagos Lagoon, Atlantic Ocean, River Niger/Benue)
+  const wLayer = layers.water;
+  const waterGeos = [];
+  const waterBoxes = [];
+  if (wLayer && wLayer.features.length > 0) {
+    const ext = wLayer.extent || 4096;
+    for (const f of wLayer.features) {
+      for (const ring of f.paths) {
+        if (ring.length < 6) continue;
+        const shapePts = [];
+        let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
+        for (let i = 0; i < ring.length; i += 2) {
+          const pt = tileCoordToLocal(ring[i], ring[i + 1], ext, bounds, origin);
+          shapePts.push(new THREE.Vector2(pt.x, -pt.z));
+          if (pt.x < wMinX) wMinX = pt.x; if (pt.x > wMaxX) wMaxX = pt.x;
+          if (pt.z < wMinZ) wMinZ = pt.z; if (pt.z > wMaxZ) wMaxZ = pt.z;
+        }
+        if (shapePts.length < 3) continue;
+        waterBoxes.push({ minX: wMinX, maxX: wMaxX, minZ: wMinZ, maxZ: wMaxZ });
+        try {
+          const shape = new THREE.Shape(shapePts);
+          const sGeo = new THREE.ShapeGeometry(shape);
+          sGeo.deleteAttribute('uv');
+          sGeo.rotateX(-Math.PI * 0.5);
+          const wy = elevation.height(shapePts[0].x, -shapePts[0].y) + 0.08;
+          sGeo.translate(0, wy + 0.55, 0);
+          waterGeos.push(sGeo);
+        } catch {
+          // Skip degenerate self-intersecting rings
+        }
+      }
+    }
+  }
+  if (waterGeos.length > 0) {
+    const m = new THREE.Mesh(mergeGeometries(waterGeos, false), waterMat);
+    m.receiveShadow = true;
+    tileGroup.add(m);
+  }
+
+  // 3B. Road-lined fallback infill ONLY if both OSM & Overture had sparse buildings (e.g. offline)
+  bCount += appendRoadLinedInfillBuildings({
+    tx, ty, roadSegments, waterBoxes, tileColliders,
+    wallGeos, glassGeos, roofGeos, elevation,
+    wallPal, roofPal,
+    glassThreshold, lagosDist, existingCount: bCount
+  });
+
+  const castsShadow = lod === 0;
+  if (wallGeos.length > 0) {
+    const m = new THREE.Mesh(mergeGeometries(wallGeos, false), wallMat);
+    m.castShadow = castsShadow;
+    m.receiveShadow = true;
+    tileGroup.add(m);
+  }
+  if (glassGeos.length > 0) {
+    const m = new THREE.Mesh(mergeGeometries(glassGeos, false), glassWallMat);
+    m.castShadow = castsShadow;
+    m.receiveShadow = true;
+    tileGroup.add(m);
+  }
+  if (roofGeos.length > 0) {
+    const m = new THREE.Mesh(mergeGeometries(roofGeos, false), roofMat);
+    m.castShadow = castsShadow;
+    m.receiveShadow = true;
+    tileGroup.add(m);
+  }
+
+  // 5. Park/Landcover-Weighted Wind-Animated Nigerian Trees (skipped at LOD2)
+  appendTileVegetation({
+    tx, ty, layers, bounds, origin, elevation, biome, lagosDist,
+    tileColliders, tileCoordToLocal, trunkMat, canopyMat, maxTrees: limits.maxTrees, tileGroup
+  });
+
+  return { tileGroup, tileColliders, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
+}
