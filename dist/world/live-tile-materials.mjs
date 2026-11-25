@@ -45,9 +45,6 @@ export function createLiveTileMaterials() {
     rimAlpha: 0.032,
     map: getGlassTowerTexture()
   });
-  glassWallMat.roughness = 0.08;
-  glassWallMat.metalness = 0.76;
-  glassWallMat.envMapIntensity = 2.0;
 
   const roofMat = createToonRimMaterial('streetRoof', {
     color: 0xffffff,
@@ -72,10 +69,7 @@ export function createLiveTileMaterials() {
   roadMat.polygonOffsetFactor = -2;
 
   const waterUniforms = { uTime: { value: 0 } };
-  const waterMat = createToonRimMaterial('vehGlass', { color: 0x1b5c7a, rimAlpha: 0.014 });
-  waterMat.roughness = 0.06;
-  waterMat.metalness = 0.35;
-  waterMat.envMapIntensity = 2.0;
+  const waterMat = createToonRimMaterial('water', { color: 0x1b5c7a, rimAlpha: 0.014 });
   waterMat.polygonOffset = true;
   waterMat.polygonOffsetFactor = -3;
   waterMat.polygonOffsetUnits = -3;

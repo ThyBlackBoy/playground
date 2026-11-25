@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { buildRetargeter } from './retarget.mjs';
-import { PALETTE } from '../core/renderer.mjs';
+import { PALETTE, getCategoryRoughnessMap } from '../core/renderer.mjs';
 
 const loader = new GLTFLoader();
 const MODEL_BASE = new URL('../assets/models/', import.meta.url);
@@ -274,9 +274,20 @@ export function applyRigAppearance(model, {
     o.castShadow = true;
     o.receiveShadow = true;
     o.frustumCulled = false;
-    const mat = o.material.clone();
-    mat.roughness = 0.72;
-    mat.metalness = 0.04;
+    // MeshPhysicalMaterial skin & cloth with dermal SSS approximation via warm sheenColor + spatial roughness (§2)
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: o.material?.color ? o.material.color.clone() : new THREE.Color(0xffffff),
+      map: o.material?.map || null,
+      roughness: 0.56,
+      roughnessMap: getCategoryRoughnessMap('skin'),
+      metalness: 0.0,
+      ior: 1.45,
+      specularIntensity: 0.48,
+      sheen: 0.42,
+      sheenRoughness: 0.48,
+      sheenColor: new THREE.Color(0xd97356),
+      envMapIntensity: 0.78
+    });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.maskMap = uniforms.maskMap;
       shader.uniforms.hasMask = uniforms.hasMask;
@@ -307,8 +318,10 @@ export function applyRigAppearance(model, {
           }`)
         .replace('#include <dithering_fragment>', `
           float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
-          float rim = smoothstep(0.28, 0.05, ndv);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, rimColor, rim * 0.42);
+          float viewZDepth = clamp(length(vViewPosition) / 400.0, 0.0, 1.0);
+          float depthRimFade = 1.0 - smoothstep(0.02, 0.25, viewZDepth);
+          float rim = smoothstep(0.28, 0.05, ndv) * depthRimFade;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, rimColor, rim * 0.045);
           #include <dithering_fragment>`);
     };
     o.material = mat;

@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createToonRimMaterial } from '../core/renderer.mjs';
+import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 
 const FLOWER_COUNT = 84;
 const ANTELOPE_COUNT = 10;
@@ -109,7 +109,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
   // Reuse existing cached materials (0 new materials!)
   const animalMat = createToonRimMaterial('zumaHero', { color: 0xffffff, vertexColors: true, rimAlpha: 0.035 });
   const colorInstMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.045 });
-  const eagleMat = createToonRimMaterial('propTable', { color: 0x3b2a1e, rimAlpha: 0.045 });
+  const eagleMat = createToonRimMaterial('propTable', { color: PALETTE.earthWet, rimAlpha: 0.045 });
 
   const flowerGeo = buildFlowerGeo();
   const flowerInst = new THREE.InstancedMesh(flowerGeo, colorInstMat, FLOWER_COUNT);

@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import { PALETTE, createToonRimMaterial, getCategoryRoughnessMap } from '../core/renderer.mjs';
 import { buildRetargeter } from '../char/retarget.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 
@@ -78,14 +78,20 @@ export const NPC_ARCHETYPES = Object.freeze([
   { id: 'agbero', file: 'blender/npcs/npc_agbero.glb', rigKind: 'male', targetH: 1.76 }
 ]);
 
-// Single shared vertex-color PBR material across ALL rigged NPCs in the entire game (1 shader compile!)
-const SHARED_NPC_MAT = new THREE.MeshStandardMaterial({
+// Single shared vertex-color Physical PBR material across ALL rigged NPCs (SSS sheen + spatial roughness, 1 shader compile!)
+const SHARED_NPC_MAT = new THREE.MeshPhysicalMaterial({
   name: 'SharedNigerianCitizenVcolPBR',
   color: 0xffffff,
   vertexColors: true,
-  roughness: 0.68,
-  metalness: 0.02,
-  envMapIntensity: 0.82
+  roughness: 0.60,
+  roughnessMap: getCategoryRoughnessMap('skin'),
+  metalness: 0.0,
+  ior: 1.45,
+  specularIntensity: 0.45,
+  sheen: 0.46,
+  sheenRoughness: 0.52,
+  sheenColor: new THREE.Color(0xd97356),
+  envMapIntensity: 0.80
 });
 
 const gltfLoader = new GLTFLoader();

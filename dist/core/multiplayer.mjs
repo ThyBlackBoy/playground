@@ -5,7 +5,7 @@
 // Private Room Codes, and 1-tap Join Friend GPS. Zero new WebGL materials!
 
 import * as THREE from 'three';
-import { createToonRimMaterial } from './renderer.mjs';
+import { PALETTE, createToonRimMaterial } from './renderer.mjs';
 import { latLngToLocal } from '../world/geo.mjs';
 import { spawnRiggedNpcInstance } from '../world/life.mjs';
 
@@ -67,9 +67,9 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
   group.name = 'RemotePlayers';
   scene.add(group);
 
-  const skinMat = createToonRimMaterial('propTable', { color: 0x5c3824, rimAlpha: 0.045 });
+  const skinMat = createToonRimMaterial('skin', { color: 0x5c3824, rimAlpha: 0.045 });
   const clothMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.045 });
-  const darkMat = createToonRimMaterial('propLamp', { color: 0x1e2832, rimAlpha: 0.04 });
+  const darkMat = createToonRimMaterial('propLamp', { color: PALETTE.asphalt, rimAlpha: 0.04 });
 
   let sb = null;
   let initPromise = null;
