@@ -257,9 +257,10 @@ export function createSky({ scene, renderer }) {
     hemi.intensity = timeState.hemiIntensity;
 
     scene.fog.color.copy(timeState.fogColor);
-    // Keep high-altitude Real Nigeria flights crystal-clear (no solid orange fog wall at 200m+ AGL!)
-    const altClear = isRealNigeria && rawY > 55 ? Math.max(0.20, 1 / (1 + (rawY - 55) * 0.012)) : 1.0;
-    scene.fog.density = timeState.fogDensity * altClear;
+    // Crisp aerial haze at 400m+ in Real Nigeria (§7) while keeping high-altitude flights clear!
+    const baseFog = isRealNigeria ? Math.max(0.00135, timeState.fogDensity) : timeState.fogDensity;
+    const altClear = isRealNigeria && rawY > 55 ? Math.max(0.22, 1 / (1 + (rawY - 55) * 0.012)) : 1.0;
+    scene.fog.density = baseFog * altClear;
     scene.background.copy(timeState.fogColor);
     if (renderer) renderer.toneMappingExposure = timeState.exposure;
 

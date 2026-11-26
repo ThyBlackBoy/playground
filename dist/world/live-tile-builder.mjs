@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tileToBounds, latLngToLocal, nigeriaBiomeAt } from './geo.mjs';
+import { hash3 } from './terrain.mjs';
 import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
 import { getRegionalArchitectureAt } from './state-architecture.mjs';
 import { applyBuildingBoxUVs, pickBuildingFacadeVariant, encodeFacadeVariantUV } from './textures.mjs';
@@ -77,9 +78,46 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const lagosDist = getLagosDistrictAt(tileLat, tileLng);
   const lagosPal = lagosDist ? LAGOS_STYLE_PALETTES[lagosDist.style] : null;
   const regArch = getRegionalArchitectureAt(tileLat, tileLng);
-  const wallPal = lagosPal ? lagosPal.walls : regArch.walls;
-  const roofPal = lagosPal ? lagosPal.roofs : regArch.roofs;
-  const glassThreshold = lagosPal ? lagosPal.glassMinHeight : regArch.glassMinHeight;
+  const archProfile = lagosPal || regArch;
+  const wallPal = archProfile.walls;
+  const roofPal = archProfile.roofs;
+  const roofWeights = archProfile.roofWeights || null;
+  const wallFinish = archProfile.wallFinish || null;
+  const heightRange = archProfile.heightRange || null;
+  const glassThreshold = archProfile.glassMinHeight;
+
+  const pickWeightedRoof = (u) => {
+    if (!roofWeights || roofWeights.length !== roofPal.length) {
+      return roofPal[Math.floor(u * roofPal.length) % roofPal.length];
+    }
+    let acc = 0;
+    for (let k = 0; k < roofWeights.length; k++) {
+      acc += roofWeights[k];
+      if (u <= acc) return roofPal[k];
+    }
+    return roofPal[roofPal.length - 1];
+  };
+
+  const applyWallFinishTint = (baseHex, u) => {
+    if (!wallFinish) return baseHex;
+    // plaster: warm neutral; painted: crisp brighter tint; bare_block: desaturated cement grey-ochre
+    const r = (baseHex >> 16) & 255;
+    const g = (baseHex >> 8) & 255;
+    const b = baseHex & 255;
+    if (u < wallFinish.plaster) return baseHex;
+    if (u < wallFinish.plaster + wallFinish.painted) {
+      const rr = Math.min(255, Math.round(r * 1.04));
+      const gg = Math.min(255, Math.round(g * 1.04));
+      const bb = Math.min(255, Math.round(b * 1.03));
+      return (rr << 16) | (gg << 8) | bb;
+    }
+    // bare_block cement finish
+    const luma = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+    const rr = Math.round(r * 0.45 + luma * 0.43);
+    const gg = Math.round(g * 0.45 + luma * 0.42);
+    const bb = Math.round(b * 0.45 + luma * 0.40);
+    return (rr << 16) | (gg << 8) | bb;
+  };
 
   if (bLayer && bLayer.features.length > 0) {
     const ext = bLayer.extent || 4096;
@@ -113,10 +151,16 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     for (let i = 0; i < limit; i++) {
       const c = candidates[i];
       const gy = elevation.height(c.cx, c.cz);
-      const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : 4.5 + ((i * 7) % 5) * 1.4));
+      const hHash = hash3(tx, ty, i + 17) / 4294967296;
+      const rHash = hash3(tx, ty, i + 131) / 4294967296;
+      const fHash = hash3(tx, ty, i + 257) / 4294967296;
+      const fallbackH = heightRange
+        ? heightRange[0] + Math.pow(hHash, 1.35) * (heightRange[1] - heightRange[0]) * 0.45 * heightRange[2]
+        : 4.5 + ((i * 7) % 5) * 1.4;
+      const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : fallbackH));
       const isGlass = h >= glassThreshold;
-      const wallHex = isGlass ? 0xffffff : wallPal[i % wallPal.length];
-      const roofHex = roofPal[i % roofPal.length];
+      const wallHex = isGlass ? 0xffffff : applyWallFinishTint(wallPal[i % wallPal.length], fHash);
+      const roofHex = pickWeightedRoof(rHash);
       const variantIdx = pickBuildingFacadeVariant(tx, ty, i, h, glassThreshold);
 
       // LOD0: exact OSM/Overture polygons; LOD1/LOD2: ultra-fast BoxGeometry massing

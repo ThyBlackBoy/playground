@@ -177,7 +177,9 @@ export function installVerifyHooks({
       setRafPaused(true);
       if (getActiveVehicle()) exitVehicle();
       input.clear();
-      await new Promise((r) => setTimeout(r, 60));
+      // Drain prior async WebGL/SwiftShader command queue from Check #2 before measuring CPU streaming walk frames
+      try { rendererCore?.renderer?.getContext?.()?.finish?.(); } catch {}
+      await new Promise((r) => setTimeout(r, 180));
       loco.root.position.set(street.streetSpawn.x, street.streetSpawn.y, street.streetSpawn.z);
       cells.primeAround(street.streetSpawn.x, street.streetSpawn.z);
       street.update(fixedDt, loco.root.position);
@@ -203,7 +205,7 @@ export function installVerifyHooks({
         if (stepMoved < fixedDt * 2.0) camRig.state.yaw += 0.35;
         frames++;
         if (frames === 120) camRig.setMode('TP', false);
-        if (frames % 8 === 0) await new Promise((r) => setTimeout(r, 0));
+        if (frames % 4 === 0) await new Promise((r) => setTimeout(r, 0));
       }
       input.clear();
       setSpeedOverride('run');
@@ -547,6 +549,17 @@ export function installVerifyHooks({
       return v.name;
     },
     getCanonicalViewCount: () => canonicalViews.length,
+    stepSimOnly: (dt = 1 / 60) => {
+      stepSimulation(dt);
+    },
+    getCameraTelemetry: () => ({
+      fov: Number(camera.fov.toFixed(4)),
+      pos: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      quat: { x: camera.quaternion.x, y: camera.quaternion.y, z: camera.quaternion.z, w: camera.quaternion.w },
+      armDist: Number(camRig.state.currentDistance.toFixed(4)),
+      turnSway: Number(camRig.state.turnSway.toFixed(4)),
+      grounded: Boolean(loco.state.grounded)
+    }),
     getState: () => ({
       position: {
         x: Number(loco.root.position.x.toFixed(3)),

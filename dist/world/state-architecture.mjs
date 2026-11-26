@@ -63,8 +63,72 @@ const REGIONAL_PROFILES = Object.freeze({
   }
 });
 
+// Intra-city FCT Abuja district palettes (§7: distinct federal ministries, Maitama/Asokoro villas, Wuse II commercial & Gwarinpa estates)
+export const ABUJA_DISTRICTS = Object.freeze([
+  {
+    id: 'abuja-cbd', name: 'Central Business District', lat: 9.0579, lng: 7.4951,
+    walls: [0xf6f4ee, 0xe6e8ec, 0xdbe2e8, 0xefeae0, 0xd4dce2],
+    roofs: [0x2f5f7f, 0x4b5c6b, 0x7b838a, 0xc79238],
+    roofWeights: [0.42, 0.30, 0.18, 0.10],
+    wallFinish: { plaster: 0.25, painted: 0.70, bare_block: 0.05 },
+    heightRange: [11.0, 48.0, 1.25],
+    glassMinHeight: 13.0, minFloors: 3, maxFloors: 10, palms: false
+  },
+  {
+    id: 'abuja-maitama', name: 'Maitama Diplomatic Enclave', lat: 9.0882, lng: 7.4934,
+    walls: [0xf7f5f0, 0xefe9dd, 0xe7ecea, 0xf2ede4, 0xded9ce],
+    roofs: [0x2f5c4e, 0x3b4e63, 0x8c4f35, 0x6b747c],
+    roofWeights: [0.35, 0.30, 0.20, 0.15],
+    wallFinish: { plaster: 0.35, painted: 0.62, bare_block: 0.03 },
+    heightRange: [7.0, 20.0, 0.90],
+    glassMinHeight: 16.5, minFloors: 2, maxFloors: 4, palms: false
+  },
+  {
+    id: 'abuja-wuse2', name: 'Wuse II Commercial', lat: 9.0765, lng: 7.4760,
+    walls: [0xf3efe6, 0xe4e2da, 0xdce4ea, 0xebe4d4, 0xd6dbe0],
+    roofs: [0x2f5f7f, 0x8a4332, 0x456b5e, 0x768088],
+    roofWeights: [0.38, 0.24, 0.20, 0.18],
+    wallFinish: { plaster: 0.35, painted: 0.55, bare_block: 0.10 },
+    heightRange: [8.0, 32.0, 1.15],
+    glassMinHeight: 14.5, minFloors: 2, maxFloors: 7, palms: false
+  },
+  {
+    id: 'abuja-asokoro', name: 'Asokoro Hills', lat: 9.0472, lng: 7.5234,
+    walls: [0xf5f2ea, 0xebe3d3, 0xe2e6e4, 0xdfd5c3, 0xd8d2c5],
+    roofs: [0x8c4430, 0x3f5e53, 0x4f5b66, 0xb88635],
+    roofWeights: [0.35, 0.30, 0.20, 0.15],
+    wallFinish: { plaster: 0.40, painted: 0.55, bare_block: 0.05 },
+    heightRange: [6.8, 19.0, 0.85],
+    glassMinHeight: 17.0, minFloors: 2, maxFloors: 4, palms: false
+  },
+  {
+    id: 'abuja-gwarinpa', name: 'Gwarinpa Estate', lat: 9.1099, lng: 7.4042,
+    walls: [0xefe9dc, 0xe4dac6, 0xebe6db, 0xd8cdb8, 0xd4d0c5],
+    roofs: [0x944830, 0x2f5a7a, 0x3b6352, 0x7b838a],
+    roofWeights: [0.42, 0.26, 0.18, 0.14],
+    wallFinish: { plaster: 0.48, painted: 0.34, bare_block: 0.18 },
+    heightRange: [5.0, 14.5, 0.80],
+    glassMinHeight: 18.0, minFloors: 1, maxFloors: 3, palms: false
+  }
+]);
+
 /** Returns the fine-tuned architectural profile for any real Nigerian (lat, lng) across all 36 states + FCT. */
 export function getRegionalArchitectureAt(lat, lng) {
+  // Granular intra-city district matching inside FCT Abuja
+  if (lat >= 8.92 && lat <= 9.20 && lng >= 7.30 && lng <= 7.62) {
+    let bestD = ABUJA_DISTRICTS[0];
+    let bestDist2 = Infinity;
+    for (let i = 0; i < ABUJA_DISTRICTS.length; i++) {
+      const d = ABUJA_DISTRICTS[i];
+      const dist2 = (lat - d.lat) * (lat - d.lat) + (lng - d.lng) * (lng - d.lng);
+      if (dist2 < bestDist2) {
+        bestDist2 = dist2;
+        bestD = d;
+      }
+    }
+    return bestD;
+  }
+
   let nearest = NIGERIA_STATES[0];
   let bestD2 = Infinity;
   for (let i = 0; i < NIGERIA_STATES.length; i++) {

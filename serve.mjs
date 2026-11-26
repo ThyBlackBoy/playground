@@ -103,7 +103,7 @@ export function createAppServer() {
   });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
   const server = createAppServer();
   server.listen(port, '127.0.0.1', () => {

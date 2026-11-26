@@ -25,51 +25,80 @@ export const LAGOS_DISTRICTS = Object.freeze([
   { id: 'lagos-epe', name: 'Epe Lagoon', zone: 'East Lagos', lat: 6.5841, lng: 3.9834, radiusKm: 6.5, style: 'mainland_urban', palms: true, dropAlt: 320 }
 ]);
 
-// Style-specific architectural palettes derived from Nigeria_Game_References.zip
+// Style-specific architectural palettes derived from Nigeria_Game_References.zip (§7)
+// Includes roof colour distribution (roofWeights), wall finish mix (plaster / painted / bare_block),
+// and height variance ([minM, maxM, variance]) so adjacent Lagos districts read distinctly.
 export const LAGOS_STYLE_PALETTES = Object.freeze({
   glass_cbd: {
     walls: [0xf4f5f7, 0xe4e9ee, 0xd8e0e6, 0xedeae2, 0xcbd6de],
     roofs: [0x3d4b58, 0x566470, 0x8f9285],
+    roofWeights: [0.55, 0.30, 0.15],
+    wallFinish: { plaster: 0.25, painted: 0.65, bare_block: 0.10 },
+    heightRange: [10.0, 68.0, 1.35],
     glassMinHeight: 11.5
   },
   glass_luxury: {
     walls: [0xf6f5f0, 0xebe8df, 0xe2e7ec, 0xf2ede4, 0xd9e1e6],
     roofs: [0x3b4856, 0x2f5a7a, 0x707880],
+    roofWeights: [0.45, 0.35, 0.20],
+    wallFinish: { plaster: 0.35, painted: 0.60, bare_block: 0.05 },
+    heightRange: [9.0, 52.0, 1.20],
     glassMinHeight: 12.5
   },
   marina_cbd: {
     walls: [0xeae4d6, 0xdcd5c5, 0xcfd7dc, 0xe6decb, 0xd2c8b4],
     roofs: [0x4c545c, 0x9c4f33, 0x2f5a7a],
+    roofWeights: [0.45, 0.35, 0.20],
+    wallFinish: { plaster: 0.45, painted: 0.40, bare_block: 0.15 },
+    heightRange: [8.5, 58.0, 1.30],
     glassMinHeight: 13.0
   },
   modern_estate: {
     walls: [0xf5f4f0, 0xebe9e3, 0xe3e5e6, 0xf0ece2, 0xdadce0],
     roofs: [0x37414a, 0x2f5a7a, 0x7f4432],
+    roofWeights: [0.50, 0.30, 0.20],
+    wallFinish: { plaster: 0.30, painted: 0.62, bare_block: 0.08 },
+    heightRange: [6.5, 22.0, 0.90],
     glassMinHeight: 15.0
   },
   ikeja_capital: {
     walls: [0xe8dfc8, 0xd8cdb4, 0xf0ece2, 0xcfc4aa, 0xd7dfe2],
     roofs: [0x9c4f33, 0x2f5a7a, 0x8f9285],
+    roofWeights: [0.45, 0.30, 0.25],
+    wallFinish: { plaster: 0.45, painted: 0.40, bare_block: 0.15 },
+    heightRange: [6.0, 28.0, 1.05],
     glassMinHeight: 14.0
   },
   mainland_urban: {
     walls: [0xdfd2b8, 0xd2c3a6, 0xe6decb, 0xcab898, 0xd4d0c5],
     roofs: [0x9c4f33, 0x8f9285, 0x2f5a7a],
+    roofWeights: [0.52, 0.33, 0.15],
+    wallFinish: { plaster: 0.50, painted: 0.25, bare_block: 0.25 },
+    heightRange: [4.8, 18.0, 0.95],
     glassMinHeight: 16.0
   },
   mainland_market: {
     walls: [0xd9c8a6, 0xcbb896, 0xe0d4ba, 0xc4ae8a, 0xd4c7ad],
     roofs: [0x9c4f33, 0x8a5a3a, 0x8f9285],
+    roofWeights: [0.55, 0.28, 0.17],
+    wallFinish: { plaster: 0.40, painted: 0.20, bare_block: 0.40 },
+    heightRange: [4.2, 16.0, 0.85],
     glassMinHeight: 18.0
   },
   lagoon_bridge: {
     walls: [0xd8c8a8, 0xc2b292, 0xc9b08a, 0xdfd4be, 0xb8a484],
     roofs: [0x9c4f33, 0x8f9285, 0x6f4a32],
+    roofWeights: [0.50, 0.35, 0.15],
+    wallFinish: { plaster: 0.35, painted: 0.15, bare_block: 0.50 },
+    heightRange: [3.8, 12.0, 0.75],
     glassMinHeight: 16.0
   },
   mainland_port: {
     walls: [0xdad4c8, 0xc8c2b6, 0xe4dfd4, 0xc4ccd0, 0xd2c7b2],
     roofs: [0x8f9285, 0x2f5a7a, 0x9c4f33],
+    roofWeights: [0.50, 0.25, 0.25],
+    wallFinish: { plaster: 0.35, painted: 0.25, bare_block: 0.40 },
+    heightRange: [5.5, 22.0, 1.10],
     glassMinHeight: 16.0
   }
 });

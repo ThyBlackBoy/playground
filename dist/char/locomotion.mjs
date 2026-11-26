@@ -383,7 +383,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       if (actions.JumpAir) { actions.JumpAir.enabled = true; actions.JumpAir.reset().play(); }
     }
 
-    if (!state.grounded || root.position.y > groundY + 0.02) {
+    const stickTol = state.grounded && state.vel.y <= 0 ? 0.22 : 0.02;
+    if (!state.grounded || root.position.y > groundY + stickTol) {
       state.grounded = false;
       state.airTime += safeDt;
       state.vel.y = Math.max(MAX_FALL, state.vel.y + GRAVITY * safeDt);
@@ -401,7 +402,9 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
         if (impact > 0.25) emitLandingBurst(root.position.x, groundY, root.position.z, 5);
       }
     } else {
-      root.position.y = groundY;
+      root.position.y = Math.abs(groundY - root.position.y) < 0.25
+        ? expSpring(root.position.y, groundY, 26.0, safeDt)
+        : groundY;
       state.mode = 'GROUNDED';
     }
 

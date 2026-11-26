@@ -10,6 +10,15 @@ import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 const BALL_COUNT = 5;
 const CONE_COUNT = 12;
 const UMBRELLA_COUNT = 8;
+const CLUTTER_FADE_START = 45;
+const CLUTTER_FADE_END = 75;
+
+function clutterScaleForDist(dist) {
+  if (dist <= CLUTTER_FADE_START) return 1.0;
+  if (dist >= CLUTTER_FADE_END) return 0.001;
+  const t = (dist - CLUTTER_FADE_START) / (CLUTTER_FADE_END - CLUTTER_FADE_START);
+  return Math.max(0.001, 1.0 - t * t * (3.0 - 2.0 * t));
+}
 
 export function createStreetProps({ scene, terrain }) {
   const group = new THREE.Group();
@@ -125,7 +134,7 @@ export function createStreetProps({ scene, terrain }) {
 
       _dummy.position.set(b.x, b.y, b.z);
       _dummy.rotation.set(b.rot, b.rot * 0.5, 0);
-      _dummy.scale.setScalar(1);
+      _dummy.scale.setScalar(clutterScaleForDist(dist));
       _dummy.updateMatrix();
       ballMesh.setMatrixAt(i, _dummy.matrix);
     }
@@ -155,7 +164,7 @@ export function createStreetProps({ scene, terrain }) {
 
       _dummy.position.set(c.x, c.y, c.z);
       _dummy.rotation.set(c.tilt, c.tiltYaw, 0);
-      _dummy.scale.setScalar(1);
+      _dummy.scale.setScalar(clutterScaleForDist(dist));
       _dummy.updateMatrix();
       coneMesh.setMatrixAt(i, _dummy.matrix);
     }
@@ -164,10 +173,11 @@ export function createStreetProps({ scene, terrain }) {
     // Swaying market umbrellas
     for (let i = 0; i < umbrellas.length; i++) {
       const u = umbrellas[i];
+      const uDist = Math.hypot(u.x - focusPos.x, u.z - focusPos.z);
       const sway = Math.sin(windPhase + u.phase) * 0.045 * windStrength;
       _dummy.position.set(u.x, u.y, u.z);
       _dummy.rotation.set(sway, u.phase, sway * 0.7);
-      _dummy.scale.setScalar(1);
+      _dummy.scale.setScalar(clutterScaleForDist(uDist));
       _dummy.updateMatrix();
       umbMesh.setMatrixAt(i, _dummy.matrix);
     }

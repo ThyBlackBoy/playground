@@ -25,13 +25,16 @@ export function createCharlieAerialPack({ scene, camera, aerial, loco, terrain, 
   group.name = 'CharlieAerialJuicePack';
   scene.add(group);
 
-  let audioCtx = null;
   function getCtx() {
+    if (typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      return null;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    if (!audioCtx) audioCtx = new AC();
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    return audioCtx;
+    if (!window.__gwnSharedAudioCtx) window.__gwnSharedAudioCtx = new AC();
+    const ctx = window.__gwnSharedAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
   }
 
   // #1 Sonic Boom Shockwave Ring + Bass Crack
@@ -170,14 +173,8 @@ export function createCharlieAerialPack({ scene, camera, aerial, loco, terrain, 
     const inAir = Boolean(aState && aState.active);
     const spd = inAir ? (aState.airspeed || 0) : 0;
 
-    // #2 Dynamic Speed-Driven Camera FOV Warp (smooth, zero jitter!)
-    if (camera) {
-      const targetFov = inAir ? Math.min(82, 58 + Math.max(0, spd - 22) * 0.24) : 58;
-      if (Math.abs(camera.fov - targetFov) > 0.08) {
-        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-5.0 * dt));
-        camera.updateProjectionMatrix();
-      }
-    }
+    // Camera FOV is owned exclusively by camRig (§8c) so staggered 15 Hz pack updates
+    // never fight camRig.update() and cause FOV pumping/shake!
 
     // #1 Sonic Boom Shockwave Ring when crossing Mach 1 (> 60 m/s)
     const isSupersonic = inAir && spd > 60;
@@ -272,10 +269,11 @@ export function createCharlieAerialPack({ scene, camera, aerial, loco, terrain, 
     sprayInst.visible = skimming;
     if (skimming) {
       const sp = sprayPts[sprayCursor];
-      sp.x = focusPos.x + (Math.random() - 0.5) * 2.5;
+      const ph = clock * 17.3 + sprayCursor * 2.39996;
+      sp.x = focusPos.x + Math.sin(ph) * 1.25;
       sp.y = focusPos.y - (aState.agl || 1) + 0.5;
-      sp.z = focusPos.z + (Math.random() - 0.5) * 2.5;
-      sp.vy = 4 + Math.random() * 4;
+      sp.z = focusPos.z + Math.cos(ph * 1.31) * 1.25;
+      sp.vy = 4 + (0.5 + 0.5 * Math.sin(ph * 2.1)) * 4;
       sp.life = 0.6;
       sprayCursor = (sprayCursor + 1) % SPRAY_COUNT;
       for (let i = 0; i < SPRAY_COUNT; i++) {

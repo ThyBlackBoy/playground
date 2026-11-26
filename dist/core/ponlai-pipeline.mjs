@@ -229,15 +229,15 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     lastFrameMs = now;
     emaMs = emaMs * 0.94 + dtMs * 0.06;
 
-    // Cooldown-gated dynamic resolution scaling (live gameplay only; paused deterministic capture stays at 1.0)
+    // Cooldown-gated dynamic resolution scaling (live gameplay only; wide hysteresis so background CPU spikes never pump resolution)
     const isDeterministicPaused = typeof window !== 'undefined' && Boolean(window.__gw?.isRafPaused?.());
-    if (!isDeterministicPaused && qualityId === 'medium' && (now - lastResizeMs) > 2500) {
-      if (emaMs > 30 && dynScale > 0.85) {
+    if (!isDeterministicPaused && qualityId === 'medium' && (now - lastResizeMs) > 6000) {
+      if (emaMs > 38 && dynScale > 0.85) {
         dynScale = Math.max(0.85, dynScale - 0.05);
         lastResizeMs = now;
         setSize(width, height);
-      } else if (emaMs < 18 && dynScale < 1.0) {
-        dynScale = Math.min(1.0, dynScale + 0.06);
+      } else if (emaMs < 14 && dynScale < 1.0) {
+        dynScale = Math.min(1.0, dynScale + 0.05);
         lastResizeMs = now;
         setSize(width, height);
       }

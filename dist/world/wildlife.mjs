@@ -160,29 +160,49 @@ export function createWildlifeAndNature({ scene, terrain }) {
   }
 
   let updateAccum = 0;
+  let seedPending = false;
+  let seedCursor = 0;
+  let seedTargetX = 0;
+  let seedTargetZ = 0;
 
   function seedAround(cx, cz) {
     seededX = cx;
     seededZ = cz;
-    for (let i = 0; i < FLOWER_COUNT; i++) {
-      const a = i * 2.39996;
-      const r = 6 + Math.sqrt(i / FLOWER_COUNT) * 68;
-      flowers[i].ox = cx + Math.cos(a) * r;
-      flowers[i].oz = cz + Math.sin(a) * r;
-      flowers[i].oy = terrain.height(flowers[i].ox, flowers[i].oz);
-    }
+    seedTargetX = cx;
+    seedTargetZ = cz;
+    seedCursor = 0;
+    seedPending = true;
     for (let i = 0; i < ANTELOPE_COUNT; i++) {
       const a = (i / ANTELOPE_COUNT) * Math.PI * 2;
       antelopes[i].cx = cx + Math.cos(a) * 42;
       antelopes[i].cz = cz + Math.sin(a) * 42;
     }
-    for (let i = 0; i < BUTTERFLY_COUNT; i++) {
-      const a = i * 2.1;
-      const r = 5 + (i / BUTTERFLY_COUNT) * 34;
-      butterflies[i].ox = cx + Math.cos(a) * r;
-      butterflies[i].oz = cz + Math.sin(a) * r;
-      butterflies[i].oy = terrain.height(butterflies[i].ox, butterflies[i].oz);
+    stepSeedSlice(36);
+  }
+
+  function stepSeedSlice(batch = 36) {
+    if (!seedPending) return;
+    const total = FLOWER_COUNT + BUTTERFLY_COUNT;
+    const end = Math.min(total, seedCursor + batch);
+    for (let k = seedCursor; k < end; k++) {
+      if (k < FLOWER_COUNT) {
+        const i = k;
+        const a = i * 2.39996;
+        const r = 6 + Math.sqrt(i / FLOWER_COUNT) * 68;
+        flowers[i].ox = seedTargetX + Math.cos(a) * r;
+        flowers[i].oz = seedTargetZ + Math.sin(a) * r;
+        flowers[i].oy = terrain.height(flowers[i].ox, flowers[i].oz);
+      } else {
+        const i = k - FLOWER_COUNT;
+        const a = i * 2.1;
+        const r = 5 + (i / BUTTERFLY_COUNT) * 34;
+        butterflies[i].ox = seedTargetX + Math.cos(a) * r;
+        butterflies[i].oz = seedTargetZ + Math.sin(a) * r;
+        butterflies[i].oy = terrain.height(butterflies[i].ox, butterflies[i].oz);
+      }
     }
+    seedCursor = end;
+    if (seedCursor >= total) seedPending = false;
   }
 
   function update(dt, focusPos, month = 3) {
@@ -206,6 +226,8 @@ export function createWildlifeAndNature({ scene, terrain }) {
     if (!highAlt) {
       if (Math.hypot(focusPos.x - seededX, focusPos.z - seededZ) > 85) {
         seedAround(focusPos.x, focusPos.z);
+      } else if (seedPending) {
+        stepSeedSlice(36);
       }
 
       const lush = computeNigerianSeasonLush(month);

@@ -475,17 +475,21 @@ function createIncrementalSkirtUpdater(geo, terrain) {
   const angularSegs = 64;
   let targetX = 0;
   let targetZ = 0;
-  let ringCursor = radialSegs + 1;
+  let ringCursor = (radialSegs + 1) * 2;
 
-  function computeRing(ir) {
+  function computeHalfRing(halfIdx) {
+    const ir = halfIdx >> 1;
+    const isSecondHalf = (halfIdx & 1) === 1;
+    const iaStart = isSecondHalf ? (angularSegs >> 1) + 1 : 0;
+    const iaEnd = isSecondHalf ? angularSegs : (angularSegs >> 1);
     const positions = geo.attributes.position.array;
     const normals = geo.attributes.normal.array;
     const colors = geo.attributes.color.array;
     const t = ir / radialSegs;
     // Quadratic radial spacing keeps near skirt rings detailed while reaching 3.4 km (§4.5)
     const r = SKIRT_INNER_R + (SKIRT_OUTER_R - SKIRT_INNER_R) * (t * t);
-    let p = ir * (angularSegs + 1) * 3;
-    for (let ia = 0; ia <= angularSegs; ia++) {
+    let p = (ir * (angularSegs + 1) + iaStart) * 3;
+    for (let ia = iaStart; ia <= iaEnd; ia++) {
       const a = (ia / angularSegs) * Math.PI * 2;
       const wx = targetX + Math.cos(a) * r;
       const wz = targetZ + Math.sin(a) * r;
@@ -506,13 +510,15 @@ function createIncrementalSkirtUpdater(geo, terrain) {
     }
   }
 
+  const totalHalves = (radialSegs + 1) * 2;
+
   return {
     setTarget(cx, cz, immediate = false) {
       targetX = cx;
       targetZ = cz;
       if (immediate) {
-        for (let ir = 0; ir <= radialSegs; ir++) computeRing(ir);
-        ringCursor = radialSegs + 1;
+        for (let h = 0; h < totalHalves; h++) computeHalfRing(h);
+        ringCursor = totalHalves;
         geo.attributes.position.needsUpdate = true;
         geo.attributes.normal.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;
@@ -521,9 +527,9 @@ function createIncrementalSkirtUpdater(geo, terrain) {
       }
     },
     stepRing() {
-      if (ringCursor > radialSegs) return false;
-      computeRing(ringCursor++);
-      if (ringCursor > radialSegs) {
+      if (ringCursor >= totalHalves) return false;
+      computeHalfRing(ringCursor++);
+      if (ringCursor >= totalHalves) {
         geo.attributes.position.needsUpdate = true;
         geo.attributes.normal.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;

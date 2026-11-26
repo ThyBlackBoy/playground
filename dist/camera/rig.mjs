@@ -189,7 +189,28 @@ export function createCameraRig({
   const _nearColliders = [];
   const _nearOccluders = [];
 
-  function spherecastDistance(pivot, desired, maxDist) {
+  function isProbeBlocked(px, py, pz, nc, no) {
+    if (py < terrain.height(px, pz) + SPHERE_RADIUS) return true;
+    for (let c = 0; c < nc; c++) {
+      const box = _nearColliders[c];
+      if (
+        px > box.minX - SPHERE_RADIUS && px < box.maxX + SPHERE_RADIUS &&
+        pz > box.minZ - SPHERE_RADIUS && pz < box.maxZ + SPHERE_RADIUS &&
+        py < box.maxY + SPHERE_RADIUS
+      ) return true;
+    }
+    for (let o = 0; o < no; o++) {
+      const occ = _nearOccluders[o];
+      if (
+        px > occ.minX - SPHERE_RADIUS && px < occ.maxX + SPHERE_RADIUS &&
+        pz > occ.minZ - SPHERE_RADIUS && pz < occ.maxZ + SPHERE_RADIUS &&
+        py > occ.minY - SPHERE_RADIUS && py < occ.maxY + SPHERE_RADIUS
+      ) return true;
+    }
+    return false;
+  }
+
+  function spherecastDistance(pivot, desired, maxDist, ignorePos = null) {
     const pad = SPHERE_RADIUS + 0.05;
     const minX = (pivot.x < desired.x ? pivot.x : desired.x) - pad;
     const maxX = (pivot.x > desired.x ? pivot.x : desired.x) + pad;
@@ -200,6 +221,11 @@ export function createCameraRig({
     for (let c = 0; c < colliders.length; c++) {
       const box = colliders[c];
       if (box.maxX < minX || box.minX > maxX || box.maxZ < minZ || box.minZ > maxZ) continue;
+      if (ignorePos) {
+        const bx = (box.minX + box.maxX) * 0.5;
+        const bz = (box.minZ + box.maxZ) * 0.5;
+        if (Math.abs(bx - ignorePos.x) < 2.2 && Math.abs(bz - ignorePos.z) < 2.2) continue;
+      }
       _nearColliders[nc++] = box;
     }
     let no = 0;
@@ -211,36 +237,19 @@ export function createCameraRig({
 
     const steps = 18;
     for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      _probe.lerpVectors(pivot, desired, t);
-      const groundH = terrain.height(_probe.x, _probe.z) + SPHERE_RADIUS;
-      if (_probe.y < groundH) {
-        return Math.max(1.1, maxDist * ((i - 1) / steps));
-      }
-      for (let c = 0; c < nc; c++) {
-        const box = _nearColliders[c];
-        if (
-          _probe.x > box.minX - SPHERE_RADIUS &&
-          _probe.x < box.maxX + SPHERE_RADIUS &&
-          _probe.z > box.minZ - SPHERE_RADIUS &&
-          _probe.z < box.maxZ + SPHERE_RADIUS &&
-          _probe.y < box.maxY + SPHERE_RADIUS
-        ) {
-          return Math.max(1.1, maxDist * ((i - 1) / steps));
+      const tHit = i / steps;
+      _probe.lerpVectors(pivot, desired, tHit);
+      if (isProbeBlocked(_probe.x, _probe.y, _probe.z, nc, no)) {
+        // Bisect [tLo, tHi] 5x (~1 cm precision) to eliminate 34 cm step-quantization camera chatter
+        let lo = (i - 1) / steps;
+        let hi = tHit;
+        for (let b = 0; b < 5; b++) {
+          const mid = (lo + hi) * 0.5;
+          _probe.lerpVectors(pivot, desired, mid);
+          if (isProbeBlocked(_probe.x, _probe.y, _probe.z, nc, no)) hi = mid;
+          else lo = mid;
         }
-      }
-      for (let o = 0; o < no; o++) {
-        const occ = _nearOccluders[o];
-        if (
-          _probe.x > occ.minX - SPHERE_RADIUS &&
-          _probe.x < occ.maxX + SPHERE_RADIUS &&
-          _probe.z > occ.minZ - SPHERE_RADIUS &&
-          _probe.z < occ.maxZ + SPHERE_RADIUS &&
-          _probe.y > occ.minY - SPHERE_RADIUS &&
-          _probe.y < occ.maxY + SPHERE_RADIUS
-        ) {
-          return Math.max(1.1, maxDist * ((i - 1) / steps));
-        }
+        return Math.max(1.1, maxDist * lo);
       }
     }
     return maxDist;
@@ -248,18 +257,13 @@ export function createCameraRig({
 
   function computeTpTargets(playerPos, locoState) {
     const shoulderX = state.aiming ? 0.55 : 0;
-    const sway = clamp(-(locoState?.turnRate || 0) * 0.09, -0.28, 0.28);
+    const sway = state.turnSway;
     const dip = locoState?.landDip || 0;
-
-    const isIdle = (locoState?.actualSpeed || 0) < 0.08;
-    const phase = state.idleTime * Math.PI * 2 * 0.15;
-    const driftX = isIdle ? Math.sin(phase) * 0.012 : 0;
-    const driftY = isIdle ? Math.cos(phase * 1.3) * 0.012 : 0;
 
     _rightVec.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
     _pivot.set(
-      playerPos.x + _rightVec.x * (shoulderX + sway) + driftX,
-      playerPos.y + PIVOT_OFFSET_Y - dip + driftY,
+      playerPos.x + _rightVec.x * (shoulderX + sway),
+      playerPos.y + PIVOT_OFFSET_Y - dip,
       playerPos.z + _rightVec.z * (shoulderX + sway)
     );
 
@@ -298,6 +302,7 @@ export function createCameraRig({
   }
 
   function snapImmediate(playerPos, locoState) {
+    state.turnSway = 0;
     computeTpTargets(playerPos, locoState);
     const hitDist = spherecastDistance(_pivot, _tpDesiredPos, BASE_DISTANCE);
     state.currentDistance = hitDist;
@@ -351,16 +356,15 @@ export function createCameraRig({
     camera.near = 0.1 * (1 - b) + 0.05 * b;
     camera.updateProjectionMatrix();
 
+    const wantTurnSway = clamp(-(locoState?.turnRate || 0) * 0.035, -0.09, 0.09);
+    state.turnSway = expSpring(state.turnSway, wantTurnSway, 7.5, safeDt);
     computeTpTargets(playerPos, locoState);
     const clearDist = spherecastDistance(_pivot, _tpDesiredPos, BASE_DISTANCE);
-    if (clearDist < state.currentDistance) {
-      state.currentDistance = clearDist;
-    } else {
-      state.currentDistance = Math.min(clearDist, state.currentDistance + WIDEN_SPEED * safeDt);
-    }
+    const distSpringK = clearDist < state.currentDistance ? 28.0 : 5.5;
+    state.currentDistance = expSpring(state.currentDistance, clearDist, distSpringK, safeDt);
     const ratio = state.currentDistance / BASE_DISTANCE;
     _tpDesiredPos.lerpVectors(_pivot, _tpDesiredPos, ratio);
-    const minGroundY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.04;
+    const minGroundY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.06;
     if (_tpDesiredPos.y < minGroundY) _tpDesiredPos.y = minGroundY;
 
     const posAlpha = 1 - Math.exp(-POS_SPRING_K * safeDt);
@@ -454,10 +458,9 @@ export function createCameraRig({
       _pivot.z + Math.cos(state.yaw) * cosP * wantDist
     );
 
-    const clearDist = spherecastDistance(_pivot, _tpDesiredPos, wantDist);
-    state.currentDistance = clearDist < state.currentDistance
-      ? clearDist
-      : Math.min(clearDist, state.currentDistance + WIDEN_SPEED * safeDt);
+    const clearDist = spherecastDistance(_pivot, _tpDesiredPos, wantDist, vPos);
+    const vehDistK = clearDist < state.currentDistance ? 28.0 : 5.5;
+    state.currentDistance = expSpring(state.currentDistance, clearDist, vehDistK, safeDt);
 
     const ratio = state.currentDistance / wantDist;
     _tpDesiredPos.lerpVectors(_pivot, _tpDesiredPos, ratio);
@@ -516,16 +519,11 @@ export function createCameraRig({
       const fYaw = aerialState.yaw;
       const fx = Math.sin(fYaw);
       const fz = Math.cos(fYaw);
-      const turb = aerialState.turbulence || 0;
       const wantFov = aerialState.boosting ? 86 : 74 + clamp((aerialState.airspeed - 12) / 50, 0, 1) * 10;
       camera.fov = expSpring(camera.fov, wantFov, 7.0, safeDt);
       camera.near = 0.08;
       camera.updateProjectionMatrix();
-      camera.position.set(
-        playerPos.x + fx * 0.65 + (turb > 0.04 ? Math.sin(state.idleTime * 28) * turb * 0.05 : 0),
-        playerPos.y + 1.52 + (turb > 0.04 ? Math.cos(state.idleTime * 35) * turb * 0.05 : 0),
-        playerPos.z + fz * 0.65
-      );
+      camera.position.set(playerPos.x + fx * 0.65, playerPos.y + 1.52, playerPos.z + fz * 0.65);
       state.currentLook.set(
         camera.position.x + fx * 40,
         camera.position.y + Math.sin(aerialState.pitch || 0) * 28,
@@ -584,17 +582,9 @@ export function createCameraRig({
     if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
 
     camera.position.copy(state.currentPos);
-    // Subtle G-force & stall turbulence micro-shake during high-G turns, Sonic Boost, or storms
-    const turb = aerialState.turbulence || 0;
-    if (turb > 0.04 && mode !== 'CHUTE') {
-      const t = state.idleTime * 28.0;
-      const amp = turb * 0.08;
-      camera.position.x += Math.sin(t) * amp;
-      camera.position.y += Math.cos(t * 1.37) * amp;
-    }
     camera.lookAt(state.currentLook);
-    // The extra roll unwinds as intro decays, so the swoop settles level.
-    camera.rotateZ(aerialState.bank * 0.28 + state.intro * 0.38 + (turb > 0.05 ? Math.sin(state.idleTime * 23) * turb * 0.012 : 0));
+    // The extra roll unwinds as intro decays, so the swoop settles level without synthetic shake.
+    camera.rotateZ(aerialState.bank * 0.28 + state.intro * 0.38);
   }
 
   /** Free-orbit Photo Mode camera around the frozen character (drag mouse to orbit, W/S to dolly). */
