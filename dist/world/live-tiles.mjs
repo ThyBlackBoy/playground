@@ -33,13 +33,42 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
 
   const colliders = [];
   const onTileBuiltRef = { current: null };
+  let photorealCovered = false;
+  let buildingOpacity = 1.0;
+
+  function syncBuildingMaterialFade(dt) {
+    const target = photorealCovered ? 0.0 : 1.0;
+    if (Math.abs(buildingOpacity - target) < 0.002) {
+      buildingOpacity = target;
+    } else {
+      // ~0.4 s exponential opacity fade on shared building material instances (§5)
+      buildingOpacity += (target - buildingOpacity) * (1 - Math.exp(-6.5 * Math.min(0.05, Math.max(0.001, dt))));
+    }
+    const fading = buildingOpacity < 0.995;
+    const { wallMat, glassWallMat, roofMat } = materials;
+    if (wallMat) {
+      if (wallMat.transparent !== fading) { wallMat.transparent = fading; wallMat.needsUpdate = true; }
+      wallMat.opacity = buildingOpacity;
+      wallMat.depthWrite = buildingOpacity > 0.15;
+    }
+    if (roofMat) {
+      if (roofMat.transparent !== fading) { roofMat.transparent = fading; roofMat.needsUpdate = true; }
+      roofMat.opacity = buildingOpacity;
+      roofMat.depthWrite = buildingOpacity > 0.15;
+    }
+    if (glassWallMat) {
+      glassWallMat.opacity = 0.92 * buildingOpacity;
+      glassWallMat.depthWrite = buildingOpacity > 0.15;
+    }
+  }
 
   function buildTile(tx, ty, layers, origin, lod = 0) {
     return buildLiveTileGroup({
       tx, ty, layers, origin, lod,
       preset: getPreset(),
       elevation,
-      materials
+      materials,
+      suppressBuildings: photorealCovered
     });
   }
 
@@ -158,6 +187,10 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     },
     setSeasonLush(v) {
       canopyUniforms.uSeasonLush.value = Math.max(0, Math.min(1, Number(v) || 0));
+    },
+    setPhotorealCoverage(covered, dt = 0.016) {
+      photorealCovered = Boolean(covered);
+      syncBuildingMaterialFade(dt);
     },
     setOnTileBuilt(cb) { onTileBuiltRef.current = cb; },
     getActiveRoadSpawn: () => pool.activeRoadSpawn,

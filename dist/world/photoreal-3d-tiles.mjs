@@ -53,6 +53,7 @@ export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToa
   let tilesRenderer = null;
   let loadingModule = false;
   let anchoredOriginKey = '';
+  let loadedModelCount = 0;
   let status = enabled ? 'Ready (Real Nigeria)' : 'Off (PBR OpenFreeMap Active)';
 
   function teardown() {
@@ -63,6 +64,7 @@ export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToa
       } catch {}
       tilesRenderer = null;
     }
+    loadedModelCount = 0;
     group.visible = false;
     anchoredOriginKey = '';
   }
@@ -78,10 +80,13 @@ export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToa
       const tr = new TilesRenderer(rootUrl);
       tr.setCamera(camera);
       tr.setResolutionFromRenderer(camera, renderer);
-      tr.errorTarget = 12;
-      tr.maxDepth = 18;
-      tr.lruCache.minSize = 60;
-      tr.lruCache.maxSize = 180;
+      // Higher near-camera photogrammetry detail (§5: errorTarget 6, maxDepth 20)
+      tr.errorTarget = 6;
+      tr.maxDepth = 20;
+      tr.lruCache.minSize = 80;
+      tr.lruCache.maxSize = 220;
+      tr.addEventListener?.('load-model', () => { loadedModelCount++; });
+      tr.addEventListener?.('dispose-model', () => { loadedModelCount = Math.max(0, loadedModelCount - 1); });
       group.add(tr.group);
       tilesRenderer = tr;
       status = 'Google Photoreal 3D Active';
@@ -138,6 +143,11 @@ export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToa
     get enabled() { return enabled; },
     get apiKey() { return apiKey; },
     get status() { return status; },
+    get hasActiveCoverage() {
+      if (!enabled || !tilesRenderer || !group.visible) return false;
+      const visCount = tilesRenderer.visibleTiles?.size ?? tilesRenderer.activeTiles?.size ?? 0;
+      return loadedModelCount > 0 || visCount > 0;
+    },
     setConfig,
     update,
     dispose: teardown

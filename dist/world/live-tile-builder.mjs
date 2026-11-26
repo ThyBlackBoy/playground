@@ -52,7 +52,7 @@ export function tileCoordToLocal(px, py, extent, bounds, origin) {
   return latLngToLocal(lat, lng, origin);
 }
 
-export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, elevation, materials }) {
+export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, elevation, materials, suppressBuildings = false }) {
   const { wallMat, glassWallMat, roofMat, roadMat, waterMat, trunkMat, canopyMat } = materials;
   const limits = getLodLimits(lod, preset);
   const tileGroup = new THREE.Group();
@@ -163,26 +163,30 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       const roofHex = pickWeightedRoof(rHash);
       const variantIdx = pickBuildingFacadeVariant(tx, ty, i, h, glassThreshold);
 
-      // LOD0: exact OSM/Overture polygons; LOD1/LOD2: ultra-fast BoxGeometry massing
-      const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
-      const pitched = appendBuildingRoofDetails({
-        cx: c.cx, cz: c.cz, w: c.w, d: c.d, gy, h, roofHex, wallHex,
-        seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos
-      });
-      if (poly) {
-        encodeFacadeVariantUV(poly.wallGeo, variantIdx);
-        if (isGlass) glassGeos.push(poly.wallGeo);
-        else wallGeos.push(poly.wallGeo);
-        if (!pitched) roofGeos.push(poly.roofGeo);
-      } else {
-        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d, variantIdx);
-        box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
-        if (isGlass) glassGeos.push(paintGeo(box, 0xffffff));
-        else wallGeos.push(paintGeo(box, wallHex));
-        if (!pitched) {
-          const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
-          cap.translate(c.cx, gy + h - 0.15, c.cz);
-          roofGeos.push(paintGeo(cap, roofHex));
+      // Probability/coverage mask (§5): when Photoreal 3D Tiles cover this area, keep procedural
+      // colliders and footing intact while suppressing overlapping procedural building meshes!
+      if (!suppressBuildings) {
+        // LOD0: exact OSM/Overture polygons; LOD1/LOD2: ultra-fast BoxGeometry massing
+        const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
+        const pitched = appendBuildingRoofDetails({
+          cx: c.cx, cz: c.cz, w: c.w, d: c.d, gy, h, roofHex, wallHex,
+          seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos
+        });
+        if (poly) {
+          encodeFacadeVariantUV(poly.wallGeo, variantIdx);
+          if (isGlass) glassGeos.push(poly.wallGeo);
+          else wallGeos.push(poly.wallGeo);
+          if (!pitched) roofGeos.push(poly.roofGeo);
+        } else {
+          const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d, variantIdx);
+          box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
+          if (isGlass) glassGeos.push(paintGeo(box, 0xffffff));
+          else wallGeos.push(paintGeo(box, wallHex));
+          if (!pitched) {
+            const cap = new THREE.BoxGeometry(c.w + 0.4, 0.55, c.d + 0.4);
+            cap.translate(c.cx, gy + h - 0.15, c.cz);
+            roofGeos.push(paintGeo(cap, roofHex));
+          }
         }
       }
 
@@ -297,13 +301,15 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     tileGroup.add(m);
   }
 
-  // 3B. Road-lined fallback infill ONLY if both OSM & Overture had sparse buildings (e.g. offline)
-  bCount += appendRoadLinedInfillBuildings({
-    tx, ty, roadSegments, waterBoxes, tileColliders,
-    wallGeos, glassGeos, roofGeos, elevation,
-    wallPal, roofPal,
-    glassThreshold, lagosDist, existingCount: bCount
-  });
+  // 3B. Road-lined fallback infill ONLY if photoreal coverage is inactive and OSM/Overture had sparse buildings
+  if (!suppressBuildings) {
+    bCount += appendRoadLinedInfillBuildings({
+      tx, ty, roadSegments, waterBoxes, tileColliders,
+      wallGeos, glassGeos, roofGeos, elevation,
+      wallPal, roofPal,
+      glassThreshold, lagosDist, existingCount: bCount
+    });
+  }
 
   const castsShadow = lod === 0;
   if (wallGeos.length > 0) {

@@ -422,6 +422,7 @@ export function createFeaturesHub({
       profiler.update();
     }
     photoreal3D.update();
+    liveTiles?.setPhotorealCoverage?.(photoreal3D.hasActiveCoverage, dt);
     const spd = focusVel ? Math.hypot(focusVel.x || 0, focusVel.z || 0) : 0;
     if (slot4 === 0) {
       nightLights.update(dt4, focusPos, time.state, vehicles);
