@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import { upgradeVehicleWithGlb } from '../world/glb-assets.mjs';
 
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 const clamp = THREE.MathUtils.clamp;
@@ -48,6 +49,8 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
   const windshield = new THREE.Mesh(windGeo, glassMat);
   windshield.position.set(0, 1.32, 0.85);
   boatMeshGroup.add(windshield);
+
+  upgradeVehicleWithGlb(boatMeshGroup, 'boat.glb', { targetLength: 5.8, paintHex: 0x2f7a6a });
 
   // Sporty Lagos Beach Jetski mesh (0 new materials, crisp wave-runner silhouette)
   const jetskiGroup = new THREE.Group();

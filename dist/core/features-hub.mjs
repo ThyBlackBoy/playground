@@ -437,7 +437,8 @@ export function createFeaturesHub({
       livingPack.update(dt4, focusPos, time.state);
       cityLife.update(dt4);
     } else if (slot4 === 2) {
-      wildlife.update(dt4, focusPos, time.state.month);
+      wildlife.update(dt4, focusPos, time.state.month, vehicles);
+      glbDressings.updateLodAround?.(focusPos);
       liveTiles?.setSeasonLush?.(computeNigerianSeasonLush(time.state.month));
       atmospherePack.update(dt4, focusPos, time.state);
       rpgPack.update(dt4, focusPos, spd, time.state);

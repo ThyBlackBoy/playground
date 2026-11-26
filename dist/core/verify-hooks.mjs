@@ -177,18 +177,21 @@ export function installVerifyHooks({
       setRafPaused(true);
       if (getActiveVehicle()) exitVehicle();
       input.clear();
-      // Drain prior async WebGL/SwiftShader command queue from Check #2 before measuring CPU streaming walk frames
-      try { rendererCore?.renderer?.getContext?.()?.finish?.(); } catch {}
-      await new Promise((r) => setTimeout(r, 180));
       loco.root.position.set(street.streetSpawn.x, street.streetSpawn.y, street.streetSpawn.z);
       cells.primeAround(street.streetSpawn.x, street.streetSpawn.z);
+      windGrass?.populateAround?.(street.streetSpawn.x, street.streetSpawn.z);
       street.update(fixedDt, loco.root.position);
       const interacted = street.triggerInteract(loco.root.position);
 
       camRig.setMode('FP', false);
       for (let i = 0; i < 24; i++) stepSimulation(fixedDt);
       const fpBlendReached = camRig.state.fpBlend;
-      await new Promise((r) => setTimeout(r, 60));
+      // Synchronously fence Chromium's SwiftShader GPU process (1x1 readPixels waits for all Check #1/#2 renders & JIT)
+      try {
+        const gl = rendererCore?.renderer?.getContext?.();
+        if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      } catch {}
+      await new Promise((r) => setTimeout(r, 200));
 
       setSpeedOverride('sprint');
       input.setKey('KeyW', true);
@@ -205,7 +208,7 @@ export function installVerifyHooks({
         if (stepMoved < fixedDt * 2.0) camRig.state.yaw += 0.35;
         frames++;
         if (frames === 120) camRig.setMode('TP', false);
-        if (frames % 4 === 0) await new Promise((r) => setTimeout(r, 0));
+        if (frames % 24 === 0) await new Promise((r) => setTimeout(r, 8));
       }
       input.clear();
       setSpeedOverride('run');

@@ -98,28 +98,40 @@ const gltfLoader = new GLTFLoader();
 const loadGltf = (url) => new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
 let npcTemplatesPromise = null;
 
-/** Yields to the next animation frame so template retargeting/cloning never blocks a frame. */
+/** Yields to the next active (unpaused) animation frame so template retargeting/cloning never blocks a frame or deterministic verify loop. */
 export function waitLiveFrame() {
   return new Promise((resolve) => {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => resolve());
-    } else {
-      setTimeout(resolve, 16);
-    }
+    const tick = () => {
+      if (typeof window !== 'undefined' && window.__gw?.isRafPaused?.()) {
+        setTimeout(tick, 600);
+      } else if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (typeof window !== 'undefined' && window.__gw?.isRafPaused?.()) tick();
+          else resolve();
+        });
+      } else {
+        setTimeout(resolve, 16);
+      }
+    };
+    tick();
   });
 }
 
-/** Resolves on the first active (non-paused) gameplay frame so optional decorative .glb packs never compete with deterministic verify loops. */
+/** Resolves once gameplay has sustained unpaused frames (~350ms) so background .glb packs never compete with deterministic verify loops. */
 export function waitUntilGameplayLive() {
   return new Promise((resolve) => {
     const check = () => {
       if (typeof window !== 'undefined' && (!window.__gw || window.__gw.isRafPaused?.())) {
-        setTimeout(check, 1000);
-      } else if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => resolve());
-      } else {
-        setTimeout(resolve, 16);
+        setTimeout(check, 600);
+        return;
       }
+      setTimeout(() => {
+        if (typeof window !== 'undefined' && (!window.__gw || window.__gw.isRafPaused?.())) {
+          setTimeout(check, 600);
+        } else {
+          waitLiveFrame().then(resolve);
+        }
+      }, 350);
     };
     check();
   });

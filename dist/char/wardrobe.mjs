@@ -11,8 +11,10 @@ import { PALETTE } from '../core/renderer.mjs';
 export const OUTFITS = Object.freeze([
   {
     id: 'explorer',
-    name: 'Naija Explorer',
-    desc: 'Golden-ochre adventurer tunic, slate trousers & emerald explorer pack',
+    garmentKey: 'casual',
+    aliases: ['casual', 'explorer'],
+    name: 'Lagos Modern Casual',
+    desc: 'Tailored Lagos cropped utility jacket, streetwear joggers & explorer pack',
     topHex: 0xe8b93a,
     trouserHex: 0x3d4f60,
     capeMain: 0x0e7c47,
@@ -21,18 +23,22 @@ export const OUTFITS = Object.freeze([
   },
   {
     id: 'streetwear',
-    name: 'Lagos Streetwear',
-    desc: 'Super Eagles emerald jersey, white joggers & 3D Snapback Cap',
+    garmentKey: 'dashiki',
+    aliases: ['dashiki', 'streetwear'],
+    name: 'Embroidered Dashiki',
+    desc: 'Emerald & gold geometric embroidered West African Dashiki tunic & 3D Snapback',
     topHex: 0x10a35a,
-    trouserHex: 0xe8ece9,
+    trouserHex: 0x293848,
     capeMain: 0x10a35a,
     capeTrim: 0xffffff,
     accessory: 'snapback'
   },
   {
     id: 'agbada',
-    name: 'Royal Ankara Agbada',
-    desc: 'Royal indigo-gold Agbada tunic, gold trousers & 3D Nigerian Fila Cap',
+    garmentKey: 'agbada',
+    aliases: ['agbada'],
+    name: 'Royal Indigo Agbada',
+    desc: 'Flowing Royal Indigo & gold-embroidered Agbada grand robe & 3D Fila Cap',
     topHex: 0x1e3f8f,
     trouserHex: 0xf2b705,
     capeMain: 0x1d3573,
@@ -41,9 +47,11 @@ export const OUTFITS = Object.freeze([
   },
   {
     id: 'super-eagle',
-    name: 'Super Eagle Flight Suit',
-    desc: 'Crimson-gold flight suit, aero wings & 3D Golden Visor',
-    topHex: 0xc92a3e,
+    garmentKey: 'aso_oke',
+    aliases: ['aso-oke', 'aso_oke', 'super-eagle'],
+    name: 'Royal Woven Aso-Oke',
+    desc: 'Hand-woven burgundy & gold-striped Aso-Oke buba, shoulder ipele & aero visor',
+    topHex: 0x941a38,
     trouserHex: 0x1c242b,
     capeMain: 0x096638,
     capeTrim: 0xf2b705,
@@ -51,10 +59,12 @@ export const OUTFITS = Object.freeze([
   },
   {
     id: 'harmattan',
-    name: 'Harmattan Gold Royalty',
-    desc: 'Warm sunset terracotta tunic, gold trousers, royal cape & 3D Crown',
+    garmentKey: 'ankara',
+    aliases: ['ankara', 'harmattan'],
+    name: 'Vibrant Wax-Print Ankara',
+    desc: 'Sculpted Nigerian Ankara peplum buba, pleated wrapper skirt & Royal Crown',
     topHex: 0xd95929,
-    trouserHex: 0xd9a13b,
+    trouserHex: 0x84248f,
     capeMain: 0xb84a27,
     capeTrim: 0xf4b942,
     accessory: 'crown'
@@ -244,6 +254,18 @@ export function createWardrobe({ rig, aerial, onSelect }) {
     const outfit = OUTFITS[activeIndex];
     const activateCostume = notify || activeIndex > 0;
 
+    if (rig && rig.outfitMeshes && Object.keys(rig.outfitMeshes).length > 0) {
+      // Toggle real sculpted skinned Nigerian garment meshes & mount only active mesh (§4d)!
+      for (const [gKey, gMesh] of Object.entries(rig.outfitMeshes)) {
+        const active = gKey === outfit.garmentKey;
+        gMesh.visible = active;
+        const host = gMesh.userData?.outfitParent;
+        if (host) {
+          if (active && gMesh.parent !== host) host.add(gMesh);
+          else if (!active && gMesh.parent === host) host.remove(gMesh);
+        }
+      }
+    }
     if (rig && rig.appearanceUniforms) {
       rig.appearanceUniforms.topTint.value.setHex(outfit.topHex);
       rig.appearanceUniforms.trouserTint.value.setHex(outfit.trouserHex);
@@ -285,7 +307,8 @@ export function createWardrobe({ rig, aerial, onSelect }) {
   }
 
   function setOutfitById(id, notify = false) {
-    const idx = OUTFITS.findIndex((o) => o.id === id);
+    const norm = String(id || '').toLowerCase();
+    const idx = OUTFITS.findIndex((o) => o.id === norm || (o.aliases && o.aliases.includes(norm)));
     return applyOutfitByIndex(idx >= 0 ? idx : 0, notify);
   }
 

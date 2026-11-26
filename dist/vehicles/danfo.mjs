@@ -45,17 +45,14 @@ export function createDanfo({ scene, terrain, colliders = [], spawn, id = 'danfo
   addBox(1.94, 0.20, 0.24, stripeMat, 0, 0.38, -2.22);
   addBox(0.95, 0.18, 0.08, trimMat, 0, 2.08, 1.82);
 
-  // Swap placeholder boxes for our custom Blender-sculpted PBR Lagos Danfo (with dual black stripes & roof rack)!
-  upgradeVehicleWithGlb(body, '../blender/naija_danfo.glb', { targetLength: 4.6 });
-
-  // 4 spinning wheels (front 2 steer)
+  // 4 spinning wheels (front 2 steer) — upgraded in-place with detached Wheel_FL..RR & Door_FL..RR from danfo_lod0.glb (§4c-bis)
   const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.24, 16).rotateZ(Math.PI * 0.5);
   const rimGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.26, 12).rotateZ(Math.PI * 0.5);
   const wheelSpecs = [
-    { x: -0.88, y: 0.35, z: 1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: true, drive: false },
-    { x: 0.88, y: 0.35, z: 1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: true, drive: false },
-    { x: -0.88, y: 0.35, z: -1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: false, drive: true },
-    { x: 0.88, y: 0.35, z: -1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: false, drive: true }
+    { x: -0.82, y: 0.35, z: 1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: true, drive: false },
+    { x: 0.82, y: 0.35, z: 1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: true, drive: false },
+    { x: -0.82, y: 0.35, z: -1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: false, drive: true },
+    { x: 0.82, y: 0.35, z: -1.42, radius: 0.35, restLength: 0.42, stiffness: 26000, damping: 3400, steer: false, drive: true }
   ];
 
   const wheelMeshes = [];
@@ -69,6 +66,8 @@ export function createDanfo({ scene, terrain, colliders = [], spawn, id = 'danfo
     root.add(hub);
     wheelMeshes.push(hub);
   }
+
+  upgradeVehicleWithGlb(body, 'danfo.glb', { targetLength: 4.68, wheelMeshes, paintHex: PALETTE.goldAccent });
 
   scene.add(root);
 

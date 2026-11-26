@@ -49,10 +49,7 @@ export function createKeke({ scene, terrain, colliders = [], spawn, id = 'keke-1
   addBox(0.56, 0.14, 0.42, seatMat, 0, 0.56, 0.25);
   addBox(1.14, 0.16, 0.48, seatMat, 0, 0.58, -0.58);
 
-  // Swap placeholder boxes for our custom Blender-sculpted PBR Nigerian Keke Napep!
-  upgradeVehicleWithGlb(body, '../blender/naija_keke.glb', { targetLength: 2.55 });
-
-  // 3 spinning wheels (1 front steerable, 2 rear drive)
+  // 3 spinning wheels (1 front steerable, 2 rear drive) — bound to detached Wheel_FL/RL/RR from keke_lod0.glb (§4c-bis)
   const wheelGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.16, 16).rotateZ(Math.PI * 0.5);
   const rimGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.18, 12).rotateZ(Math.PI * 0.5);
   const wheelSpecs = [
@@ -72,6 +69,8 @@ export function createKeke({ scene, terrain, colliders = [], spawn, id = 'keke-1
     root.add(hub);
     wheelMeshes.push(hub);
   }
+
+  upgradeVehicleWithGlb(body, 'keke.glb', { targetLength: 2.48, wheelMeshes, paintHex: PALETTE.goldAccent });
 
   scene.add(root);
 

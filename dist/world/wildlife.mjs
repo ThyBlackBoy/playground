@@ -7,8 +7,14 @@
 //  4. Fluttering tropical butterflies hovering over blooming flowers
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import { pickLodTier, waitForIdleGameplay } from './glb-assets.mjs';
+
+const ANIMAL_LOD_BASE = new URL('../assets/models/kits/lod/', import.meta.url).href;
+const _gltfLoader = new GLTFLoader();
 
 const FLOWER_COUNT = 84;
 const ANTELOPE_COUNT = 10;
@@ -134,10 +140,106 @@ export function createWildlifeAndNature({ scene, terrain }) {
   const antelopes = [];
   const butterflies = [];
   const eagles = [];
+  const streetAnimals = [];
+  let animalsDisposed = false;
   let seededX = 1e9;
   let seededZ = 1e9;
   let clock = 0;
   let canonicalHidden = false;
+
+  // §4c-ter: Rigged Nigerian street animals (goat, cow, dog, chicken) with shared skeleton, Idle/Walk & 3 LODs
+  const STREET_SPECIES = [
+    { id: 'goat', count: 3, radius: 0.42, walkSpd: 1.5, scatterSpd: 4.8 },
+    { id: 'cow', count: 2, radius: 0.72, walkSpd: 1.1, scatterSpd: 3.4 },
+    { id: 'dog', count: 2, radius: 0.36, walkSpd: 2.1, scatterSpd: 6.2 },
+    { id: 'chicken', count: 3, radius: 0.24, walkSpd: 1.3, scatterSpd: 4.2 }
+  ];
+  for (let s = 0; s < STREET_SPECIES.length; s++) {
+    const spec = STREET_SPECIES[s];
+    for (let k = 0; k < spec.count; k++) {
+      const idx = streetAnimals.length;
+      const ang = (idx / 10) * Math.PI * 2 + 0.35;
+      const rad = 11 + (idx % 4) * 7.5;
+      const x = Math.cos(ang) * rad;
+      const z = Math.sin(ang) * rad;
+      streetAnimals.push({
+        species: spec.id,
+        x,
+        y: terrain.height(x, z),
+        z,
+        yaw: ang + Math.PI * 0.5,
+        radius: spec.radius,
+        walkSpd: spec.walkSpd,
+        scatterSpd: spec.scatterSpd,
+        moving: idx % 2 === 0,
+        wanderTimer: 1.5 + idx * 0.7,
+        scatterTimer: 0,
+        lodTier: 0,
+        holder: null,
+        lodMeshes: [null, null, null],
+        mixer: null,
+        idleAct: null,
+        walkAct: null
+      });
+    }
+  }
+
+  (async () => {
+    await waitForIdleGameplay();
+    if (animalsDisposed) return;
+    for (let s = 0; s < STREET_SPECIES.length; s++) {
+      const spec = STREET_SPECIES[s];
+      const lodGltfs = await Promise.all([0, 1, 2].map((tier) =>
+        _gltfLoader.loadAsync(new URL(`animal_${spec.id}_lod${tier}.glb`, ANIMAL_LOD_BASE).href).catch(() => null)
+      ));
+      await waitForIdleGameplay();
+      if (animalsDisposed || !lodGltfs[0]) continue;
+      const clips = lodGltfs[0].animations || [];
+      const idleClip = clips.find((c) => /Idle/i.test(c.name)) || clips[0] || null;
+      const walkClip = clips.find((c) => /Walk/i.test(c.name)) || clips[1] || idleClip;
+
+      for (let i = 0; i < streetAnimals.length; i++) {
+        const sa = streetAnimals[i];
+        if (sa.species !== spec.id) continue;
+        await waitForIdleGameplay();
+        if (animalsDisposed) return;
+        const holder = new THREE.Group();
+        holder.position.set(sa.x, sa.y, sa.z);
+        holder.rotation.y = sa.yaw;
+        for (let t = 0; t < 3; t++) {
+          const g = lodGltfs[t] || lodGltfs[0];
+          if (!g?.scene) continue;
+          const inst = t === 0 ? cloneSkeleton(g.scene) : g.scene.clone(true);
+          inst.traverse((o) => {
+            if (o.isMesh || o.isSkinnedMesh) {
+              o.material = animalMat;
+              o.castShadow = t === 0;
+              o.receiveShadow = true;
+              o.frustumCulled = false;
+            }
+          });
+          inst.visible = t === sa.lodTier;
+          holder.add(inst);
+          sa.lodMeshes[t] = inst;
+        }
+        if (sa.lodMeshes[0] && (idleClip || walkClip)) {
+          const mixer = new THREE.AnimationMixer(sa.lodMeshes[0]);
+          sa.mixer = mixer;
+          if (idleClip) {
+            sa.idleAct = mixer.clipAction(idleClip);
+            sa.idleAct.play();
+          }
+          if (walkClip) {
+            sa.walkAct = mixer.clipAction(walkClip);
+            sa.walkAct.play();
+            sa.walkAct.enabled = sa.moving;
+          }
+        }
+        sa.holder = holder;
+        group.add(holder);
+      }
+    }
+  })();
 
   for (let i = 0; i < FLOWER_COUNT; i++) {
     flowerInst.setColorAt(i, _col.setHex(FLOWER_COLORS[i % FLOWER_COLORS.length]));
@@ -177,6 +279,13 @@ export function createWildlifeAndNature({ scene, terrain }) {
       antelopes[i].cx = cx + Math.cos(a) * 42;
       antelopes[i].cz = cz + Math.sin(a) * 42;
     }
+    for (let i = 0; i < streetAnimals.length; i++) {
+      const ang = (i / streetAnimals.length) * Math.PI * 2 + 0.35;
+      const rad = 11 + (i % 4) * 7.5;
+      streetAnimals[i].x = cx + Math.cos(ang) * rad;
+      streetAnimals[i].z = cz + Math.sin(ang) * rad;
+      streetAnimals[i].y = terrain.height(streetAnimals[i].x, streetAnimals[i].z);
+    }
     stepSeedSlice(36);
   }
 
@@ -205,7 +314,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
     if (seedCursor >= total) seedPending = false;
   }
 
-  function update(dt, focusPos, month = 3) {
+  function update(dt, focusPos, month = 3, vehicles = null) {
     if (canonicalHidden || !focusPos) {
       group.visible = false;
       return;
@@ -216,6 +325,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
     // Throttle wildlife matrix rebuilds to ~15 Hz for buttery frame pacing
     updateAccum += dt;
     if (updateAccum < 0.066) return;
+    const stepDt = Math.min(0.12, updateAccum);
     updateAccum = 0;
 
     const highAlt = focusPos.y > 65;
@@ -278,6 +388,74 @@ export function createWildlifeAndNature({ scene, terrain }) {
         bflyInst.setMatrixAt(i, _dummy.matrix);
       }
       bflyInst.instanceMatrix.needsUpdate = true;
+
+      // 3B. Rigged Nigerian Street Animals (goat, cow, dog, chicken) + vehicle/player scatter reaction (§4c-ter)
+      for (let i = 0; i < streetAnimals.length; i++) {
+        const sa = streetAnimals[i];
+        // Check proximity to player and any nearby vehicle -> scatter away!
+        let threatDx = sa.x - focusPos.x;
+        let threatDz = sa.z - focusPos.z;
+        let threatDistSq = threatDx * threatDx + threatDz * threatDz;
+        if (Array.isArray(vehicles)) {
+          for (let v = 0; v < vehicles.length; v++) {
+            const veh = vehicles[v];
+            if (!veh?.root?.visible) continue;
+            const dx = sa.x - veh.root.position.x;
+            const dz = sa.z - veh.root.position.z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < threatDistSq) {
+              threatDistSq = d2;
+              threatDx = dx;
+              threatDz = dz;
+            }
+          }
+        }
+        if (threatDistSq < 64.0) { // < 8.0 m -> scatter!
+          sa.yaw = Math.atan2(threatDx, threatDz);
+          sa.scatterTimer = 1.6;
+          sa.moving = true;
+        } else if (sa.scatterTimer > 0) {
+          sa.scatterTimer = Math.max(0, sa.scatterTimer - stepDt);
+          if (sa.scatterTimer <= 0) sa.moving = false;
+        } else {
+          sa.wanderTimer -= stepDt;
+          if (sa.wanderTimer <= 0) {
+            sa.wanderTimer = 3.2 + (i % 4) * 1.4;
+            sa.moving = !sa.moving;
+            if (sa.moving) sa.yaw += 0.85 + (i % 3) * 0.45;
+          }
+        }
+
+        const spd = sa.scatterTimer > 0 ? sa.scatterSpd : (sa.moving ? sa.walkSpd : 0);
+        if (spd > 0.01) {
+          sa.x += Math.sin(sa.yaw) * spd * stepDt;
+          sa.z += Math.cos(sa.yaw) * spd * stepDt;
+          sa.y = terrain.height(sa.x, sa.z);
+        }
+
+        if (sa.holder) {
+          const dPlayer = Math.hypot(sa.x - focusPos.x, sa.z - focusPos.z);
+          const wantTier = pickLodTier(dPlayer);
+          if (wantTier !== sa.lodTier) {
+            sa.lodTier = wantTier;
+            for (let t = 0; t < 3; t++) {
+              if (sa.lodMeshes[t]) sa.lodMeshes[t].visible = t === wantTier;
+            }
+          }
+          sa.holder.position.set(sa.x, sa.y, sa.z);
+          sa.holder.rotation.y = sa.yaw;
+          if (sa.idleAct && sa.walkAct) {
+            sa.walkAct.enabled = spd > 0.01;
+            sa.idleAct.enabled = spd <= 0.01;
+            if (sa.walkAct.enabled) {
+              sa.walkAct.setEffectiveWeight(1);
+              sa.walkAct.setEffectiveTimeScale(sa.scatterTimer > 0 ? 2.1 : 1.0);
+            }
+            if (sa.idleAct.enabled) sa.idleAct.setEffectiveWeight(1);
+          }
+          if (sa.lodTier === 0 && sa.mixer) sa.mixer.update(stepDt);
+        }
+      }
     }
 
     // 4. Soaring African Fish Eagles (always visible even when flying!)
@@ -299,9 +477,11 @@ export function createWildlifeAndNature({ scene, terrain }) {
 
   return {
     group,
+    streetAnimals,
     setCanonicalHidden(h) { canonicalHidden = Boolean(h); if (canonicalHidden) group.visible = false; },
     update,
     dispose() {
+      animalsDisposed = true;
       flowerGeo.dispose(); antGeo.dispose(); bflyGeo.dispose(); eagleGeo.dispose();
       scene.remove(group);
     }

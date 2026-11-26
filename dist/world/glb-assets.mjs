@@ -1,30 +1,48 @@
-// Real Artist-Sculpted CC0 .glb 3D Asset Kit Loader & World Upgrader (Kenney + Quaternius).
+// Artist-Sculpted Blender .glb 3D Asset Kit & 3-Tier Distance LOD Loader (Realism Pass §4a–4c).
 //
-// Lazily loads & caches real .glb models from ./assets/models/kits/ once per session,
-// normalizes ground pivot & scale, and upgrades vehicles, venues, estates, trees,
-// and street scenes with real studio-quality 3D geometry (non-blocking, zero boot hitch!).
+// Picks LOD tier by coarse camera distance (LOD0 < 40 m, LOD1 < 140 m, LOD2 >= 140 m) with zero
+// per-frame overhead, wires detached Wheel_FL/FR/RL/RR + hinged Door_FL/FR/RL/RR + cab interiors
+// onto drivable vehicles, and reuses shared PBR/toon-rim materials so unique materials stay <= 28.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { waitLiveFrame, waitUntilGameplayLive } from './life.mjs';
+import { PALETTE, getCachedToonMaterial } from '../core/renderer.mjs';
+import { waitUntilGameplayLive } from './life.mjs';
+
+export const waitForIdleGameplay = waitUntilGameplayLive;
 
 const KIT_BASE = new URL('../assets/models/kits/', import.meta.url).href;
+const LOD_BASE = new URL('../assets/models/kits/lod/', import.meta.url).href;
 const loader = new GLTFLoader();
-const cache = new Map(); // filename -> Promise<THREE.Group | null>
+const cache = new Map(); // url -> Promise<THREE.Group | null>
 const _box = new THREE.Box3();
 const _size = new THREE.Vector3();
 const _center = new THREE.Vector3();
 
-/** Loads a CC0 .glb from kits/, caches the normalized template, and returns a fresh clone. */
-export async function loadKitModel(filename, { targetHeight = null, targetLength = null, yawOffset = 0, tintHex = null, castShadow = true } = {}) {
-  if (!cache.has(filename)) {
-    const url = new URL(filename, KIT_BASE).href;
+/** §4b: Coarse distance LOD tier selector (< 40 m -> LOD0, < 140 m -> LOD1, >= 140 m -> LOD2). */
+export function pickLodTier(distMeters = 0) {
+  if (distMeters < 40) return 0;
+  if (distMeters < 140) return 1;
+  return 2;
+}
+
+/** Resolves {category}_{variant}_lod{N}.glb in kits/lod/ when available. */
+export function resolveLodUrl(filename, lodTier = 0) {
+  const clean = String(filename || '').replace(/\.glb$/i, '');
+  if (!clean.includes('/') && !clean.includes('..')) {
+    return new URL(`${clean}_lod${lodTier}.glb`, LOD_BASE).href;
+  }
+  return new URL(filename, KIT_BASE).href;
+}
+
+function loadRawGltfCached(url) {
+  if (!cache.has(url)) {
     cache.set(
-      filename,
-      waitUntilGameplayLive()
+      url,
+      waitForIdleGameplay()
         .then(() => loader.loadAsync(url))
         .then(async (gltf) => {
-          await waitUntilGameplayLive();
+          await waitForIdleGameplay();
           const root = gltf.scene || gltf.scenes?.[0];
           if (!root) return null;
           root.traverse((o) => {
@@ -38,7 +56,19 @@ export async function loadKitModel(filename, { targetHeight = null, targetLength
         .catch(() => null)
     );
   }
-  const tpl = await cache.get(filename);
+  return cache.get(url);
+}
+
+/** Loads a .glb from kits/ (or kits/lod/ when lodTier is given), normalizes pivot/scale, and returns a clone. */
+export async function loadKitModel(
+  filename,
+  { targetHeight = null, targetLength = null, yawOffset = 0, tintHex = null, castShadow = true, lodTier = null } = {}
+) {
+  const primaryUrl = lodTier !== null ? resolveLodUrl(filename, lodTier) : new URL(filename, KIT_BASE).href;
+  let tpl = await loadRawGltfCached(primaryUrl);
+  if (!tpl && lodTier !== null) {
+    tpl = await loadRawGltfCached(new URL(filename, KIT_BASE).href);
+  }
   if (!tpl) return null;
 
   const clone = tpl.clone(true);
@@ -71,78 +101,163 @@ export async function loadKitModel(filename, { targetHeight = null, targetLength
   return wrap;
 }
 
-/** Upgrades a drivable vehicle's procedural box mesh with a real sculpted .glb shell in-place. */
-export function upgradeVehicleWithGlb(chassisGroup, filename, opts = {}) {
-  loadKitModel(filename, opts).then((model) => {
-    if (!model || !chassisGroup) return;
-    // Hide the placeholder box meshes cleanly once the real sculpted .glb arrives
-    for (const child of chassisGroup.children) child.visible = false;
-    chassisGroup.add(model);
+/** Convenience wrapper picking LOD0/1/2 by distance (§4b). */
+export function loadKitModelLod(stem, distMeters = 0, opts = {}) {
+  const file = stem.endsWith('.glb') ? stem : `${stem}.glb`;
+  return loadKitModel(file, { ...opts, lodTier: pickLodTier(distMeters) });
+}
+
+function applySharedVehiclePbrSlots(model, paintHex = PALETTE.goldAccent) {
+  const paintMat = paintHex === PALETTE.goldAccent
+    ? getCachedToonMaterial('danfoYellow', { color: PALETTE.goldAccent })
+    : getCachedToonMaterial('propSign', { color: 0x2f7a6a });
+  const glassMat = getCachedToonMaterial('vehGlass', { color: 0x385967 });
+  const trimMat = getCachedToonMaterial('propLamp', { color: PALETTE.asphalt });
+  const chromeMat = getCachedToonMaterial('rock', { color: PALETTE.concrete });
+
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const mName = o.material?.name || '';
+    if (/Glass|Canopy/i.test(mName) || /Glass|Windshield|Window/i.test(o.name)) {
+      o.material = glassMat;
+    } else if (/Chrome|Rim|Mullion/i.test(mName)) {
+      o.material = chromeMat;
+    } else if (/Tire|Rubber|Trim|Stripe|Upholstery/i.test(mName)) {
+      o.material = trimMat;
+    } else if (/VehiclePaint/i.test(mName)) {
+      o.material = paintMat;
+    }
   });
 }
 
-/** Populates a real-world or sandbox cluster with studio-sculpted CC0 .glb buildings, trees, cars & wildlife. */
+/**
+ * §4c-bis: Upgrades a drivable vehicle's procedural placeholder with an articulated Blender .glb,
+ * binding detached Wheel_FL/FR/RL/RR into live spinning/steering wheel hubs and hinged Door_FL..RR
+ * + Rotor_Main/Rotor_Tail onto chassisGroup.userData.articulated!
+ */
+export function upgradeVehicleWithGlb(chassisGroup, filename, opts = {}) {
+  const { wheelMeshes = null, paintHex = PALETTE.goldAccent, lodTier = 0 } = opts;
+  loadKitModel(filename, { ...opts, lodTier }).then(async (model) => {
+    await waitForIdleGameplay();
+    if (!model || !chassisGroup) return;
+    applySharedVehiclePbrSlots(model, paintHex);
+
+    const doors = {};
+    const wheels = {};
+    let rotorMain = null;
+    let rotorTail = null;
+    model.traverse((o) => {
+      if (/^Door_(FL|FR|RL|RR)$/i.test(o.name)) doors[o.name.toUpperCase()] = o;
+      else if (/^Wheel_(FL|FR|RL|RR)$/i.test(o.name)) wheels[o.name.toUpperCase()] = o;
+      else if (/^Rotor_Main$/i.test(o.name)) rotorMain = o;
+      else if (/^Rotor_Tail$/i.test(o.name)) rotorTail = o;
+    });
+
+    // Bind detached .glb wheels directly into the vehicle's live spinning/steering wheelMeshes hubs!
+    if (Array.isArray(wheelMeshes) && wheelMeshes.length > 0) {
+      const order = wheelMeshes.length === 3
+        ? ['WHEEL_FL', 'WHEEL_RL', 'WHEEL_RR']
+        : ['WHEEL_FL', 'WHEEL_FR', 'WHEEL_RL', 'WHEEL_RR'];
+      for (let i = 0; i < order.length && i < wheelMeshes.length; i++) {
+        const wNode = wheels[order[i]];
+        const hub = wheelMeshes[i];
+        if (wNode && hub) {
+          for (const c of hub.children) c.visible = false;
+          wNode.position.set(0, 0, 0);
+          hub.add(wNode);
+        }
+      }
+      if (wheels.WHEEL_FR && wheelMeshes.length === 3) wheels.WHEEL_FR.visible = false;
+    }
+
+    for (const child of chassisGroup.children) child.visible = false;
+    chassisGroup.add(model);
+    chassisGroup.userData.articulated = { doors, rotorMain, rotorTail };
+  });
+}
+
+/** Populates a real-world or sandbox cluster with 3-tier LOD .glb buildings, trees, cars & animals (§4b). */
 export function createGlbWorldDressings({ scene, terrain }) {
   const group = new THREE.Group();
   group.name = 'RealGlbKitDressings';
   scene.add(group);
 
-  let built = [];
+  let entries = []; // { stem, x, z, yaw, opts, tier, obj }
   let canonicalHidden = false;
+  let lastLodX = 1e9;
+  let lastLodZ = 1e9;
 
   function clear() {
-    for (const m of built) group.remove(m);
-    built = [];
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].obj) group.remove(entries[i].obj);
+    }
+    entries = [];
   }
 
-  async function spawnAt(filename, x, z, yaw, opts) {
-    await waitUntilGameplayLive();
+  async function applyEntryLod(entry, tier) {
+    entry.tier = tier;
+    await waitForIdleGameplay();
     if (canonicalHidden) return;
-    const m = await loadKitModel(filename, opts);
-    if (!m || canonicalHidden) return;
-    const y = terrain.height(x, z);
-    m.position.set(x, y, z);
-    m.rotation.y = yaw;
+    const m = await loadKitModel(entry.stem, { ...entry.opts, lodTier: tier });
+    if (!m || canonicalHidden || entry.tier !== tier) return;
+    if (entry.obj) group.remove(entry.obj);
+    m.position.set(entry.x, terrain.height(entry.x, entry.z), entry.z);
+    m.rotation.y = entry.yaw;
     group.add(m);
-    built.push(m);
+    entry.obj = m;
   }
 
-  /** Dresses the Zuma/Suleja spawn village OR a Real Nigeria drop zone with real .glb hero assets. */
+  function spawnAt(stem, x, z, yaw, opts, refX, refZ) {
+    const dist = Math.hypot(x - refX, z - refZ);
+    const tier = pickLodTier(dist);
+    const entry = { stem, x, z, yaw, opts, tier, obj: null };
+    entries.push(entry);
+    applyEntryLod(entry, tier);
+  }
+
   function populateAround(cx, cz, isCoastal = false) {
     clear();
     if (canonicalHidden) return;
-    const treeFile = isCoastal ? 'palm.glb' : 'tree.glb';
+    lastLodX = cx;
+    lastLodZ = cz;
+    const treeStem = isCoastal ? 'palm.glb' : 'tree.glb';
 
-    // Real artist-sculpted buildings + custom Blender-built Nigerian Duplex Compound (with terracotta roof, gate & blue GeePee tank!)
-    spawnAt('../blender/naija_duplex.glb', cx - 22, cz - 20, 0.32, { targetHeight: 9.2 });
-    spawnAt('building_columns.glb', cx + 24, cz - 20, -0.4, { targetHeight: 8.2 });
-    spawnAt('building_shop.glb', cx - 18, cz + 22, Math.PI * 0.65, { targetHeight: 5.4 });
-    spawnAt('../blender/naija_duplex.glb', cx + 28, cz + 18, -Math.PI * 0.72, { targetHeight: 8.6 });
-    spawnAt('../blender/naija_palm.glb', cx - 13, cz - 14, 0.5, { targetHeight: 8.8 });
-    spawnAt('../blender/naija_palm.glb', cx + 15, cz - 14, -0.8, { targetHeight: 9.2 });
+    spawnAt('../blender/naija_duplex.glb', cx - 22, cz - 20, 0.32, { targetHeight: 9.2 }, cx, cz);
+    spawnAt('building_columns.glb', cx + 24, cz - 20, -0.4, { targetHeight: 8.2 }, cx, cz);
+    spawnAt('building_shop.glb', cx - 18, cz + 22, Math.PI * 0.65, { targetHeight: 5.4 }, cx, cz);
+    spawnAt('building_balcony.glb', cx + 28, cz + 18, -Math.PI * 0.72, { targetHeight: 9.8 }, cx, cz);
+    spawnAt('building_tower.glb', cx + 62, cz - 58, 0.15, { targetHeight: 28.0 }, cx, cz);
 
-    // Real artist-sculpted Lagos vehicles parked cleanly along the street
-    spawnAt('taxi.glb', cx - 10, cz + 11, 0.85, { targetLength: 4.2 });
-    spawnAt('sportscar.glb', cx + 12, cz + 9, -0.65, { targetLength: 4.1 });
-    spawnAt('truck.glb', cx - 28, cz + 6, 1.5, { targetLength: 6.2 });
+    spawnAt('taxi.glb', cx - 10, cz + 11, 0.85, { targetLength: 4.3 }, cx, cz);
+    spawnAt('sportscar.glb', cx + 12, cz + 9, -0.65, { targetLength: 4.2 }, cx, cz);
+    spawnAt('truck.glb', cx - 28, cz + 6, 1.5, { targetLength: 6.1 }, cx, cz);
 
-    // Real artist-sculpted branching trees / coastal palms & double streetlamps
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.25;
-      const r = 17 + (i % 3) * 9;
-      spawnAt(treeFile, cx + Math.cos(a) * r, cz + Math.sin(a) * r, a, { targetHeight: isCoastal ? 9.5 : 7.5 });
+      const r = 17 + (i % 3) * 18;
+      spawnAt(treeStem, cx + Math.cos(a) * r, cz + Math.sin(a) * r, a, { targetHeight: isCoastal ? 9.2 : 7.5 }, cx, cz);
     }
-    spawnAt('streetlight.glb', cx - 8, cz - 10, 0.2, { targetHeight: 6.8 });
-    spawnAt('streetlight.glb', cx + 10, cz - 10, 0.2, { targetHeight: 6.8 });
+    spawnAt('streetlight.glb', cx - 8, cz - 10, 0.2, { targetHeight: 6.8 }, cx, cz);
+    spawnAt('streetlight.glb', cx + 10, cz - 10, 0.2, { targetHeight: 6.8 }, cx, cz);
+  }
 
-    // Real sculpted savanna deer near green areas
-    spawnAt('deer.glb', cx + 16, cz - 30, 0.9, { targetHeight: 1.65 });
-    spawnAt('deer.glb', cx + 20, cz - 33, -0.4, { targetHeight: 1.55 });
+  /** Coarse camera-distance LOD refresh (runs only when player moves > 35 m, zero per-frame work!). */
+  function updateLodAround(focusPos) {
+    if (canonicalHidden || !focusPos || entries.length === 0) return;
+    if (Math.hypot(focusPos.x - lastLodX, focusPos.z - lastLodZ) < 35) return;
+    lastLodX = focusPos.x;
+    lastLodZ = focusPos.z;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const nextTier = pickLodTier(Math.hypot(e.x - focusPos.x, e.z - focusPos.z));
+      if (nextTier !== e.tier) applyEntryLod(e, nextTier);
+    }
   }
 
   return {
     group,
     populateAround,
+    updateLodAround,
     clear,
     setCanonicalHidden(h) {
       canonicalHidden = Boolean(h);

@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import { upgradeVehicleWithGlb } from '../world/glb-assets.mjs';
 
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 const clamp = THREE.MathUtils.clamp;
@@ -80,6 +81,8 @@ export function createHelicopter({ id = 'naija-heli', scene, terrain, spawn }) {
   tailRotor.add(new THREE.Mesh(tBladeGeo, darkMat));
   bodyTilt.add(tailRotor);
 
+  upgradeVehicleWithGlb(bodyTilt, 'heli.glb', { targetLength: 8.6, paintHex: 0x2f7a6a });
+
   const state = {
     occupied: false,
     speed: 0,
@@ -101,6 +104,9 @@ export function createHelicopter({ id = 'naija-heli', scene, terrain, spawn }) {
     state.rpm = expSpring(state.rpm, targetRpm, 2.5, safeDt);
     mainRotor.rotation.y += safeDt * state.rpm * 24.0;
     tailRotor.rotation.x += safeDt * state.rpm * 34.0;
+    const art = bodyTilt.userData?.articulated;
+    if (art?.rotorMain) art.rotorMain.rotation.y += safeDt * state.rpm * 24.0;
+    if (art?.rotorTail) art.rotorTail.rotation.x += safeDt * state.rpm * 34.0;
 
     const gy = terrain.height(root.position.x, root.position.z);
     if (!state.occupied || !inputState) {

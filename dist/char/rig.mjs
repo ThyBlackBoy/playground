@@ -30,6 +30,26 @@ export const RIG_PALETTE = Object.freeze({
 
 let cachePromise = null;
 let maskPromise = null;
+let sharedGarmentMat = null;
+
+function getSharedGarmentMaterial() {
+  if (!sharedGarmentMat) {
+    sharedGarmentMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.78,
+      roughnessMap: getCategoryRoughnessMap('cloth'),
+      metalness: 0.0,
+      ior: 1.46,
+      specularIntensity: 0.28,
+      sheen: 0.68,
+      sheenRoughness: 0.52,
+      sheenColor: new THREE.Color(0xf5ede0),
+      envMapIntensity: 0.70
+    });
+  }
+  return sharedGarmentMat;
+}
 
 function loadMask() {
   if (!maskPromise) {
@@ -269,12 +289,30 @@ export function applyRigAppearance(model, {
     uniforms.hasMask.value = 1;
   }).catch(() => {});
 
+  const garmentMat = getSharedGarmentMaterial();
+
+  const outfitMeshes = {};
+  let primarySkinSkeleton = null;
+
   model.traverse((o) => {
     if (!o.isSkinnedMesh && !o.isMesh) return;
     o.castShadow = true;
     o.receiveShadow = true;
     o.frustumCulled = false;
-    // MeshPhysicalMaterial skin & cloth with dermal SSS approximation via warm sheenColor + spatial roughness (§2)
+
+    if (/^Outfit_/i.test(o.name)) {
+      const key = o.name.replace(/^Outfit_/i, '').toLowerCase();
+      outfitMeshes[key] = o;
+      o.userData.outfitParent = o.parent;
+      o.material = garmentMat;
+      o.visible = key === 'casual';
+      return;
+    }
+    if (o.isSkinnedMesh && o.skeleton && !primarySkinSkeleton) {
+      primarySkinSkeleton = o.skeleton;
+    }
+
+    // MeshPhysicalMaterial skin & base with dermal SSS approximation via warm sheenColor + spatial roughness (§2)
     const mat = new THREE.MeshPhysicalMaterial({
       color: o.material?.color ? o.material.color.clone() : new THREE.Color(0xffffff),
       map: o.material?.map || null,
@@ -326,6 +364,20 @@ export function applyRigAppearance(model, {
     };
     o.material = mat;
   });
+
+  // Share the single Mixamo THREE.Skeleton across all 5 garments & detach inactive garments from scene graph
+  // so updateMatrixWorld() computes bone matrices once per frame instead of 6x!
+  for (const [key, gMesh] of Object.entries(outfitMeshes)) {
+    if (primarySkinSkeleton && gMesh.isSkinnedMesh && gMesh.skeleton !== primarySkinSkeleton) {
+      const oldSkel = gMesh.skeleton;
+      gMesh.bind(primarySkinSkeleton, gMesh.bindMatrix);
+      oldSkel?.dispose?.();
+    }
+    if (key !== 'casual' && gMesh.parent) {
+      gMesh.parent.remove(gMesh);
+    }
+  }
+  uniforms.outfitMeshes = outfitMeshes;
   return uniforms;
 }
 
@@ -333,6 +385,7 @@ export async function createCharacterRig({ appearance = {} } = {}) {
   const [assets] = await Promise.all([loadRigAssets(), loadMask().catch(() => null)]);
   const model = cloneSkeleton(assets.body.scene);
   const appearanceUniforms = applyRigAppearance(model, appearance);
+  const outfitMeshes = appearanceUniforms.outfitMeshes || {};
 
   const bones = {};
   model.traverse((o) => {
@@ -362,6 +415,7 @@ export async function createCharacterRig({ appearance = {} } = {}) {
   return {
     model,
     bones,
+    outfitMeshes,
     appearanceUniforms,
     clips: assets.clips,
     height: assets.height || 1.68,

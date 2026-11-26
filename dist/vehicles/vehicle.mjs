@@ -97,7 +97,9 @@ export function createVehicle({
     slopePitch: 0,
     camBaseDistance,
     seatOffset,
-    rattleClock: 0
+    rattleClock: 0,
+    doorTimer: 0,
+    wasOccupied: false
   };
 
   /**
@@ -132,7 +134,18 @@ export function createVehicle({
 
   function update(dt, driverInput = null) {
     const safeDt = clamp(dt, 0.0005, 0.05);
-    if (!state.occupied && Math.abs(state.speed) < 0.01 && Math.abs(state.suspVel) < 0.01 && Math.abs(state.vx) < 0.01 && Math.abs(state.vz) < 0.01) {
+    if (state.occupied !== state.wasOccupied) {
+      state.wasOccupied = state.occupied;
+      state.doorTimer = 0.65;
+    }
+    if (state.doorTimer > 0) {
+      state.doorTimer = Math.max(0, state.doorTimer - safeDt);
+      const openAmt = Math.sin((state.doorTimer / 0.65) * Math.PI) * 0.72;
+      const doors = bodyPivot?.userData?.articulated?.doors;
+      if (doors?.DOOR_FL) doors.DOOR_FL.rotation.y = -openAmt;
+      if (doors?.DOOR_FR && kind === 'danfo') doors.DOOR_FR.position.z = -openAmt * 0.85;
+    }
+    if (!state.occupied && state.doorTimer <= 0 && Math.abs(state.speed) < 0.01 && Math.abs(state.suspVel) < 0.01 && Math.abs(state.vx) < 0.01 && Math.abs(state.vz) < 0.01) {
       return;
     }
     state.rattleClock += safeDt;
