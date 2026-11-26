@@ -389,8 +389,9 @@ export function createFeaturesHub({
   function update(dt, focusPos, focusVel) {
     envClock += dt;
     envTick = (envTick + 1) | 0;
-    const oddTick = (envTick & 1) === 1;
+    const slot4 = envTick & 3;
     const dt2 = dt * 2;
+    const dt4 = dt * 4;
     updateEnvironmentUniforms(time.state, envClock);
     const localStorm = weatherFronts.update(dt, focusPos, time.state, terrain.realMode);
     if (localStorm > 0.05) {
@@ -398,18 +399,11 @@ export function createFeaturesHub({
     }
     onOriginChanged();
 
-    nightLights.update(dt, focusPos, time.state, vehicles);
-    liveTraffic.update(dt, focusPos, liveTiles, time.state);
-    extraLandmarks.update(dt);
-    cityLife.update(dt);
     interior.update(dt);
     skyRings.update(dt, focusPos);
-    streetProps.update(dt, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
-    wildlife.update(dt, focusPos, time.state.month);
-    contactShadows.update(focusPos, vehicles);
-    liveTiles?.setSeasonLush?.(computeNigerianSeasonLush(time.state.month));
-    miniGames.update(dt, focusPos, aerial.state.active);
-    radio.update(dt);
+    controlsPack.update(dt);
+    envPhysics.update(dt, focusPos, time.state);
+    studioAvatar.update(dt);
     if (!canonicalMode) {
       const gps = terrain.realMode && terrain.origin
         ? { ...localToLatLng(focusPos.x, focusPos.z, terrain.origin, _gpsTmp), place: terrain.origin.name }
@@ -429,20 +423,29 @@ export function createFeaturesHub({
     }
     photoreal3D.update();
     const spd = focusVel ? Math.hypot(focusVel.x || 0, focusVel.z || 0) : 0;
-    aerialPack.update(dt, focusPos);
-    gameplayPack.update(dt, focusPos, spd);
-    vehiclePack.update(dt, focusPos, time.state);
-    controlsPack.update(dt);
-    envPhysics.update(dt, focusPos, time.state);
-    studioAvatar.update(dt);
-    if (oddTick) {
-      livingPack.update(dt2, focusPos, time.state);
-      atmospherePack.update(dt2, focusPos, time.state);
-      rpgPack.update(dt2, focusPos, spd, time.state);
+    if (slot4 === 0) {
+      nightLights.update(dt4, focusPos, time.state, vehicles);
+      contactShadows.update(focusPos, vehicles);
+      aerialPack.update(dt4, focusPos);
+      gameplayPack.update(dt4, focusPos, spd);
+      extraLandmarks.update(dt4);
+    } else if (slot4 === 1) {
+      liveTraffic.update(dt4, focusPos, liveTiles, time.state);
+      streetProps.update(dt4, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
+      vehiclePack.update(dt4, focusPos, time.state);
+      livingPack.update(dt4, focusPos, time.state);
+      cityLife.update(dt4);
+    } else if (slot4 === 2) {
+      wildlife.update(dt4, focusPos, time.state.month);
+      liveTiles?.setSeasonLush?.(computeNigerianSeasonLush(time.state.month));
+      atmospherePack.update(dt4, focusPos, time.state);
+      rpgPack.update(dt4, focusPos, spd, time.state);
     } else {
-      culturePack.update(dt2, focusPos);
-      assignedLife.update(dt2, focusPos);
-      iwajuPack.update(dt2, focusPos, spd);
+      miniGames.update(dt4, focusPos, aerial.state.active);
+      radio.update(dt4);
+      culturePack.update(dt4, focusPos);
+      assignedLife.update(dt4, focusPos);
+      iwajuPack.update(dt4, focusPos, spd);
     }
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)

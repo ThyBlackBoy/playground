@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { waitLiveFrame } from './life.mjs';
+import { waitUntilGameplayLive } from './life.mjs';
 
 const MODEL_BASE = new URL('../assets/models/blender/iwaju/', import.meta.url);
 const loader = new GLTFLoader();
@@ -165,14 +165,14 @@ export function createIwajuPack({
 
   let disposed = false;
 
-  // Load all 4 Blender-sculpted Iwájú .glb assets in parallel on live frames!
-  waitLiveFrame().then(() => Promise.all([
+  // Load all 4 Blender-sculpted Iwájú .glb assets in parallel on live gameplay frames!
+  waitUntilGameplayLive().then(() => Promise.all([
     loadGltf(new URL('iwaju_cyber_agama.glb', MODEL_BASE).href),
     loadGltf(new URL('iwaju_hover_danfo.glb', MODEL_BASE).href),
     loadGltf(new URL('iwaju_aero_keke.glb', MODEL_BASE).href),
     loadGltf(new URL('iwaju_hawker_drone.glb', MODEL_BASE).href)
   ])).then(async ([agamaGltf, danfoGltf, kekeGltf, droneGltf]) => {
-    await waitLiveFrame();
+    await waitUntilGameplayLive();
     if (disposed) return;
     const prep = (gltf) => {
       const root = gltf.scene || gltf.scenes?.[0];

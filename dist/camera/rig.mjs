@@ -186,7 +186,29 @@ export function createCameraRig({
     });
   }
 
+  const _nearColliders = [];
+  const _nearOccluders = [];
+
   function spherecastDistance(pivot, desired, maxDist) {
+    const pad = SPHERE_RADIUS + 0.05;
+    const minX = (pivot.x < desired.x ? pivot.x : desired.x) - pad;
+    const maxX = (pivot.x > desired.x ? pivot.x : desired.x) + pad;
+    const minZ = (pivot.z < desired.z ? pivot.z : desired.z) - pad;
+    const maxZ = (pivot.z > desired.z ? pivot.z : desired.z) + pad;
+
+    let nc = 0;
+    for (let c = 0; c < colliders.length; c++) {
+      const box = colliders[c];
+      if (box.maxX < minX || box.minX > maxX || box.maxZ < minZ || box.minZ > maxZ) continue;
+      _nearColliders[nc++] = box;
+    }
+    let no = 0;
+    for (let o = 0; o < occluders.length; o++) {
+      const occ = occluders[o];
+      if (occ.maxX < minX || occ.minX > maxX || occ.maxZ < minZ || occ.minZ > maxZ) continue;
+      _nearOccluders[no++] = occ;
+    }
+
     const steps = 18;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
@@ -195,8 +217,8 @@ export function createCameraRig({
       if (_probe.y < groundH) {
         return Math.max(1.1, maxDist * ((i - 1) / steps));
       }
-      for (let c = 0; c < colliders.length; c++) {
-        const box = colliders[c];
+      for (let c = 0; c < nc; c++) {
+        const box = _nearColliders[c];
         if (
           _probe.x > box.minX - SPHERE_RADIUS &&
           _probe.x < box.maxX + SPHERE_RADIUS &&
@@ -207,10 +229,8 @@ export function createCameraRig({
           return Math.max(1.1, maxDist * ((i - 1) / steps));
         }
       }
-      // Camera-only occluders (tree canopies) carry a real vertical band, so the camera
-      // can sit underneath one but can never end up buried inside it.
-      for (let o = 0; o < occluders.length; o++) {
-        const occ = occluders[o];
+      for (let o = 0; o < no; o++) {
+        const occ = _nearOccluders[o];
         if (
           _probe.x > occ.minX - SPHERE_RADIUS &&
           _probe.x < occ.maxX + SPHERE_RADIUS &&

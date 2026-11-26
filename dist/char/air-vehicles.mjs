@@ -16,6 +16,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { waitUntilGameplayLive } from '../world/life.mjs';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 
 const IWAJU_MODEL_BASE = new URL('../assets/models/blender/iwaju/', import.meta.url);
@@ -134,17 +135,19 @@ export function createMidAirVehicles(parentGroup) {
     envMapIntensity: 0.95
   });
 
-  gltfLoader.load(new URL('iwaju_hover_danfo.glb', IWAJU_MODEL_BASE).href, (gltf) => {
-    const s = gltf.scene || gltf.scenes?.[0];
-    if (!s) return;
-    s.traverse((o) => { if (o.isMesh) { o.material = iwajuVcolMat; o.castShadow = true; } });
-    hoverDanfoGroup.add(s);
-  });
-  gltfLoader.load(new URL('iwaju_aero_keke.glb', IWAJU_MODEL_BASE).href, (gltf) => {
-    const s = gltf.scene || gltf.scenes?.[0];
-    if (!s) return;
-    s.traverse((o) => { if (o.isMesh) { o.material = iwajuVcolMat; o.castShadow = true; } });
-    aeroKekeGroup.add(s);
+  waitUntilGameplayLive().then(() => {
+    gltfLoader.load(new URL('iwaju_hover_danfo.glb', IWAJU_MODEL_BASE).href, (gltf) => {
+      const s = gltf.scene || gltf.scenes?.[0];
+      if (!s) return;
+      s.traverse((o) => { if (o.isMesh) { o.material = iwajuVcolMat; o.castShadow = true; } });
+      hoverDanfoGroup.add(s);
+    });
+    gltfLoader.load(new URL('iwaju_aero_keke.glb', IWAJU_MODEL_BASE).href, (gltf) => {
+      const s = gltf.scene || gltf.scenes?.[0];
+      if (!s) return;
+      s.traverse((o) => { if (o.isMesh) { o.material = iwajuVcolMat; o.castShadow = true; } });
+      aeroKekeGroup.add(s);
+    });
   });
 
   let modeIndex = 0;

@@ -11,6 +11,7 @@ import {
   hashFloat32Array
 } from './cell-builder.mjs';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import { getGrassRoughnessTexture, getGrassAOTex, getEarthRoughnessTexture, getEarthAOTex } from './textures.mjs';
 
 export { buildCellData, hashFloat32Array };
 
@@ -131,6 +132,8 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
     vertexColors: true,
     rimAlpha: 0.035,
     map: grassDiff,
+    roughnessMap: getGrassRoughnessTexture(14),
+    aoMap: getGrassAOTex(14),
     groundDetail: true
   });
   terrainMat.normalMap = grassNor;
@@ -145,7 +148,9 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
   });
   const rockMat = createToonRimMaterial('rock', {
     color: PALETTE.concrete,
-    rimAlpha: 0.055
+    rimAlpha: 0.055,
+    roughnessMap: getEarthRoughnessTexture(6),
+    aoMap: getEarthAOTex(6)
   });
 
   const skirtGeo = buildSkirtGeometry(terrain);
@@ -176,18 +181,21 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
 
   const activeCells = new Map();
   const pendingKeys = new Set();
+  const dispatchQueue = [];
   const readyQueue = [];
   const _dummy = new THREE.Object3D();
 
   // 3-worker pool (§4.2) for zero-copy background cell building
   const workers = [];
   let workerCursor = 0;
+  let inFlightWorkers = 0;
   let reqId = 1;
   const workerUrl = new URL('./worker-worldgen.mjs', import.meta.url);
   if (typeof Worker !== 'undefined') {
     for (let i = 0; i < WORKER_POOL_SIZE; i++) {
       const w = new Worker(workerUrl, { type: 'module' });
       w.onmessage = (e) => {
+        inFlightWorkers = Math.max(0, inFlightWorkers - 1);
         const { data } = e.data;
         pendingKeys.delete(data.key);
         readyQueue.push(data);
@@ -304,6 +312,7 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
       }
     }
     rebuildInstancedProps();
+    dispatchQueue.length = 0;
     readyQueue.length = 0;
     propsDirty = false;
     lastSkirtCx = cx;
@@ -335,9 +344,7 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
             const segs = dist <= 1 ? TIER0_SEGMENTS : TIER1_SEGMENTS;
             if (workers.length > 0) {
               pendingKeys.add(key);
-              const w = workers[workerCursor];
-              workerCursor = (workerCursor + 1) % workers.length;
-              w.postMessage({ id: reqId++, seed: terrain.seed, cx: nx, cz: nz, segments: segs });
+              dispatchQueue.push({ key, nx, nz, segs });
             } else {
               readyQueue.push(buildCellData(terrain, nx, nz, segs));
             }
@@ -361,6 +368,20 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
       }
     }
 
+    // Stagger worker dispatches (round-robin across the 3-worker pool, max 1 in-flight at a time
+    // on low-core CPUs) so cell crossings never starve the main thread.
+    if (dispatchQueue.length > 0 && workers.length > 0 && inFlightWorkers < 1) {
+      const job = dispatchQueue.shift();
+      if (neededKeys.has(job.key) && !activeCells.has(job.key)) {
+        const w = workers[workerCursor];
+        workerCursor = (workerCursor + 1) % workers.length;
+        inFlightWorkers++;
+        w.postMessage({ id: reqId++, seed: terrain.seed, cx: job.nx, cz: job.nz, segments: job.segs });
+      } else {
+        pendingKeys.delete(job.key);
+      }
+    }
+
     // Time-slice main-thread work: either advance 2 rings of the horizon skirt,
     // or commit 1 worker-built cell, or refresh instanced props (keeps every frame < 2.5 ms).
     if (skirtState.stepRing()) {
@@ -381,6 +402,7 @@ export function createWorldCells({ scene, terrain, radiusCells = 2, occluders = 
     workerCount: WORKER_POOL_SIZE,
     primeAround,
     flushPending() {
+      dispatchQueue.length = 0;
       readyQueue.length = 0;
       propsDirty = false;
       while (skirtState.stepRing()) { /* finish in-progress horizon skirt rings */ }

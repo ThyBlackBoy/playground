@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tileToBounds, latLngToLocal, nigeriaBiomeAt } from './geo.mjs';
 import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
 import { getRegionalArchitectureAt } from './state-architecture.mjs';
-import { applyBuildingBoxUVs } from './textures.mjs';
+import { applyBuildingBoxUVs, pickBuildingFacadeVariant, encodeFacadeVariantUV } from './textures.mjs';
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
 import { buildSatelliteGroundMesh } from './satellite-ground.mjs';
 import { appendRoadLinedInfillBuildings } from './building-infill.mjs';
@@ -117,6 +117,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       const isGlass = h >= glassThreshold;
       const wallHex = isGlass ? 0xffffff : wallPal[i % wallPal.length];
       const roofHex = roofPal[i % roofPal.length];
+      const variantIdx = pickBuildingFacadeVariant(tx, ty, i, h, glassThreshold);
 
       // LOD0: exact OSM/Overture polygons; LOD1/LOD2: ultra-fast BoxGeometry massing
       const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
@@ -125,11 +126,12 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos
       });
       if (poly) {
+        encodeFacadeVariantUV(poly.wallGeo, variantIdx);
         if (isGlass) glassGeos.push(poly.wallGeo);
         else wallGeos.push(poly.wallGeo);
         if (!pitched) roofGeos.push(poly.roofGeo);
       } else {
-        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d);
+        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(c.w, h, c.d), c.w, h, c.d, variantIdx);
         box.translate(c.cx, gy + h * 0.5 - 0.4, c.cz);
         if (isGlass) glassGeos.push(paintGeo(box, 0xffffff));
         else wallGeos.push(paintGeo(box, wallHex));

@@ -9,7 +9,7 @@ import { nigeriaBiomeAt } from './geo.mjs';
 const TUFT_COUNT = 2200; // 2,200 3-blade tufts = 19,800 tris, 1 draw call
 const PATCH_RADIUS = 62;
 const RECENTER_DIST = 24;
-const SLICE_BATCH = 70; // Time-sliced repopulation so walking never spikes > 50 ms
+const SLICE_BATCH = 20; // Time-sliced repopulation so walking never spikes > 50 ms
 
 const _dummy = new THREE.Object3D();
 const _col = new THREE.Color();

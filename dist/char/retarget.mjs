@@ -8,7 +8,15 @@ import * as THREE from 'three';
  * pelvis translation while stripping only forward (Z) root progression so the
  * character moves with genuine weight instead of floating stiffly.
  */
-const bareBoneName = (n = '') => n.replace(/^mixamorig:?/i, '');
+const _bareCache = new Map();
+const bareBoneName = (n = '') => {
+  let out = _bareCache.get(n);
+  if (out === undefined) {
+    out = n.replace(/^mixamorig:?/i, '');
+    _bareCache.set(n, out);
+  }
+  return out;
+};
 
 export function buildRetargeter(sourceRoot, targetRoot) {
   const srcAll = allNodes(sourceRoot);

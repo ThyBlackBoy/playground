@@ -8,7 +8,7 @@
 // buildings, road surfaces, and water polygons — merged into the existing tile draw calls (0 extra).
 
 import * as THREE from 'three';
-import { applyBuildingBoxUVs } from './textures.mjs';
+import { applyBuildingBoxUVs, pickBuildingFacadeVariant } from './textures.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 
 const _col = new THREE.Color();
@@ -164,8 +164,9 @@ export function appendRoadLinedInfillBuildings({
         const isGlass = h >= glassThreshold;
         const wallHex = isGlass ? 0xffffff : wallPal[(added + i) % wallPal.length];
         const roofHex = roofPal[(added + k) % roofPal.length];
+        const variantIdx = pickBuildingFacadeVariant(tx, ty, 1000 + added, h, glassThreshold);
 
-        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(bw, h, bd), bw, h, bd);
+        const box = applyBuildingBoxUVs(new THREE.BoxGeometry(bw, h, bd), bw, h, bd, variantIdx);
         box.rotateY(yaw);
         box.translate(bx, gy + h * 0.5 - 0.4, bz);
         if (isGlass) glassGeos.push(paintGeo(box, 0xffffff));

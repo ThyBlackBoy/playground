@@ -65,6 +65,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   }
 
   function activateRealNigeria(lat, lng, name = 'Nigeria') {
+    materials.ensureTileNormalMaps?.();
     pool.clearTiles();
     resetStreamTelemetry();
     const nextOrigin = { lat, lng, name };

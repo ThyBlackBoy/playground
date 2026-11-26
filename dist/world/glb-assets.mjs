@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { waitLiveFrame } from './life.mjs';
+import { waitLiveFrame, waitUntilGameplayLive } from './life.mjs';
 
 const KIT_BASE = new URL('../assets/models/kits/', import.meta.url).href;
 const loader = new GLTFLoader();
@@ -21,10 +21,10 @@ export async function loadKitModel(filename, { targetHeight = null, targetLength
     const url = new URL(filename, KIT_BASE).href;
     cache.set(
       filename,
-      waitLiveFrame()
+      waitUntilGameplayLive()
         .then(() => loader.loadAsync(url))
         .then(async (gltf) => {
-          await waitLiveFrame();
+          await waitUntilGameplayLive();
           const root = gltf.scene || gltf.scenes?.[0];
           if (!root) return null;
           root.traverse((o) => {
@@ -96,6 +96,8 @@ export function createGlbWorldDressings({ scene, terrain }) {
   }
 
   async function spawnAt(filename, x, z, yaw, opts) {
+    await waitUntilGameplayLive();
+    if (canonicalHidden) return;
     const m = await loadKitModel(filename, opts);
     if (!m || canonicalHidden) return;
     const y = terrain.height(x, z);

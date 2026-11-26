@@ -4,12 +4,11 @@ import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 import {
   getBuildingFacadeTexture,
-  getBuildingRoughnessTexture,
-  getBuildingAOTex,
+  getBuildingArmTexture,
   getGlassTowerTexture,
-  getRoofRoughnessTexture,
+  getRoofArmTexture,
   getRoadTexture,
-  getRoadRoughnessTexture
+  getRoadArmTexture
 } from './textures.mjs';
 
 export function createLiveTileMaterials() {
@@ -22,22 +21,44 @@ export function createLiveTileMaterials() {
     t.anisotropy = 8;
     return t;
   };
-  const wallPlasterNor = loadTilePbr('wall_plaster_nor.jpg', 2);
-  const roofZincDiff = loadTilePbr('roof_zinc_diff.jpg', 2);
-  roofZincDiff.colorSpace = THREE.SRGBColorSpace;
-  const roofZincNor = loadTilePbr('roof_zinc_nor.jpg', 2);
-  const liveAsphaltNor = loadTilePbr('asphalt_nor.jpg', 1);
+  let tileMapsAttached = false;
+  function ensureTileNormalMaps() {
+    if (tileMapsAttached) return;
+    tileMapsAttached = true;
+    const wallPlasterNor = loadTilePbr('wall_plaster_nor.jpg', 2);
+    const roofZincDiff = loadTilePbr('roof_zinc_diff.jpg', 2);
+    roofZincDiff.colorSpace = THREE.SRGBColorSpace;
+    const roofZincNor = loadTilePbr('roof_zinc_nor.jpg', 2);
+    const liveAsphaltNor = loadTilePbr('asphalt_nor.jpg', 1);
 
+    wallMat.normalMap = wallPlasterNor;
+    wallMat.normalScale = new THREE.Vector2(0.55, 0.55);
+    wallMat.needsUpdate = true;
+
+    roofMat.map = roofZincDiff;
+    roofMat.normalMap = roofZincNor;
+    roofMat.normalScale = new THREE.Vector2(0.75, 0.75);
+    roofMat.needsUpdate = true;
+
+    roadMat.normalMap = liveAsphaltNor;
+    roadMat.normalScale = new THREE.Vector2(0.6, 0.6);
+    roadMat.needsUpdate = true;
+  }
+
+  const wallArm = getBuildingArmTexture();
+  const roofArm = getRoofArmTexture();
+  const roadArm = getRoadArmTexture();
+
+  // Packed _arm textures (R=AO, G=Roughness, B=Metalness): 1 sampler instead of 3 (§3)!
   const wallMat = createToonRimMaterial('streetWall', {
     color: 0xffffff,
     vertexColors: true,
     rimAlpha: 0.048,
     map: getBuildingFacadeTexture(),
-    roughnessMap: getBuildingRoughnessTexture(),
-    aoMap: getBuildingAOTex()
+    aoMap: wallArm,
+    roughnessMap: wallArm,
+    metalnessMap: wallArm
   });
-  wallMat.normalMap = wallPlasterNor;
-  wallMat.normalScale = new THREE.Vector2(0.55, 0.55);
 
   const glassWallMat = createToonRimMaterial('lagosGlassTower', {
     color: 0xffffff,
@@ -50,21 +71,20 @@ export function createLiveTileMaterials() {
     color: 0xffffff,
     vertexColors: true,
     rimAlpha: 0.055,
-    map: roofZincDiff,
-    roughnessMap: getRoofRoughnessTexture()
+    aoMap: roofArm,
+    roughnessMap: roofArm,
+    metalnessMap: roofArm
   });
-  roofMat.normalMap = roofZincNor;
-  roofMat.normalScale = new THREE.Vector2(0.75, 0.75);
 
   const roadMat = createToonRimMaterial('streetRoad', {
     color: 0xffffff,
     vertexColors: true,
     rimAlpha: 0.025,
     map: getRoadTexture(),
-    roughnessMap: getRoadRoughnessTexture()
+    aoMap: roadArm,
+    roughnessMap: roadArm,
+    metalnessMap: roadArm
   });
-  roadMat.normalMap = liveAsphaltNor;
-  roadMat.normalScale = new THREE.Vector2(0.6, 0.6);
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -2;
 
@@ -142,6 +162,7 @@ export function createLiveTileMaterials() {
 
   return {
     loadTilePbr,
+    ensureTileNormalMaps,
     wallMat,
     glassWallMat,
     roofMat,

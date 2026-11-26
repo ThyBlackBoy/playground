@@ -13,10 +13,14 @@ import { hash3, mulberry32 } from '../terrain.mjs';
 import { PALETTE, createToonRimMaterial } from '../../core/renderer.mjs';
 import {
   getBuildingFacadeTexture,
+  getBuildingArmTexture,
   getRoofTexture,
+  getRoofArmTexture,
   getRoadTexture,
+  getRoadArmTexture,
   applyBuildingBoxUVs,
-  applyRoadBoxUVs
+  applyRoadBoxUVs,
+  pickBuildingFacadeVariant
 } from '../textures.mjs';
 
 const STREET_RADIUS = 145;
@@ -88,7 +92,8 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
     const roofColor = ROOF_COLORS[bIndex % ROOF_COLORS.length];
     bIndex++;
 
-    const boxGeo = applyBuildingBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d);
+    const variantIdx = pickBuildingFacadeVariant(104, 208, bIndex, h, 24);
+    const boxGeo = applyBuildingBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d, variantIdx);
     boxGeo.translate(cx, groundY + h * 0.5 - 0.35, cz);
     wallGeos.push(colorAttrForGeo(boxGeo, wallColor));
 
@@ -149,9 +154,21 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
     }
   }
 
-  const wallMat = createToonRimMaterial('streetWall', { color: 0xffffff, vertexColors: true, rimAlpha: 0.048, map: getBuildingFacadeTexture() });
-  const roofMat = createToonRimMaterial('streetRoof', { color: 0xffffff, vertexColors: true, rimAlpha: 0.055, map: getRoofTexture() });
-  const roadMat = createToonRimMaterial('streetRoad', { color: 0xffffff, vertexColors: true, rimAlpha: 0.025, map: getRoadTexture() });
+  const wallArm = getBuildingArmTexture();
+  const roofArm = getRoofArmTexture();
+  const roadArm = getRoadArmTexture();
+  const wallMat = createToonRimMaterial('streetWall', {
+    color: 0xffffff, vertexColors: true, rimAlpha: 0.048,
+    map: getBuildingFacadeTexture(), aoMap: wallArm, roughnessMap: wallArm, metalnessMap: wallArm
+  });
+  const roofMat = createToonRimMaterial('streetRoof', {
+    color: 0xffffff, vertexColors: true, rimAlpha: 0.055,
+    map: getRoofTexture(), aoMap: roofArm, roughnessMap: roofArm, metalnessMap: roofArm
+  });
+  const roadMat = createToonRimMaterial('streetRoad', {
+    color: 0xffffff, vertexColors: true, rimAlpha: 0.025,
+    map: getRoadTexture(), aoMap: roadArm, roughnessMap: roadArm, metalnessMap: roadArm
+  });
 
   if (wallGeos.length > 0) {
     const mergedWalls = mergeGeometries(wallGeos, false);
@@ -401,7 +418,7 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
   function update(dt, playerPos) {
     clock += dt;
     // Animate generator vibration (§11.3: sin(t*38)*0.004) when player is within 90 m of the street
-    if (Math.hypot(playerPos.x - ax, playerPos.z - az) < 150) {
+    if (Math.hypot(playerPos.x - ax, playerPos.z - az) < 160) {
       const vib = Math.sin(clock * 38) * 0.004;
       for (let i = 0; i < genTransforms.length; i++) {
         const s = genTransforms[i];
@@ -412,8 +429,10 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
         genInst.setMatrixAt(i, _dummy.matrix);
       }
       genInst.instanceMatrix.needsUpdate = true;
+      activePrompt = findNearestInteractable(playerPos);
+    } else {
+      activePrompt = null;
     }
-    activePrompt = findNearestInteractable(playerPos);
   }
 
   return {

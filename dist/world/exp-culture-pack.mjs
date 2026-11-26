@@ -1,7 +1,7 @@
 // Expansion Pack B (Features #71-#90): Authentic Nigerian Street Culture, Suya Grill, Traffic Lights, Neon Billboards & Fountain.
 
 import * as THREE from 'three';
-import { spawnRiggedNpcInstance } from './life.mjs';
+import { spawnRiggedNpcInstance, waitUntilGameplayLive } from './life.mjs';
 
 export function createCulturePack({ scene, terrain }) {
   const group = new THREE.Group();
@@ -99,14 +99,14 @@ export function createCulturePack({ scene, terrain }) {
   // Rigged Mai Suya Chef at the Roadside Suya Stand + Waiting Commuter at the Lagos Bus Stop!
   const stallActors = [];
   let disposed = false;
-  spawnRiggedNpcInstance({ archetypeIndex: 7, initialMode: 'Idle' }).then((actor) => {
-    if (disposed) return;
+  waitUntilGameplayLive().then(() => spawnRiggedNpcInstance({ archetypeIndex: 7, initialMode: 'Idle' })).then((actor) => {
+    if (disposed || !actor) return;
     actor.holder.position.set(0, 0, -0.85);
     suyaGroup.add(actor.holder);
     stallActors.push(actor);
   }).catch(() => {});
-  spawnRiggedNpcInstance({ archetypeIndex: 1, initialMode: 'Idle' }).then((actor) => {
-    if (disposed) return;
+  waitUntilGameplayLive().then(() => spawnRiggedNpcInstance({ archetypeIndex: 1, initialMode: 'Idle' })).then((actor) => {
+    if (disposed || !actor) return;
     actor.holder.position.set(-0.8, 0, 0.25);
     busStop.add(actor.holder);
     stallActors.push(actor);

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
-import { spawnRiggedNpcInstance, waitLiveFrame } from './life.mjs';
+import { spawnRiggedNpcInstance, waitUntilGameplayLive } from './life.mjs';
 
 // 39 Real-GPS Flagship Nigerian Markets across ALL 36 States + FCT!
 export const NIGERIA_MARKETS = Object.freeze([
@@ -350,10 +350,11 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
       { parent: agberoStops[2].group, arch: 8, mode: 'AgberoHail', x: 0, z: 0, yaw: 0, agberoIdx: 2 }
     ];
 
+    await waitUntilGameplayLive();
     for (let i = 0; i < specs.length; i++) {
       const s = specs[i];
       try {
-        await waitLiveFrame();
+        await waitUntilGameplayLive();
         const actor = await spawnRiggedNpcInstance({ archetypeIndex: s.arch, initialMode: s.mode });
         if (disposed) return;
         actor.holder.position.set(s.x, 0, s.z);

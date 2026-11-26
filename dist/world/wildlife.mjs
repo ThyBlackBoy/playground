@@ -193,9 +193,9 @@ export function createWildlifeAndNature({ scene, terrain }) {
     group.visible = true;
     clock += dt;
 
-    // Throttle wildlife matrix rebuilds to ~30 Hz for buttery frame pacing
+    // Throttle wildlife matrix rebuilds to ~15 Hz for buttery frame pacing
     updateAccum += dt;
-    if (updateAccum < 0.033) return;
+    if (updateAccum < 0.066) return;
     updateAccum = 0;
 
     const highAlt = focusPos.y > 65;

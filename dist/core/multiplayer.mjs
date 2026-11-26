@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from './renderer.mjs';
 import { latLngToLocal } from '../world/geo.mjs';
-import { spawnRiggedNpcInstance } from '../world/life.mjs';
+import { spawnRiggedNpcInstance, waitUntilGameplayLive } from '../world/life.mjs';
 
 const SUPABASE_URL = 'https://hglcqllqxgphzjgndqcj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_s93x5_3CI4yWhPdR1lhBPw_yH3qpLaA';
@@ -438,8 +438,8 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
     }
   }
 
-  // Kick off session restore lazily (non-blocking)
-  initSession();
+  // Kick off session restore lazily on first live gameplay frame (non-blocking)
+  waitUntilGameplayLive().then(() => initSession());
 
   return {
     PUBLIC_ROOMS,

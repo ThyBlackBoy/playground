@@ -99,20 +99,21 @@ export function createTerrain(seed = SEED) {
     gx[i] = Math.cos(a); gz[i] = Math.sin(a);
   }
 
-  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
-
   /** 2D gradient noise, roughly in [-0.7, 0.7]. */
   function noise(x, z) {
     const x0 = Math.floor(x), z0 = Math.floor(z);
     const fx = x - x0, fz = z - z0;
     const xi = x0 & 255, zi = z0 & 255;
-    const g00 = perm[xi + perm[zi]], g10 = perm[xi + 1 + perm[zi]];
-    const g01 = perm[xi + perm[zi + 1]], g11 = perm[xi + 1 + perm[zi + 1]];
+    const pz0 = perm[zi], pz1 = perm[zi + 1];
+    const g00 = perm[xi + pz0], g10 = perm[xi + 1 + pz0];
+    const g01 = perm[xi + pz1], g11 = perm[xi + 1 + pz1];
+    const fx1 = fx - 1, fz1 = fz - 1;
     const n00 = gx[g00] * fx + gz[g00] * fz;
-    const n10 = gx[g10] * (fx - 1) + gz[g10] * fz;
-    const n01 = gx[g01] * fx + gz[g01] * (fz - 1);
-    const n11 = gx[g11] * (fx - 1) + gz[g11] * (fz - 1);
-    const u = fade(fx), v = fade(fz);
+    const n10 = gx[g10] * fx1 + gz[g10] * fz;
+    const n01 = gx[g01] * fx + gz[g01] * fz1;
+    const n11 = gx[g11] * fx1 + gz[g11] * fz1;
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+    const v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
     const a = n00 + (n10 - n00) * u;
     const b = n01 + (n11 - n01) * u;
     return a + (b - a) * v;
