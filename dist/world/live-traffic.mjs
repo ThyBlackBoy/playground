@@ -7,11 +7,20 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ENVIRONMENT_UNIFORMS } from '../core/renderer.mjs';
 import { loadKitModel } from './glb-assets.mjs';
+import { buildRoadNetwork, nextRoadEdge, sampleTrafficLane } from './road-network.mjs';
+import { setTrafficRoute, stepTrafficCar, trafficLaneOverlapsBuilding } from './traffic-driving.mjs';
+import { detectNigerianLocation } from './state-identity.mjs';
 
 const MAX_TRAFFIC = 64;
 const GLB_TRAFFIC_COUNT = 24;
 const MAX_FURNITURE = 120;
+function isLagosOrigin(origin) {
+  if (!origin || !Number.isFinite(origin.lat) || !Number.isFinite(origin.lng)) return false;
+  return detectNigerianLocation(origin.lat, origin.lng).stateIso === 'NG-LA';
+}
+
 const GLB_FLEET_SPECS = [
   { file: 'danfo.glb', targetLength: 4.5, tintHex: 0xf2b705 },
   { file: 'taxi.glb', targetLength: 4.2, tintHex: null },
@@ -96,7 +105,7 @@ const VEHICLE_PALETTE = [
   0x2c333a  // Obsidian Executive SUV
 ];
 
-export function createLiveTrafficAndProps({ scene, terrain }) {
+export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChanged }) {
   const group = new THREE.Group();
   group.name = 'liveTrafficAndFurniture';
   group.visible = false;
@@ -125,6 +134,33 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
   headInst.frustumCulled = false;
 
   group.add(bodyInst, cabinInst, poleInst, headInst);
+  const stitchGroup = new THREE.Group();
+  const stitchMat = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.78, metalness: 0.04 });
+  const stitchGeos = [];
+  group.add(stitchGroup);
+
+  function rebuildStitches(links) {
+    for (let i = 0; i < stitchGeos.length; i++) stitchGeos[i].dispose();
+    stitchGeos.length = 0;
+    stitchGroup.clear();
+    for (let i = 0; i < (links ? links.length : 0); i++) {
+      const link = links[i];
+      const dx = link.x2 - link.x1;
+      const dz = link.z2 - link.z1;
+      const dy = link.y2 - link.y1;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.4) continue;
+      const geo = new THREE.BoxGeometry(link.rw, 0.22, len + 0.35);
+      const pitch = -Math.atan2(dy, len);
+      if (Math.abs(pitch) > 0.002) geo.rotateX(pitch);
+      geo.rotateY(Math.atan2(dx, dz));
+      geo.translate((link.x1 + link.x2) * 0.5, (link.y1 + link.y2) * 0.5 + 0.05, (link.z1 + link.z2) * 0.5);
+      const ribbon = new THREE.Mesh(geo, stitchMat);
+      ribbon.receiveShadow = true;
+      stitchGroup.add(ribbon);
+      stitchGeos.push(geo);
+    }
+  }
 
   // Real artist-sculpted CC0 .glb moving traffic fleet (non-blocking upgrade for first 24 cars!)
   const glbGroup = new THREE.Group();
@@ -147,56 +183,95 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
   }).catch(() => {});
 
   const cars = [];
+  const furnitureColliders = [];
   let furnitureCount = 0;
   let lastOriginKey = '';
   let canonicalHidden = false;
   let syncTimer = 0;
+  let roadRevision = -1;
+  let networkX = Infinity;
+  let networkZ = Infinity;
+  const spawnPoint = { x: 0, y: 0, z: 0 };
 
   function clear() {
     cars.length = 0;
+    for (const model of glbCars) model.visible = false;
     furnitureCount = 0;
+    furnitureColliders.length = 0;
     bodyInst.count = 0;
     cabinInst.count = 0;
     poleInst.count = 0;
     headInst.count = 0;
   }
 
-  function seedFromRoadSpots(spots) {
-    if (!spots || spots.length === 0) return;
-
-    // Seed moving traffic vehicles along newly streamed real OSM roads
-    for (let i = 0; i < spots.length && cars.length < MAX_TRAFFIC; i++) {
-      const s = spots[i];
+  function syncRoutes(roads, focus, real) {
+    const next = buildRoadNetwork(roads, focus.x, focus.z);
+    rebuildStitches(next.links);
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const car = cars[i];
+      const mapped = next.edges.get(car.edge.id);
+      if (mapped) {
+        car.edge = mapped;
+        car.previous = next.edges.get(car.previous?.id) || null;
+        car.next = next.edges.get(car.next?.id) || null;
+        if (!car.next) car.next = nextRoadEdge(mapped, car.turnSeed);
+      }
+      else cars.splice(i, 1);
+    }
+    const limit = real ? MAX_TRAFFIC : 10;
+    const edges = [...next.edges.values()];
+    for (let i = 0; i < edges.length && cars.length < limit; i++) {
+      const edge = edges[i];
+      if (edge.len < 6 || edge.b.exits.length === 0) continue;
       const idx = cars.length;
+      const distance = edge.len * (0.3 + ((i * 0.618) % 1) * 0.4);
+      sampleTrafficLane(edge, distance, null, null, spawnPoint);
+      const away = Math.hypot(spawnPoint.x - focus.x, spawnPoint.z - focus.z);
+      if (away < 17 || away > 250) continue;
+      if (trafficLaneOverlapsBuilding(spawnPoint.x, spawnPoint.y, spawnPoint.z, 1.35)) continue;
+      if (cars.some((car) => Math.hypot(car.root.position.x - spawnPoint.x, car.root.position.z - spawnPoint.z) < 12)) continue;
       const isBus = idx % 3 === 0;
-      const hex = VEHICLE_PALETTE[idx % VEHICLE_PALETTE.length];
-      _col.setHex(hex);
-      bodyInst.setColorAt(idx, _col);
-      cars.push({
-        baseX: s.x,
-        baseZ: s.z,
-        yaw: s.yaw || 0,
-        dir: idx % 2 === 0 ? 1 : -1,
-        offset: ((idx * 17) % 120) - 60,
-        speed: isBus ? 7.5 + (idx % 4) * 1.4 : 9.5 + (idx % 5) * 1.8,
+      const car = {
+        index: idx,
+        root: { visible: true, position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } },
+        turnSeed: (i * 0.713) % 1,
+        hornCooldown: 0.2,
+        speed: 0,
+        cruise: isBus ? 8.5 + (idx % 4) * 1.2 : 10.5 + (idx % 5) * 1.0,
+        collisionHalfW: isBus ? 1.02 : 0.88,
+        collisionHalfL: isBus ? 2.45 : 2.15,
         scaleX: isBus ? 1.08 : 0.92,
         scaleY: isBus ? 1.38 : 0.88,
-        scaleZ: isBus ? 1.25 : 0.92
-      });
+        scaleZ: isBus ? 1.15 : 0.92
+      };
+      setTrafficRoute(car, edge, distance);
+      cars.push(car);
     }
+    for (let i = 0; i < cars.length; i++) {
+      _col.setHex(VEHICLE_PALETTE[cars[i].index % VEHICLE_PALETTE.length]);
+      bodyInst.setColorAt(i, _col);
+    }
+    for (let i = cars.length; i < glbCars.length; i++) glbCars[i].visible = false;
     bodyInst.count = cars.length;
     cabinInst.count = cars.length;
     if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
+  }
+
+  function seedFurniture(spots) {
+    if (!spots || spots.length === 0) return;
 
     // Seed batched streetlamps & signs cleanly along road shoulders
     for (let i = 0; i < spots.length && furnitureCount < MAX_FURNITURE; i++) {
       const s = spots[i];
       const side = furnitureCount % 2 === 0 ? 1 : -1;
-      const perpX = Math.cos(s.yaw || 0) * 5.2 * side;
-      const perpZ = -Math.sin(s.yaw || 0) * 5.2 * side;
+      const setback = (s.rw ?? 7) * 0.5 + 1.4;
+      const perpX = Math.cos(s.yaw || 0) * setback * side;
+      const perpZ = -Math.sin(s.yaw || 0) * setback * side;
       const wx = s.x + perpX;
       const wz = s.z + perpZ;
       const wy = terrain.height(wx, wz);
+      if (trafficLaneOverlapsBuilding(wx, wy, wz, 0.30, true)) continue;
+      if (furnitureColliders.some((p) => (wx - p.x) ** 2 + (wz - p.z) ** 2 < 64)) continue;
 
       _dummy.position.set(wx, wy + 2.7, wz);
       _dummy.rotation.set(0, s.yaw || 0, 0);
@@ -207,6 +282,8 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
       _dummy.position.set(wx - Math.cos(s.yaw || 0) * 0.45 * side, wy + 5.35, wz + Math.sin(s.yaw || 0) * 0.45 * side);
       _dummy.updateMatrix();
       headInst.setMatrixAt(furnitureCount, _dummy.matrix);
+      furnitureColliders.push({ x: wx, z: wz, isStreetFurniture: true, minX: wx - 0.15, maxX: wx + 0.15,
+        minZ: wz - 0.15, maxZ: wz + 0.15, minY: wy, maxY: wy + 5.4 });
       furnitureCount++;
     }
     poleInst.count = furnitureCount;
@@ -215,64 +292,64 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
     headInst.instanceMatrix.needsUpdate = true;
   }
 
-  function update(dt, focusPos, liveTiles, timeState) {
-    const shouldShow = !canonicalHidden && Boolean(terrain && terrain.realMode);
-    if (group.visible !== shouldShow) group.visible = shouldShow;
+  function update(dt, focusPos, liveTiles, sandboxRoads, timeState, wetness) {
+    const real = Boolean(terrain.realMode);
+    const roads = real ? liveTiles.roadSegments : sandboxRoads;
+    const shouldShow = !canonicalHidden && roads.length > 0;
+    if (group.visible !== shouldShow) {
+      group.visible = shouldShow;
+      onSolidsChanged?.();
+    }
     if (!shouldShow) return;
 
-    const originKey = terrain.origin ? `${terrain.origin.lat.toFixed(3)},${terrain.origin.lng.toFixed(3)}` : '';
+    const originKey = real ? terrain.origin : null;
     if (originKey !== lastOriginKey) {
       lastOriginKey = originKey;
       clear();
       syncTimer = 0;
+      roadRevision = -1;
     }
 
-    // Periodically ingest road spots from newly streamed tiles until pools are filled
     syncTimer -= dt;
-    if (syncTimer <= 0 && (cars.length < MAX_TRAFFIC || furnitureCount < MAX_FURNITURE)) {
-      const spots = liveTiles?.getAllRoadSpots?.();
-      if (spots && spots.length > 0) {
-        seedFromRoadSpots(spots);
-        syncTimer = 0.6;
-      } else {
-        syncTimer = 0.1;
+    if (syncTimer <= 0) {
+      const revision = real ? liveTiles.roadRevision : 0;
+      if (revision !== roadRevision ||
+          Math.hypot(focusPos.x - networkX, focusPos.z - networkZ) > 120) {
+        syncRoutes(roads, focusPos, real);
+        roadRevision = revision;
+        networkX = focusPos.x;
+        networkZ = focusPos.z;
+        furnitureColliders.length = 0;
+        furnitureCount = 0;
+        if (real) seedFurniture(liveTiles.getAllRoadSpots());
+        onSolidsChanged?.();
       }
+      syncTimer = 0.8;
     }
 
     // Brighten streetlamp glow at dusk/night
     const night = timeState && (timeState.hour >= 18.2 || timeState.hour <= 6.2) ? 1 : 0;
     headMat.emissive.setHex(night ? 0xffc65c : 0x443616);
+    const wet = Math.min(1, Math.max(wetness || 0, ENVIRONMENT_UNIFORMS.uRoadWetness.value || 0));
+    stitchMat.roughness = 0.82 - wet * 0.58;
+    stitchMat.color.setRGB(0.227 - wet * 0.05, 0.239 - wet * 0.05, 0.251 - wet * 0.04);
+    const lagos = real && isLagosOrigin(terrain.origin);
 
     if (cars.length === 0) return;
 
-    // Pause detailed traffic matrix updates when flying high (> 95 m) where cars are tiny specks
-    const highAlt = focusPos && focusPos.y > 95;
-    if (highAlt) {
-      if (glbGroup.visible) glbGroup.visible = false;
-      return;
-    }
-    if (!glbGroup.visible) glbGroup.visible = true;
-
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
-      c.offset += c.speed * c.dir * dt;
-      if (c.offset > 95) c.offset = -95;
-      else if (c.offset < -95) c.offset = 95;
+      stepTrafficCar(c, dt, wetness, onHorn);
+      const { x: wx, y: wy, z: wz } = c.root.position;
+      const heading = c.root.rotation.y;
 
-      const sinY = Math.sin(c.yaw);
-      const cosY = Math.cos(c.yaw);
-      // Slight right-hand lane offset (+1.8m)
-      const lane = 1.8 * c.dir;
-      const wx = c.baseX + sinY * c.offset + cosY * lane;
-      const wz = c.baseZ + cosY * c.offset - sinY * lane;
-      const wy = terrain.height(wx, wz);
-      const heading = c.dir > 0 ? c.yaw : c.yaw + Math.PI;
-
-      if (glbFleetReady && i < glbCars.length) {
+      const fleetSpec = GLB_FLEET_SPECS[i % GLB_FLEET_SPECS.length];
+      const showSculpt = glbFleetReady && i < glbCars.length && (fleetSpec.file !== 'danfo.glb' || lagos);
+      if (showSculpt) {
         const gm = glbCars[i];
         gm.visible = true;
         // Ride cleanly on top of the sloped terrain-hugging asphalt deck (zero tire clipping!)
-        gm.position.set(wx, wy + 0.42, wz);
+        gm.position.set(wx, wy, wz);
         gm.rotation.set(0, heading, 0);
         // Hide placeholder box for this car slot so only the real sculpted .glb shows!
         _dummy.position.set(0, -999, 0);
@@ -281,6 +358,7 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
         bodyInst.setMatrixAt(i, _dummy.matrix);
         cabinInst.setMatrixAt(i, _dummy.matrix);
       } else {
+        if (i < glbCars.length) glbCars[i].visible = false;
         _dummy.position.set(wx, wy + 0.62 * c.scaleY, wz);
         _dummy.rotation.set(0, heading, 0);
         _dummy.scale.set(c.scaleX, c.scaleY, c.scaleZ);
@@ -295,6 +373,10 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
 
   return {
     group,
+    appendColliders(out) {
+      if (group.visible) for (const collider of furnitureColliders) out.push(collider);
+    },
+    get activeVehicles() { return group.visible ? cars : null; },
     get counts() { return { vehicles: cars.length, furniture: furnitureCount }; },
     setCanonicalHidden(hidden) {
       canonicalHidden = Boolean(hidden);
@@ -302,6 +384,8 @@ export function createLiveTrafficAndProps({ scene, terrain }) {
     },
     update,
     dispose() {
+      for (let i = 0; i < stitchGeos.length; i++) stitchGeos[i].dispose();
+      stitchMat.dispose();
       bodyGeo.dispose(); bodyMat.dispose();
       cabinGeo.dispose(); cabinMat.dispose();
       poleGeo.dispose(); poleMat.dispose();

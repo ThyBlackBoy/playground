@@ -276,6 +276,20 @@ export async function spawnRiggedNpcInstance({ archetypeIndex = 0, initialMode =
     holder,
     mixer,
     actions,
+    update(dt) {
+      const previous = actions[curMode];
+      const clip = tpl.clips[curMode];
+      if (clip && previous?.getClip() !== clip) {
+        const phase = previous ? previous.time / previous.getClip().duration : 0;
+        const speed = previous?.getEffectiveTimeScale() ?? 1;
+        previous?.stop();
+        const action = mixer.clipAction(clip).reset().play();
+        action.time = phase * clip.duration;
+        action.setEffectiveWeight(1).setEffectiveTimeScale(speed);
+        actions[curMode] = action;
+      }
+      mixer.update(dt);
+    },
     setLocomotion(mode = 'Idle', timeScale = 1.0) {
       const next = actions[mode] ? mode : 'Idle';
       if (next !== curMode) {

@@ -13,6 +13,7 @@ Stage 7 (§4a, §4b, §4c, §4c-bis) Headless Blender 5.3 Pipeline:
 
 import os
 import math
+from runpy import run_path
 import bpy
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -194,7 +195,7 @@ def build_danfo():
     add_box("BodyLower", (0, 0.04, 0.82), (1.72, 4.66, 0.72), m["paint"], bevel=0.06)
     add_box("RoofShell", (0, 0.08, 1.88), (1.64, 4.32, 0.16), m["paint"], bevel=0.05)
     # Pillars & rear passenger window band
-    for sx in (-0.81, 0.81):
+    for sx in (-0.868, 0.868):
         add_box(f"StripeUpper_{sx}", (sx, 0.04, 0.94), (0.03, 4.68, 0.11), m["stripe"], bevel=0.005)
         add_box(f"StripeLower_{sx}", (sx, 0.04, 0.72), (0.03, 4.68, 0.08), m["stripe"], bevel=0.005)
         for py in (-2.12, -0.78, 0.45, 2.02):
@@ -212,6 +213,15 @@ def build_danfo():
     for sx in (-0.58, 0.58):
         add_box(f"Headlight_{sx}", (sx, -2.36, 0.84), (0.28, 0.08, 0.16), m["headlight"], bevel=0.01)
         add_box(f"Taillight_{sx}", (sx, 2.36, 0.88), (0.20, 0.08, 0.32), m["taillight"], bevel=0.01)
+    for z in (0.72, 0.78, 0.84):
+        add_box("Grille horizontal insert", (0, -2.385, z), (0.75, 0.014, 0.018), m["chrome"])
+    add_box("Rear plate", (0, 2.397, 0.73), (0.31, 0.025, 0.105), m["chrome"], bevel=0.009)
+    for side in (-1, 1):
+        add_box("Mirror arm", (side * 0.915, -1.97, 1.36), (0.19, 0.04, 0.035), m["stripe"])
+        add_box("Wing mirror", (side * 0.995, -1.94, 1.39), (0.13, 0.08, 0.18), m["stripe"], bevel=0.026)
+        add_box("Mirror face", (side * 0.995, -1.895, 1.39), (0.105, 0.014, 0.135), m["chrome"], bevel=0.012)
+    for sx in (-0.36, 0.36):
+        add_box("Parked windshield wiper", (sx, -2.166, 1.27), (0.39, 0.021, 0.022), m["stripe"], bevel=0.005, rot=(0, 0.10, 0))
     # Driver cab interior + 2 passenger benches
     add_cab_interior(-1.52, 0.48, 1.52, m["stripe"], m["seat"], m["chrome"])
     for by in (-0.15, 0.95):
@@ -254,6 +264,11 @@ def build_keke():
         add_cyl(f"PillarF_{sx}", (sx, -0.74, 1.34), 0.025, 0.84, m["stripe"], verts=8)
         add_cyl(f"PillarR_{sx}", (sx, 0.96, 1.34), 0.025, 0.84, m["stripe"], verts=8)
     add_cyl("Headlight", (0, -1.16, 0.78), 0.11, 0.08, m["headlight"], verts=12, rot=(math.pi * 0.5, 0, 0))
+    for sx in (-0.51, 0.51):
+        add_box("Rear reflector", (sx, 1.213, 0.67), (0.12, 0.026, 0.07), m["taillight"], bevel=0.013)
+        add_box("Entry step", (sx * 1.27, 0.05, 0.29), (0.15, 0.61, 0.075), m["stripe"], bevel=0.015)
+        add_box("Canopy edge seam", (sx * 1.28, 0.04, 1.707), (0.025, 1.94, 0.036), m["stripe"], bevel=0.008)
+    add_box("Rear plate mount", (0, 1.212, 0.51), (0.23, 0.025, 0.09), m["chrome"], bevel=0.008)
     make_hinged_door("Door_FL", (-0.64, -0.45, 0.42), 0.04, 0.82, 0.62, m["paint"], m["glass"], -1)
     make_hinged_door("Door_FR", (0.64, -0.45, 0.42), 0.04, 0.82, 0.62, m["paint"], m["glass"], 1)
     make_wheel_node("Wheel_FL", (0.0, -1.02, 0.24), 0.24, 0.16, m["rubber"], m["chrome"])
@@ -449,44 +464,7 @@ def build_architectural_kits():
     add_box("SolarTop", (0, 0, 6.78), (0.68, 0.46, 0.04), panel, bevel=0.005, rot=(0.28, 0, 0))
     export_with_lods("streetlight")
 
-    # 6. tree: Sculpted West African tropical umbrella/mango shade tree
-    clear_scene()
-    bark = make_mat("TreeBark", (0.30, 0.20, 0.13), roughness=0.92)
-    leaf = make_mat("TreeFoliage", (0.15, 0.42, 0.17), roughness=0.74)
-    add_cone("TrunkBase", (0, 0, 1.65), 0.36, 0.20, 3.3, bark, verts=10)
-    for i, (bx, by, bz, r) in enumerate([
-        (0.0, 0.0, 4.8, 1.95), (-1.15, 0.65, 4.15, 1.55), (1.18, -0.55, 4.20, 1.50),
-        (0.45, 1.15, 4.30, 1.45), (-0.55, -1.10, 4.10, 1.48)
-    ]):
-        add_cyl(f"Branch_{i}", (bx * 0.45, by * 0.45, 3.25), 0.10, 1.45, bark, verts=7, rot=(by * 0.3, -bx * 0.3, 0))
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=(bx, by, bz))
-        crown = bpy.context.active_object
-        crown.scale = (1.15, 1.12, 0.76)
-        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-        crown.data.materials.append(leaf)
-    export_with_lods("tree")
-
-    # 7. palm: Sculpted coastal Nigerian coconut palm
-    clear_scene()
-    bark = make_mat("PalmBark", (0.36, 0.25, 0.16), roughness=0.92)
-    frond = make_mat("PalmFrond", (0.14, 0.46, 0.18), roughness=0.66)
-    nut = make_mat("Coconut", (0.28, 0.17, 0.09), roughness=0.78)
-    cx = 0.0
-    for i in range(9):
-        t = i / 8.0
-        cx = math.sin(t * 1.05) * 0.68
-        add_cyl(f"Ring_{i}", (cx, 0, i * 0.90 + 0.45), 0.27 * (1.0 - t * 0.42), 0.96, bark, verts=10)
-    top_z = 9 * 0.90
-    for c in range(4):
-        a = c * (math.pi * 0.5)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.15, location=(cx + math.cos(a) * 0.22, math.sin(a) * 0.22, top_z - 0.16))
-        bpy.context.active_object.data.materials.append(nut)
-    for f in range(10):
-        ang = (f / 10.0) * math.pi * 2.0
-        pitch = 0.42 if f % 2 == 0 else 0.78
-        add_box(f"Frond_{f}", (cx + math.cos(ang) * 1.42, math.sin(ang) * 1.42, top_z + (0.28 if f % 2 == 0 else -0.14)),
-                (2.85, 0.44, 0.05), frond, bevel=0.01, rot=(0, pitch, ang))
-    export_with_lods("palm", also_copy_to=os.path.join(BLENDER_OUT_DIR, "naija_palm.glb"))
+    run_path(os.path.join(SCRIPT_DIR, "build_nigerian_trees.py"), run_name="__main__")
 
     # 8. deer: Savanna Kob / Nigerian Antelope
     clear_scene()

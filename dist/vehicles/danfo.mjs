@@ -62,7 +62,10 @@ export function createDanfo({ scene, terrain, colliders = [], spawn, id = 'danfo
     const tyre = new THREE.Mesh(wheelGeo, stripeMat);
     tyre.castShadow = true;
     const rim = new THREE.Mesh(rimGeo, trimMat);
-    hub.add(tyre, rim);
+    const axle = new THREE.Group();
+    axle.add(tyre, rim);
+    hub.add(axle);
+    hub.userData.axle = axle;
     root.add(hub);
     wheelMeshes.push(hub);
   }

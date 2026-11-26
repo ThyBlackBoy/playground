@@ -105,7 +105,7 @@ export function createEnvironmentPhysics({ scene, terrain, loco, vehicles, getAc
 
   let canonicalHidden = false;
 
-  function update(dt, focusPos, timeState) {
+  function update(dt, focusPos, timeState, localRain = 0) {
     if (canonicalHidden || !focusPos || !loco?.root) {
       group.visible = false;
       return;
@@ -192,7 +192,7 @@ export function createEnvironmentPhysics({ scene, terrain, loco, vehicles, getAc
 
     // 3. Water Wading & Rain-Puddle Splash Rings under player feet
     const inWater = Boolean(loco.state?.inWater);
-    const inRain = Boolean(timeState?.seasonWeights?.rainy > 0.35);
+    const inRain = Math.max(timeState?.seasonWeights?.rainy || 0, localRain) > 0.35;
     if ((inWater || (inRain && pSpd > 2.2)) && loco.state?.grounded) {
       rippleTimer += safeDt;
       if (rippleTimer >= (pSpd > 0.5 ? 0.16 : 0.55)) {

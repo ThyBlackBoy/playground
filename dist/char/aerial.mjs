@@ -14,6 +14,8 @@ import {
 export const SKY_DROP_ALTITUDE = 340;
 export const AUTO_CHUTE_AGL = 18;
 const WING_BANK_MAX = 0.72;
+const GRAVITY = 9.81;
+const AIR_ACTIONS = ['Idle', 'Walk', 'Run', 'JumpAir', 'HoverFly', 'Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote'];
 
 const clamp = THREE.MathUtils.clamp;
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
@@ -244,16 +246,22 @@ export function createAerialController({ scene, loco, terrain }) {
     } else if (state.mode === 'WINGSUIT') {
       const wantBank = clamp(-right * WING_BANK_MAX, -WING_BANK_MAX, WING_BANK_MAX);
       state.bank = expSpring(state.bank, wantBank, 6.5, safeDt);
-      state.yaw += state.bank * 1.85 * safeDt;
+      const speed = Math.hypot(state.vx, state.vz);
+      const bankLift = Math.cos(state.bank);
+      // Coordinated turns widen with speed. The multiplier keeps short turns playable.
+      state.yaw += 2.1 * GRAVITY * Math.tan(state.bank) / Math.max(speed, 18) * safeDt;
 
       const wantPitch = clamp(-0.24 - forward * 0.34, -0.68, 0.14);
       state.pitch = expSpring(state.pitch, wantPitch, 5.5, safeDt);
 
-      const cruiseSpd = clamp(32 + forward * 10 - Math.abs(state.bank) * 4, 22, 44);
-      const targetVy = clamp(-6.8 - forward * 7.5 - Math.abs(state.bank) * 2.5, -18, -3.2);
-      state.vx = expSpring(state.vx, Math.sin(state.yaw) * cruiseSpd, 4.0, safeDt);
-      state.vz = expSpring(state.vz, Math.cos(state.yaw) * cruiseSpd, 4.0, safeDt);
-      state.vy = expSpring(state.vy, targetVy, 3.2, safeDt);
+      const dive = clamp((-state.pitch - 0.24) / 0.34, -1, 1);
+      const cruiseSpd = 32 + dive * 10;
+      // A dive trades altitude for speed. Banking reduces vertical lift.
+      const glideRatio = 4.1 - Math.max(0, dive) * 1.3 - Math.max(0, -dive) * 0.5;
+      const sink = clamp(-speed / (glideRatio * bankLift), -18, -3.2);
+      state.vx = expSpring(state.vx, Math.sin(state.yaw) * cruiseSpd, 2.2, safeDt);
+      state.vz = expSpring(state.vz, Math.cos(state.yaw) * cruiseSpd, 2.2, safeDt);
+      state.vy = expSpring(state.vy, sink, 2.6, safeDt);
     } else if (state.mode === 'CHUTE') {
       state.chuteScale = expSpring(state.chuteScale, 1.0, 7.5, safeDt);
       const wantBank = clamp(-right * 0.26, -0.30, 0.30);
@@ -310,11 +318,11 @@ export function createAerialController({ scene, loco, terrain }) {
     parachute.group.visible = state.mode === 'CHUTE';
     const horizSpd = Math.hypot(state.vx, state.vz);
     powerBoost.group.visible = state.mode === 'FLIGHT' && !inAircraft;
+    if (powerBoost.capePivot) powerBoost.capePivot.visible = true;
 
     if (state.mode === 'FLIGHT') {
       const flyBlend = clamp((horizSpd - 3.0) / 14.0, 0, 1);
-      const flutter = Math.sin(airClock * (state.boosting ? 34 : 18)) * 0.016;
-      const pitchBody = flyBlend * (Math.PI * 0.45 - state.pitch * 0.55) + (1 - flyBlend) * 0.10 + flutter;
+      const pitchBody = flyBlend * (Math.PI * 0.45 - state.pitch * 0.55) + (1 - flyBlend) * 0.10;
       loco.model.rotation.set(pitchBody, 0, state.bank);
       powerBoost.group.rotation.copy(loco.model.rotation);
       const showThrusters = state.boosting || horizSpd > 24;
@@ -332,11 +340,9 @@ export function createAerialController({ scene, loco, terrain }) {
         seg.rotation.z = -state.bank * (0.14 + i * 0.04);
       }
     } else if (state.mode === 'FREEFALL') {
-      const flutter = Math.sin(airClock * 22) * 0.025;
-      loco.model.rotation.set(Math.PI * 0.46 + state.pitch * 0.25 + flutter, 0, state.bank);
+      loco.model.rotation.set(Math.PI * 0.46 + state.pitch * 0.25, 0, state.bank);
     } else if (state.mode === 'WINGSUIT') {
-      const flutter = Math.sin(airClock * 26) * 0.018;
-      const pitchBody = Math.PI * 0.44 - state.pitch * 0.45 + flutter;
+      const pitchBody = Math.PI * 0.44 - state.pitch * 0.45;
       loco.model.rotation.set(pitchBody, 0, state.bank);
       wingsuit.group.rotation.copy(loco.model.rotation);
     } else if (state.mode === 'CHUTE') {
@@ -354,11 +360,11 @@ export function createAerialController({ scene, loco, terrain }) {
         : state.mode === 'FLIGHT'
           ? (horizSpd > 8 ? 'SupersonicFly' : (actions.HoverFly ? 'HoverFly' : 'JumpAir'))
           : 'JumpAir';
-    for (const k of ['Idle', 'Walk', 'Run', 'JumpAir', 'HoverFly', 'Skydive', 'WingsuitGlide', 'SupersonicFly', 'AfrobeatsDance', 'WaveEmote']) {
+    for (const k of AIR_ACTIONS) {
       if (!actions[k]) continue;
       const targetW = k === wantClip ? 1.0 : 0.0;
       const curW = actions[k].enabled ? actions[k].getEffectiveWeight() : 0.0;
-      const nextW = curW + (targetW - curW) * Math.min(1, safeDt * 10);
+      const nextW = expSpring(curW, targetW, 10, safeDt);
       actions[k].enabled = nextW > 0.002;
       if (actions[k].enabled) actions[k].setEffectiveWeight(nextW);
     }
@@ -406,6 +412,22 @@ export function createAerialController({ scene, loco, terrain }) {
     cycleBoostGear: () => airVehicles.cycleBoostGear(),
     setCapeColors(mainHex, trimHex) {
       powerBoost.setCapeColors(mainHex, trimHex);
+      powerBoost.setColors?.(mainHex, trimHex);
+    },
+    setWingsuitColors(mainHex, trimHex) {
+      wingsuit.setColors?.(mainHex, trimHex);
+    },
+    setBoosterColors(mainHex, trimHex) {
+      powerBoost.setColors?.(mainHex, trimHex);
+      powerBoost.setCapeColors(mainHex, trimHex);
+    },
+    setGearPreview(mode) {
+      if (state.active) return;
+      wingsuit.group.visible = mode === 'wing';
+      powerBoost.group.visible = mode === 'boost';
+      if (powerBoost.capePivot) powerBoost.capePivot.visible = false;
+      for (const plume of powerBoost.plumes) plume.visible = mode === 'boost';
+      powerBoost.ring.visible = mode === 'boost';
     },
     update,
     resetEffects() {

@@ -102,6 +102,7 @@ const materialCache = new Map();
 export const ENVIRONMENT_UNIFORMS = {
   uSnow: { value: 0 },
   uRain: { value: 0 },
+  uRoadWetness: { value: 0 },
   uNight: { value: 0 },
   uEnvTime: { value: 0 }
 };
@@ -122,6 +123,13 @@ export function updateEnvironmentUniforms(timeState, elapsedSeconds) {
   ENVIRONMENT_UNIFORMS.uRain.value = rainTarget;
   ENVIRONMENT_UNIFORMS.uNight.value = night;
   ENVIRONMENT_UNIFORMS.uEnvTime.value = elapsedSeconds || 0;
+}
+
+export function updateRoadWetness(dt) {
+  const wetness = ENVIRONMENT_UNIFORMS.uRoadWetness;
+  const rain = THREE.MathUtils.clamp(ENVIRONMENT_UNIFORMS.uRain.value, 0, 1);
+  const response = rain > wetness.value ? 0.48 : 0.045;
+  wetness.value += (rain - wetness.value) * (1 - Math.exp(-response * dt));
 }
 
 export function getToonGradientMap() {
@@ -216,7 +224,8 @@ export function createToonRimMaterial(key, {
     mat = new THREE.MeshStandardMaterial(baseParams);
   }
 
-  const useEnvFx = Boolean(groundDetail || map);
+  const wetRoad = slotId === 'asphalt';
+  const useEnvFx = Boolean(groundDetail || map || wetRoad);
   const facadeGrid = map?.userData?.facadeGrid || null;
   const facadeMaxIdx = map?.userData?.facadeMaxIdx ?? 5;
   const envRefStr = def.envReflect.toFixed(3);
@@ -229,6 +238,7 @@ export function createToonRimMaterial(key, {
       shader.uniforms.uFacadeGrid = { value: new THREE.Vector2(facadeGrid[0], facadeGrid[1]) };
       shader.uniforms.uFacadeMaxIdx = { value: facadeMaxIdx };
     }
+    if (wetRoad) shader.uniforms.uRoadWetness = ENVIRONMENT_UNIFORMS.uRoadWetness;
     if (useEnvFx) {
       shader.uniforms.uSnow = ENVIRONMENT_UNIFORMS.uSnow;
       shader.uniforms.uRain = ENVIRONMENT_UNIFORMS.uRain;
@@ -259,8 +269,25 @@ export function createToonRimMaterial(key, {
        uniform float uSnow;
        uniform float uRain;
        uniform float uNight;
-       uniform float uEnvTime;${GROUND_DETAIL_DECL}` : ''}`
+       uniform float uEnvTime;${wetRoad ? '\n       uniform float uRoadWetness;' : ''}${GROUND_DETAIL_DECL}` : ''}`
     );
+    if (wetRoad) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         if (uRoadWetness > 0.003) {
+           vec2 road = vGWWorldPos.xz;
+           float distanceFade = 1.0 - smoothstep(70.0, 170.0, length(vViewPosition));
+           float roadWet = uRoadWetness * smoothstep(0.68, 0.92, vGWWorldNrm.y);
+           float depressions = gwVNoise(road * 0.33) * 0.76 + gwVNoise(road * 1.38) * 0.24;
+           float pool = smoothstep(0.52, 0.72, depressions) * distanceFade;
+           float pooledWater = pool * smoothstep(0.13, 0.63, roadWet);
+           float slick = clamp(roadWet * 0.72 + pooledWater * 0.25, 0.0, 1.0);
+           roughnessFactor = mix(roughnessFactor, mix(0.39, 0.13, pooledWater), slick);
+           diffuseColor.rgb *= 1.0 - 0.32 * roadWet - 0.12 * pooledWater;
+         }`
+      );
+    }
     if (facadeGrid) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -310,7 +337,7 @@ export function createToonRimMaterial(key, {
            float snowDrift = gwVNoise(vGWWorldPos.xz * 0.14);
            float snowCov = clamp(uSnow * snowUp * (0.72 + 0.45 * snowDrift), 0.0, 0.92);
            gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.96, 1.0), snowCov);
-         }
+         }${wetRoad ? '' : `
          if (uRain > 0.01) {
            float rainUp = smoothstep(0.72, 0.95, vGWWorldNrm.y);
            float puddle = smoothstep(0.56, 0.72, gwVNoise(vGWWorldPos.xz * 0.18));
@@ -319,7 +346,7 @@ export function createToonRimMaterial(key, {
            float glint = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5) * puddle * wet;
            float ripple = 0.85 + 0.15 * sin(uEnvTime * 6.0 + vGWWorldPos.x * 2.1 + vGWWorldPos.z * 2.3);
            gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.66, 0.78, 0.88), clamp(glint * 0.58 * ripple, 0.0, 0.55));
-         }
+         }`}
          if (uNight > 0.01 && abs(vGWWorldNrm.y) < 0.35 && vGWWorldPos.y > 2.2) {
            vec2 winCell = vec2(floor((vGWWorldPos.x + vGWWorldPos.z) * 0.38), floor(vGWWorldPos.y * 0.32));
            vec2 winUv = fract(vec2((vGWWorldPos.x + vGWWorldPos.z) * 0.38, vGWWorldPos.y * 0.32));

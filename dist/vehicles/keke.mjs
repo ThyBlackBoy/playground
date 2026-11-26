@@ -65,7 +65,10 @@ export function createKeke({ scene, terrain, colliders = [], spawn, id = 'keke-1
     const tyre = new THREE.Mesh(wheelGeo, canopyMat);
     tyre.castShadow = true;
     const rim = new THREE.Mesh(rimGeo, trimMat);
-    hub.add(tyre, rim);
+    const axle = new THREE.Group();
+    axle.add(tyre, rim);
+    hub.add(axle);
+    hub.userData.axle = axle;
     root.add(hub);
     wheelMeshes.push(hub);
   }

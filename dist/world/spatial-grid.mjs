@@ -143,8 +143,8 @@ export function sampleFootPlaneY(terrain, x, z, stanceRadius = 0.24) {
 }
 
 // --- 2. Zero-Allocation Dynamic Actor Spatial Hash (Player, Vehicles, NPCs, Animals) ---
-const MAX_DYNAMIC_ACTORS = 128;
-const HASH_SIZE = 256;
+const MAX_DYNAMIC_ACTORS = 224;
+const HASH_SIZE = 512;
 const HASH_MASK = HASH_SIZE - 1;
 
 export const _actors = Array.from({ length: MAX_DYNAMIC_ACTORS }, () => ({
@@ -188,7 +188,9 @@ export function syncDynamicActors({
   playerPos = null,
   playerOnFoot = false,
   vehicles = null,
+  traffic = null,
   npcs = null,
+  assignedNpcs = null,
   animals = null
 } = {}) {
   _gridState.curStamp = (_gridState.curStamp + 1) | 0;
@@ -208,9 +210,11 @@ export function syncDynamicActors({
     insertActorToCell(idx, Math.floor(a.x * INV_CELL), Math.floor(a.z * INV_CELL));
   }
 
-  if (Array.isArray(vehicles)) {
-    for (let i = 0; i < vehicles.length && count < MAX_DYNAMIC_ACTORS; i++) {
-      const v = vehicles[i];
+  for (let fleet = 0; fleet < 2; fleet++) {
+    const list = fleet === 0 ? vehicles : traffic;
+    if (!list) continue;
+    for (let i = 0; i < list.length && count < MAX_DYNAMIC_ACTORS; i++) {
+      const v = list[i];
       if (!v?.root?.visible) continue;
       const idx = count++;
       const a = _actors[idx];
@@ -222,8 +226,8 @@ export function syncDynamicActors({
       a.z = v.root.position.z;
       a.cosY = Math.cos(yaw);
       a.sinY = Math.sin(yaw);
-      a.halfW = _extTmp.halfW;
-      a.halfL = _extTmp.halfL;
+      a.halfW = v.collisionHalfW ?? _extTmp.halfW;
+      a.halfL = v.collisionHalfL ?? _extTmp.halfL;
       a.r = Math.hypot(a.halfW, a.halfL);
       a.occupied = Boolean(v.state?.occupied);
       a.ref = v;
@@ -231,9 +235,11 @@ export function syncDynamicActors({
     }
   }
 
-  if (Array.isArray(npcs)) {
-    for (let i = 0; i < npcs.length && count < MAX_DYNAMIC_ACTORS; i++) {
-      const n = npcs[i];
+  for (let group = 0; group < 2; group++) {
+    const list = group === 0 ? npcs : assignedNpcs;
+    if (!list) continue;
+    for (let i = 0; i < list.length && count < MAX_DYNAMIC_ACTORS; i++) {
+      const n = list[i];
       if (!n?.holder?.visible) continue;
       const idx = count++;
       const a = _actors[idx];
@@ -250,7 +256,7 @@ export function syncDynamicActors({
   if (Array.isArray(animals)) {
     for (let i = 0; i < animals.length && count < MAX_DYNAMIC_ACTORS; i++) {
       const sa = animals[i];
-      if (!sa || (sa.holder && !sa.holder.visible)) continue;
+      if (!sa?.holder?.visible) continue;
       const idx = count++;
       const a = _actors[idx];
       a.kind = 3;

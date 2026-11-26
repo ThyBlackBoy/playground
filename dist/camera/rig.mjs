@@ -1,14 +1,4 @@
-// First-person & Third-person camera rig on a SINGLE camera object (GAME-DESIGN §7.1–7.2, §17).
-//
-// Never creates two cameras:
-// - Third-person: pivot = player + (0, 1.42, 0), distance 6.2 m, height 1.15 m,
-//   pos spring 1-exp(-9*dt), look spring 1-exp(-14*dt), spherecast radius 0.34 m,
-//   widen 3 m/s, plus all 5 feel feedbacks (speed FOV 60°→66°, turn sway, landing dip,
-//   idle drift, shoulder offset).
-// - First-person: eye at player + (0, 1.64, 0), FOV 72°, near plane 0.05, hides main
-//   character body from main view while keeping its shadow, renders readable first-person
-//   arms/legs rig in camera local space, and yaws character root with the view.
-// - Smooth TP↔FP blend over 0.35 s interpolating position, FOV, near plane, and limb opacity.
+// Single-camera rig for ground, vehicle, aerial and photo modes.
 
 import * as THREE from 'three';
 import { SPRINT_SPEED } from '../char/locomotion.mjs';
@@ -50,6 +40,7 @@ const _probe = new THREE.Vector3();
 const _rightVec = new THREE.Vector3();
 const _blendPos = new THREE.Vector3();
 const _blendLook = new THREE.Vector3();
+const _lookAhead = new THREE.Vector3();
 
 const clamp = THREE.MathUtils.clamp;
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
@@ -151,6 +142,7 @@ export function createCameraRig({
   if (scene && !camera.parent) scene.add(camera);
 
   const fpLimbs = createFirstPersonLimbs(camera);
+  let mountedFirstPerson = false;
 
   const state = {
     mode: 'TP', // 'TP' | 'FP'
@@ -160,6 +152,8 @@ export function createCameraRig({
     currentDistance: BASE_DISTANCE,
     turnSway: 0,
     landingDip: 0,
+    flightAimPitch: 0,
+    roll: 0,
     idleTime: 0,
     aiming: false,
     intro: 0, // 1 → 0 over ORBITAL_INTRO_DURATION, eases the aerial springs during the dive-in
@@ -255,10 +249,10 @@ export function createCameraRig({
     return maxDist;
   }
 
-  function computeTpTargets(playerPos, locoState) {
+  function computeTpTargets(playerPos) {
     const shoulderX = state.aiming ? 0.55 : 0;
     const sway = state.turnSway;
-    const dip = locoState?.landDip || 0;
+    const dip = state.landingDip;
 
     _rightVec.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
     _pivot.set(
@@ -275,8 +269,8 @@ export function createCameraRig({
     );
   }
 
-  function computeFpTargets(playerPos, locoState) {
-    const dip = locoState?.landDip || 0;
+  function computeFpTargets(playerPos) {
+    const dip = state.landingDip;
     _fpEyePos.set(playerPos.x, playerPos.y + FP_EYE_OFFSET_Y - dip, playerPos.z);
     const cosP = Math.cos(state.pitch);
     // In first person, look along (-sin(yaw), -sin(pitch), -cos(yaw)) matching W movement direction
@@ -302,8 +296,13 @@ export function createCameraRig({
   }
 
   function snapImmediate(playerPos, locoState) {
+    mountedFirstPerson = false;
     state.turnSway = 0;
-    computeTpTargets(playerPos, locoState);
+    state.landingDip = locoState?.landDip || 0;
+    state.flightAimPitch = 0;
+    state.roll = 0;
+    state.intro = 0;
+    computeTpTargets(playerPos);
     const hitDist = spherecastDistance(_pivot, _tpDesiredPos, BASE_DISTANCE);
     state.currentDistance = hitDist;
     const ratio = hitDist / BASE_DISTANCE;
@@ -314,7 +313,7 @@ export function createCameraRig({
     state.currentPos.copy(_tpDesiredPos);
     state.currentLook.copy(_pivot);
 
-    computeFpTargets(playerPos, locoState);
+    computeFpTargets(playerPos);
     const b = state.fpBlend;
     _blendPos.lerpVectors(state.currentPos, _fpEyePos, b);
     _blendLook.lerpVectors(state.currentLook, _fpLookPos, b);
@@ -358,7 +357,8 @@ export function createCameraRig({
 
     const wantTurnSway = clamp(-(locoState?.turnRate || 0) * 0.035, -0.09, 0.09);
     state.turnSway = expSpring(state.turnSway, wantTurnSway, 7.5, safeDt);
-    computeTpTargets(playerPos, locoState);
+    state.landingDip = expSpring(state.landingDip, locoState?.landDip || 0, 13, safeDt);
+    computeTpTargets(playerPos);
     const clearDist = spherecastDistance(_pivot, _tpDesiredPos, BASE_DISTANCE);
     const distSpringK = clearDist < state.currentDistance ? 28.0 : 5.5;
     state.currentDistance = expSpring(state.currentDistance, clearDist, distSpringK, safeDt);
@@ -370,7 +370,13 @@ export function createCameraRig({
     const posAlpha = 1 - Math.exp(-POS_SPRING_K * safeDt);
     const lookAlpha = 1 - Math.exp(-LOOK_SPRING_K * safeDt);
     state.currentPos.lerp(_tpDesiredPos, posAlpha);
-    state.currentLook.lerp(_pivot, lookAlpha);
+    const velocity = locoState?.vel;
+    _lookAhead.set(
+      _pivot.x + clamp((velocity?.x || 0) * 0.09, -0.6, 0.6),
+      _pivot.y,
+      _pivot.z + clamp((velocity?.z || 0) * 0.09, -0.6, 0.6)
+    );
+    state.currentLook.lerp(_lookAhead, lookAlpha);
 
     const postGroundY = terrain.height(state.currentPos.x, state.currentPos.z) + SPHERE_RADIUS;
     if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
@@ -378,7 +384,7 @@ export function createCameraRig({
     const clearance = state.currentPos.y - terrain.height(state.currentPos.x, state.currentPos.z);
     if (clearance < state.minClearanceObserved) state.minClearanceObserved = clearance;
 
-    computeFpTargets(playerPos, locoState);
+    computeFpTargets(playerPos);
     setBodyShadowOnly(b > 0.72);
     fpLimbs.setOpacity(b);
     fpLimbs.animateSwing(safeDt, spd);
@@ -389,20 +395,17 @@ export function createCameraRig({
     camera.lookAt(_blendLook);
   }
 
-  /**
-   * Vehicle chase cam on the same single camera object (§7.3):
-   * - distance = base + speed * 0.35 (clamped)
-   * - yaw lag 1 - exp(-4 * dt) so vehicle leads through corners
-   * - pitch follows terrain slope at 40%, roll follows 30% of body roll.
-   */
+  /** Vehicle chase and cockpit camera (§7.3). */
   function updateVehicle(dt, vehicle, lookDelta = { x: 0, y: 0 }) {
     const safeDt = clamp(dt, 0.0005, 0.05);
     const vPos = vehicle.root.position;
     const vState = vehicle.state;
     const spd = Math.abs(vState.speed);
+    const cockpit = state.mode === 'FP';
+    state.roll = expSpring(state.roll, vState.bodyRoll * (cockpit ? 0.45 : 0.30), 7.5, safeDt);
 
-    // First-Person Cockpit View (V key inside Danfo, Keke, Chopper, or Boat!)
-    if (state.mode === 'FP') {
+    if (cockpit) {
+      mountedFirstPerson = true;
       setBodyShadowOnly(true);
       fpLimbs.setOpacity(0);
       const vYaw = vehicle.root.rotation.y;
@@ -420,11 +423,10 @@ export function createCameraRig({
         camera.position.z + fz * 30
       );
       camera.lookAt(state.currentLook);
-      camera.rotateZ((vState.bodyRoll || 0) * 0.45);
+      camera.rotateZ(state.roll);
       return;
     }
 
-    // Ensure third-person full body visibility when switching to vehicle chase cam
     setBodyShadowOnly(false);
     fpLimbs.setOpacity(0);
 
@@ -467,23 +469,30 @@ export function createCameraRig({
     const floorY = terrain.height(_tpDesiredPos.x, _tpDesiredPos.z) + SPHERE_RADIUS + 0.15;
     if (_tpDesiredPos.y < floorY) _tpDesiredPos.y = floorY;
 
-    state.currentPos.lerp(_tpDesiredPos, 1 - Math.exp(-9.0 * safeDt));
-    state.currentLook.lerp(_pivot, 1 - Math.exp(-14.0 * safeDt));
+    const lead = clamp(vState.speed * 0.13, -1.3, 2.8);
+    _lookAhead.set(
+      _pivot.x + Math.sin(vehicle.root.rotation.y) * lead,
+      _pivot.y,
+      _pivot.z + Math.cos(vehicle.root.rotation.y) * lead
+    );
+    updateChasePose(safeDt, POS_SPRING_K, LOOK_SPRING_K);
 
     const postGroundY = terrain.height(state.currentPos.x, state.currentPos.z) + SPHERE_RADIUS;
     if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
 
     camera.position.copy(state.currentPos);
     camera.lookAt(state.currentLook);
-    // Roll follows 30% of body roll on corners (§7.3)
-    camera.rotateZ(vState.bodyRoll * 0.30);
+    camera.rotateZ(state.roll);
   }
 
-  /**
-   * Aerial chase camera for Sky-Drop Freefall, Wingsuit swooping & Parachute glide.
-   * Runs on the same single camera object; pulls back & widens FOV with airspeed and
-   * banks at 28% of wingsuit roll.
-   */
+  function updateChasePose(dt, posK, lookK) {
+    // Re-anchor when leaving a cockpit or helmet after travelling.
+    state.currentPos.lerp(_tpDesiredPos, mountedFirstPerson ? 1 : 1 - Math.exp(-posK * dt));
+    state.currentLook.lerp(_lookAhead, mountedFirstPerson ? 1 : 1 - Math.exp(-lookK * dt));
+    mountedFirstPerson = false;
+  }
+
+  /** Aerial chase and helmet camera. */
   function updateAerial(dt, playerPos, aerialState, lookDelta = { x: 0, y: 0 }) {
     const safeDt = clamp(dt, 0.0005, 0.05);
     setBodyShadowOnly(false);
@@ -494,12 +503,21 @@ export function createCameraRig({
     // instead of hard-cutting into it.
     if (state.intro > 0) state.intro = Math.max(0, state.intro - safeDt / ORBITAL_INTRO_DURATION);
     const slow = 1 - state.intro * 0.78;
+    const mode = aerialState.mode;
+    const helmet = state.mode === 'FP' && (mode === 'FLIGHT' || mode === 'WINGSUIT');
+    state.flightAimPitch = mode === 'FLIGHT'
+      ? clamp(state.flightAimPitch + (lookDelta.y || 0) * 0.0035, -0.55, 0.55)
+      : 0;
+    state.roll = expSpring(state.roll, aerialState.bank * (helmet ? 0.42 : 0.28), 8.0, safeDt);
 
     const targetYaw = aerialState.yaw + Math.PI;
     let diff = targetYaw - state.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    if (Math.abs(lookDelta.x || 0) > 0.5) {
+    if (helmet) {
+      aerialState.yaw -= (lookDelta.x || 0) * 0.0042;
+      state.yaw = aerialState.yaw + Math.PI;
+    } else if (Math.abs(lookDelta.x || 0) > 0.5) {
       state.yaw -= lookDelta.x * 0.0045;
       if (aerialState.mode === 'FLIGHT') {
         aerialState.yaw = state.yaw + Math.PI;
@@ -508,14 +526,10 @@ export function createCameraRig({
       state.yaw += diff * (1 - Math.exp(-4.5 * slow * safeDt));
     }
 
-    // First-Person Flight Helmet View (V key in Flight / Wingsuit!)
-    if (state.mode === 'FP' && (aerialState.mode === 'FLIGHT' || aerialState.mode === 'WINGSUIT')) {
+    if (helmet) {
+      mountedFirstPerson = true;
       setBodyShadowOnly(true);
       fpLimbs.setOpacity(0);
-      if (Math.abs(lookDelta.x || 0) > 0.3) {
-        aerialState.yaw -= lookDelta.x * 0.0042;
-      }
-      state.yaw = aerialState.yaw + Math.PI;
       const fYaw = aerialState.yaw;
       const fx = Math.sin(fYaw);
       const fz = Math.cos(fYaw);
@@ -530,16 +544,15 @@ export function createCameraRig({
         camera.position.z + fz * 40
       );
       camera.lookAt(state.currentLook);
-      camera.rotateZ((aerialState.bank || 0) * 0.42);
+      camera.rotateZ(state.roll);
       return;
     }
 
-    const mode = aerialState.mode;
     const spdFrac = clamp((aerialState.airspeed - 12) / 48, 0, 1);
     const wantPitch = mode === 'FREEFALL'
       ? 0.56
       : mode === 'FLIGHT'
-        ? clamp(state.pitch + (lookDelta.y || 0) * 0.0035, -0.55, 0.55)
+        ? clamp(0.14 + state.flightAimPitch - aerialState.pitch * 0.25, -0.55, 0.55)
         : mode === 'CHUTE' ? 0.18 : 0.16;
     const wantDist = mode === 'CHUTE'
       ? 9.6
@@ -552,9 +565,7 @@ export function createCameraRig({
         ? (aerialState.boosting ? 79 : 63 + spdFrac * 11)
         : 66 + spdFrac * 12;
 
-    state.pitch = mode === 'FLIGHT' && Math.abs(lookDelta.y || 0) > 0.2
-      ? wantPitch
-      : expSpring(state.pitch, mode === 'FLIGHT' ? 0.14 - aerialState.pitch * 0.35 : wantPitch, 4.5 * slow, safeDt);
+    state.pitch = expSpring(state.pitch, wantPitch, 4.5 * slow, safeDt);
     state.currentDistance = expSpring(state.currentDistance, wantDist, 5.0 * slow, safeDt);
     camera.fov = expSpring(camera.fov, wantFov, 5.5 * slow, safeDt);
     camera.near = 0.1;
@@ -575,8 +586,13 @@ export function createCameraRig({
 
     const posK = (mode === 'FLIGHT' ? 26.0 : 10.0) * slow;
     const lookK = (mode === 'FLIGHT' ? 30.0 : 14.0) * slow;
-    state.currentPos.lerp(_tpDesiredPos, 1 - Math.exp(-posK * safeDt));
-    state.currentLook.lerp(_pivot, 1 - Math.exp(-lookK * safeDt));
+    const lead = mode === 'CHUTE' ? 0.035 : 0.055;
+    _lookAhead.set(
+      _pivot.x + clamp(aerialState.vx * lead, -2.4, 2.4),
+      _pivot.y + clamp(aerialState.vy * lead * 0.5, -0.9, 0.7),
+      _pivot.z + clamp(aerialState.vz * lead, -2.4, 2.4)
+    );
+    updateChasePose(safeDt, posK, lookK);
 
     const postGroundY = terrain.height(state.currentPos.x, state.currentPos.z) + SPHERE_RADIUS;
     if (state.currentPos.y < postGroundY) state.currentPos.y = postGroundY;
@@ -584,7 +600,7 @@ export function createCameraRig({
     camera.position.copy(state.currentPos);
     camera.lookAt(state.currentLook);
     // The extra roll unwinds as intro decays, so the swoop settles level without synthetic shake.
-    camera.rotateZ(aerialState.bank * 0.28 + state.intro * 0.38);
+    camera.rotateZ(state.roll + state.intro * 0.38);
   }
 
   /** Free-orbit Photo Mode camera around the frozen character (drag mouse to orbit, W/S to dolly). */
@@ -606,6 +622,7 @@ export function createCameraRig({
 
   /** Drops the camera high on the orbital axis and hands the pose to updateAerial to swoop down from. */
   function snapOrbitalIntro(playerPos, aerialState) {
+    mountedFirstPerson = false;
     setBodyShadowOnly(false);
     fpLimbs.setOpacity(0);
     state.yaw = aerialState.yaw + Math.PI + ORBITAL_YAW_SWEEP;
@@ -615,6 +632,8 @@ export function createCameraRig({
       Math.max(ORBITAL_BASE_DISTANCE, (ORBITAL_ALTITUDE - (playerPos.y + 1.0)) / Math.sin(ORBITAL_PITCH))
     );
     state.intro = 1;
+    state.flightAimPitch = 0;
+    state.roll = 0;
     camera.fov = ORBITAL_FOV;
     camera.near = 0.1;
     camera.updateProjectionMatrix();
@@ -634,9 +653,13 @@ export function createCameraRig({
 
   /** Instantly snaps the aerial chase camera behind the player at Sky-Drop spawn (no ground-to-sky lerp lag). */
   function snapAerialImmediate(playerPos, aerialState) {
+    mountedFirstPerson = false;
     setBodyShadowOnly(false);
     fpLimbs.setOpacity(0);
     const mode = aerialState.mode;
+    state.intro = 0;
+    state.flightAimPitch = 0;
+    state.roll = aerialState.bank * 0.28;
     state.yaw = aerialState.yaw + Math.PI;
     state.pitch = mode === 'FREEFALL' ? 0.56 : mode === 'CHUTE' ? 0.22 : 0.20;
     state.currentDistance = mode === 'CHUTE' ? 9.6 : mode === 'FREEFALL' ? 8.2 : 7.6;
@@ -655,7 +678,7 @@ export function createCameraRig({
     state.currentLook.copy(_pivot);
     camera.position.copy(state.currentPos);
     camera.lookAt(state.currentLook);
-    camera.rotateZ(aerialState.bank * 0.28);
+    camera.rotateZ(state.roll);
   }
 
   return {

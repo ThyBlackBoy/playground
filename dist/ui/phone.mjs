@@ -95,10 +95,8 @@ export function createNaijaPhone(deps) {
       const s = radio.nextSong();
       onToast?.(`Naija FM Live: ${s.title}`);
       if (state.open && state.activeApp === 'radio') renderBody();
-    } else if (e.code === 'KeyO') {
-      onEnsureCharacterVisible?.();
-      wardrobe.cycleOutfit();
-      if (state.open && state.activeApp === 'outfits') renderBody();
+    } else if (e.code === 'KeyO' && state.open && state.activeApp === 'outfits') {
+      renderBody();
     }
   });
 

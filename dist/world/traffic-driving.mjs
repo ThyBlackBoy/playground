@@ -1,0 +1,94 @@
+import { _actors, _gridState, _staticAabbBuckets, INV_CELL, packCellKey } from './spatial-grid.mjs';
+import { nextRoadEdge, sampleTrafficLane } from './road-network.mjs';
+
+const lanePoint = { x: 0, y: 0, z: 0 };
+const aheadPoint = { x: 0, y: 0, z: 0 };
+const MIN_GAP = 0.8;
+
+export function setTrafficRoute(car, edge, distance) {
+  car.edge = edge;
+  car.previous = null;
+  car.next = nextRoadEdge(edge, car.turnSeed);
+  car.distance = distance;
+  car.root.rotation.y = edge.yaw;
+  sampleTrafficLane(edge, distance, null, car.next, car.root.position);
+}
+
+export function trafficLaneOverlapsBuilding(x, y, z, margin, ignoreStreetFurniture = false) {
+  const gx = Math.floor(x * INV_CELL), gz = Math.floor(z * INV_CELL);
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const boxes = _staticAabbBuckets.get(packCellKey(gx + dx, gz + dz));
+      if (!boxes) continue;
+      for (const b of boxes) {
+        if (ignoreStreetFurniture && b.isStreetFurniture) continue;
+        if (y + 0.7 > b.maxY || (b.minY != null && y + 1 < b.minY)) continue;
+        if (x + margin > b.minX && x - margin < b.maxX && z + margin > b.minZ && z - margin < b.maxZ) return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function stepTrafficCar(car, dt, wetness, horn) {
+  const edge = car.edge;
+  const pos = car.root.position;
+  const remaining = Math.max(0, edge.len - car.distance);
+  const brake = 5.2 - wetness * 1.6;
+  const yaw = car.root.rotation.y;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const approach = car.collisionHalfL + 2.8 + car.speed * 1.1;
+  let free = car.next ? Infinity : remaining;
+  let humanInWay = false;
+
+  for (let i = 0; i < _gridState.actorCount; i++) {
+    const actor = _actors[i];
+    if (actor.ref === car || Math.abs(pos.y - actor.y) > 2.05) continue;
+    const dx = actor.x - pos.x, dz = actor.z - pos.z;
+    const front = dx * fx + dz * fz;
+    if (front < -0.25 || front > approach + 3) continue;
+    const side = Math.abs(dx * fz - dz * fx);
+    const sideSize = actor.kind === 1 ? 0.85 : actor.r + 0.45;
+    if (side > car.collisionHalfW + sideSize) continue;
+    const actorFront = actor.kind === 1 ? actor.halfL : actor.r;
+    free = Math.min(free, front - car.collisionHalfL - actorFront - MIN_GAP);
+    if (actor.kind === 0 || actor.kind === 2) {
+      if (front < car.collisionHalfL + 8) humanInWay = true;
+    }
+  }
+
+  const far = Math.min(remaining, car.collisionHalfL + Math.max(1.6, car.speed * 0.55));
+  sampleTrafficLane(edge, car.distance + far, car.previous, car.next, aheadPoint);
+  if (trafficLaneOverlapsBuilding(aheadPoint.x, aheadPoint.y, aheadPoint.z, car.collisionHalfW * 0.8)) {
+    free = Math.min(free, Math.max(0, far - car.collisionHalfL - MIN_GAP));
+  }
+
+  const next = car.next;
+  const turn = next ? Math.max(0, 1 - (edge.ux * next.ux + edge.uz * next.uz)) : 0;
+  const cornerSpeed = turn > 0.14 ? Math.sqrt(12 + 2 * brake * remaining) : Infinity;
+  const stopSpeed = Math.sqrt(2 * brake * Math.max(0, free));
+  const want = Math.min(car.cruise, edge.speed * (1 - wetness * 0.24), cornerSpeed, stopSpeed);
+  car.speed += Math.max(-brake * dt, Math.min(2.6 * dt, want - car.speed));
+  car.hornCooldown -= dt;
+  if (humanInWay && free < 6 && car.hornCooldown <= 0) {
+    horn?.(pos, car.index);
+    car.hornCooldown = 3.8 + car.turnSeed * 1.8;
+  }
+
+  car.distance += Math.min(car.speed * dt, Math.max(0, free));
+  while (car.distance >= car.edge.len && car.next) {
+    car.previous = car.edge;
+    car.edge = car.next;
+    car.distance -= car.previous.len;
+    car.turnSeed = (car.turnSeed + 0.414) % 1;
+    car.next = nextRoadEdge(car.edge, car.turnSeed);
+  }
+  car.distance = Math.min(car.distance, car.edge.len);
+
+  sampleTrafficLane(car.edge, car.distance, car.previous, car.next, lanePoint);
+  pos.x = lanePoint.x;
+  pos.y = lanePoint.y;
+  pos.z = lanePoint.z;
+  const turnDelta = Math.atan2(Math.sin(car.edge.yaw - yaw), Math.cos(car.edge.yaw - yaw));
+  car.root.rotation.y += turnDelta * (1 - Math.exp(-8 * dt));
+}

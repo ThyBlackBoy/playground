@@ -209,6 +209,13 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   let roadCount = 0;
   if (rLayer && rLayer.features.length > 0) {
     const ext = rLayer.extent || 4096;
+    const surfaceNodes = new Set();
+    for (const feature of rLayer.features) {
+      if (feature.props.brunnel || ['rail', 'ferry', 'transit', 'path'].includes(feature.props.class)) continue;
+      for (const line of feature.paths) {
+        for (let i = 0; i < line.length; i += 2) surfaceNodes.add(`${line[i]},${line[i + 1]}`);
+      }
+    }
     for (const f of rLayer.features) {
       const cls = f.props.class || 'minor';
       if (cls === 'ferry' || cls === 'rail' || cls === 'transit') continue;
@@ -216,6 +223,9 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       const rw = ROAD_WIDTH[cls] || 6.0;
       const isBridge = f.props.brunnel === 'bridge';
       const isExpressway = cls === 'motorway' || cls === 'trunk';
+      const oneWayTag = f.props.oneway;
+      const oneway = Number(oneWayTag) === -1 ? -1 : oneWayTag === 'yes' || Number(oneWayTag) === 1 ? 1 : 0;
+      const drivable = cls !== 'path' && cls !== 'track' && cls !== 'pedestrian';
       const lift = isBridge
         ? 5.6
         : cls === 'motorway' ? 0.58
@@ -226,29 +236,52 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         : cls === 'minor' ? 0.38 : 0.34;
 
       for (const line of f.paths) {
-        for (let i = 0; i < line.length - 2 && roadCount < limits.maxRoads; i += 2) {
-          const rawP1 = tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin);
-          const rawP2 = tileCoordToLocal(line[i + 2], line[i + 3], ext, bounds, origin);
+        const points = [];
+        for (let i = 0; i < line.length; i += 2) points.push(tileCoordToLocal(line[i], line[i + 1], ext, bounds, origin));
+        let totalLength = 0;
+        const startRamp = isBridge && surfaceNodes.has(`${line[0]},${line[1]}`);
+        const endRamp = isBridge && surfaceNodes.has(`${line.at(-2)},${line.at(-1)}`);
+        if (endRamp) {
+          for (let i = 1; i < points.length; i++) {
+            totalLength += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+          }
+        }
+        const rampLength = startRamp && endRamp ? Math.min(32, Math.max(8, totalLength / 2)) : 32;
+        const deckLift = (along) => {
+          if (!startRamp && !endRamp) return lift;
+          const approach = Math.min(startRamp ? along : Infinity, endRamp ? totalLength - along : Infinity);
+          return 0.48 + (lift - 0.48) * THREE.MathUtils.smoothstep(approach, 0, rampLength);
+        };
+        let distanceAlong = 0;
+        for (let i = 0; i < line.length - 2; i += 2) {
+          const rawP1 = points[i / 2];
+          const rawP2 = points[i / 2 + 1];
           const segDist = Math.hypot(rawP2.x - rawP1.x, rawP2.z - rawP1.z);
+          const startDistance = distanceAlong;
+          distanceAlong += segDist;
           if (segDist < 1.2) continue;
 
           const steps = segDist > 22 ? Math.min(6, Math.ceil(segDist / 22)) : 1;
-          for (let s = 0; s < steps && roadCount < limits.maxRoads; s++) {
+          for (let s = 0; s < steps; s++) {
             const t0 = s / steps;
             const t1 = (s + 1) / steps;
             const p1 = s === 0 ? rawP1 : { x: rawP1.x + (rawP2.x - rawP1.x) * t0, z: rawP1.z + (rawP2.z - rawP1.z) * t0 };
             const p2 = s === steps - 1 ? rawP2 : { x: rawP1.x + (rawP2.x - rawP1.x) * t1, z: rawP1.z + (rawP2.z - rawP1.z) * t1 };
-            const y1 = elevation.height(p1.x, p1.z) + lift;
-            const y2 = elevation.height(p2.x, p2.z) + lift;
+            const y1 = elevation.height(p1.x, p1.z) + deckLift(startDistance + t0 * segDist);
+            const y2 = elevation.height(p2.x, p2.z) + deckLift(startDistance + t1 * segDist);
             const mx = (p1.x + p2.x) * 0.5;
             const mz = (p1.z + p2.z) * 0.5;
             const my = (y1 + y2) * 0.5;
 
-            if (appendConnectedRoadSegment({ p1, p2, rw, y1, y2, my, isBridge, isExpressway, roadCount, roadGeos, junctionSet })) {
+            const surfaceOnly = roadCount >= limits.maxRoads && !isBridge;
+            if (appendConnectedRoadSegment({ p1, p2, rw, y1, y2, my, isBridge, isExpressway,
+              surfaceOnly, roadCount, roadGeos, junctionSet })) {
               roadCount++;
-              roadSegments.push({ x1: p1.x, z1: p1.z, x2: p2.x, z2: p2.z, rw, y1: y1 + 0.03, y2: y2 + 0.03, isBridge });
-              if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
-                roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
+              roadSegments.push({ x1: p1.x, z1: p1.z, x2: p2.x, z2: p2.z, rw, y1: y1 + 0.03, y2: y2 + 0.03,
+                isBridge, oneway, drivable, connectCrossings: !isExpressway && !f.props.brunnel,
+                speed: isExpressway ? 16 : rw < 7 ? 7 : 11 });
+              if (roadSpots.length < 40 && drivable) {
+                roadSpots.push({ x: mx, y: my + 0.1, z: mz, rw, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
               }
             }
           }
@@ -334,7 +367,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   // 5. Park/Landcover-Weighted Wind-Animated Nigerian Trees (skipped at LOD2)
   appendTileVegetation({
     tx, ty, layers, bounds, origin, elevation, biome, lagosDist,
-    tileColliders, tileCoordToLocal, trunkMat, canopyMat, maxTrees: limits.maxTrees, tileGroup
+    tileColliders, roadSegments, waterBoxes, tileCoordToLocal, trunkMat, canopyMat, maxTrees: limits.maxTrees, tileGroup
   });
 
   return { tileGroup, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };

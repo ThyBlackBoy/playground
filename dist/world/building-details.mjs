@@ -6,6 +6,7 @@
 // Merged directly into each tile's existing wallGeos / roofGeos (0 extra draw calls, 0 new materials).
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash3, mulberry32 } from './terrain.mjs';
 import { latLngToLocal } from './geo.mjs';
 
@@ -93,10 +94,62 @@ export function appendBuildingRoofDetails({
   return false;
 }
 
+function makeCanopyGeometry(palm) {
+  if (!palm) {
+    const shapes = [];
+    for (const [x, y, z, size] of [[0, 3.8, 0, 1.60], [-1.0, 3.3, 0.7, 1.20],
+      [1.15, 3.52, -0.32, 1.32], [0.3, 3.62, 1.10, 1.18], [-0.62, 3.29, -1.10, 1.19]]) {
+      const crown = new THREE.IcosahedronGeometry(size, 1);
+      crown.scale(1.13, 0.73, 0.96);
+      crown.translate(x, y, z);
+      shapes.push(crown);
+    }
+    const merged = mergeGeometries(shapes);
+    for (const shape of shapes) shape.dispose();
+    return merged;
+  }
+  const positions = [], uvs = [], indices = [];
+  for (let frond = 0; frond < 9; frond++) {
+    const a = frond * 2.39996;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const start = positions.length / 3;
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      const length = t * (2.6 + (frond % 3) * 0.24);
+      const width = Math.sin(Math.PI * t) * 0.38 + 0.012;
+      const y = 6.34 + Math.sin(Math.PI * t) * (0.48 + (frond % 4) * 0.18) - t * t * 0.98;
+      for (const side of [-1, 0, 1]) {
+        positions.push(dx * length - dz * width * side, y - Math.abs(side) * width * 0.34, dz * length + dx * width * side);
+        uvs.push(t, (side + 1) * 0.5);
+      }
+      if (k < 6) {
+        const i = start + k * 3;
+        indices.push(i, i + 1, i + 3, i + 1, i + 4, i + 3,
+          i + 1, i + 2, i + 4, i + 2, i + 5, i + 4);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const back = geo.clone();
+  for (let i = 0; i < indices.length; i += 3) {
+    back.index.array[i + 1] = indices[i + 2];
+    back.index.array[i + 2] = indices[i + 1];
+  }
+  back.computeVertexNormals();
+  const canopy = mergeGeometries([geo, back]);
+  geo.dispose();
+  back.dispose();
+  return canopy;
+}
+
 /** Builds park/landcover-weighted instanced trees & coconut palms for a live tile (2 draw calls). */
 export function appendTileVegetation({
   tx, ty, layers, bounds, origin, elevation, biome, lagosDist,
-  tileColliders, tileCoordToLocal, trunkMat, canopyMat, maxTrees, tileGroup
+  tileColliders, roadSegments, waterBoxes, tileCoordToLocal, trunkMat, canopyMat, maxTrees, tileGroup
 }) {
   if (maxTrees <= 0) return;
   const rng = mulberry32(hash3(20261121, tx, ty));
@@ -105,16 +158,7 @@ export function appendTileVegetation({
     ? new THREE.CylinderGeometry(0.14, 0.26, 6.4, 6)
     : new THREE.CylinderGeometry(0.22, 0.34, 2.9, 6);
   trunkGeo.translate(0, isPalm ? 3.2 : 1.45, 0);
-  const canopyGeo = isPalm
-    ? new THREE.ConeGeometry(2.65, 1.35, 7)
-    : new THREE.IcosahedronGeometry(2.15, 1);
-  if (isPalm) {
-    canopyGeo.rotateX(Math.PI);
-    canopyGeo.translate(0, 6.3, 0);
-  } else {
-    canopyGeo.scale(1.25, 0.72, 1.25);
-    canopyGeo.translate(0, 3.4, 0);
-  }
+  const canopyGeo = makeCanopyGeometry(isPalm);
 
   const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, maxTrees);
   const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, maxTrees);
@@ -162,6 +206,17 @@ export function appendTileVegetation({
       }
     }
     if (hit) continue;
+    if (waterBoxes.some((box) => wx > box.minX && wx < box.maxX && wz > box.minZ && wz < box.maxZ)) continue;
+    for (const road of roadSegments) {
+      const dx = road.x2 - road.x1, dz = road.z2 - road.z1;
+      const t = THREE.MathUtils.clamp(((wx - road.x1) * dx + (wz - road.z1) * dz) / (dx * dx + dz * dz), 0, 1);
+      const clearance = road.rw * 0.5 + (isPalm ? 1 : 1.7);
+      if ((wx - road.x1 - dx * t) ** 2 + (wz - road.z1 - dz * t) ** 2 < clearance ** 2) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) continue;
     const wy = elevation.height(wx, wz);
     if (wy < -1.5) continue;
     _dummy.position.set(wx, wy, wz);
@@ -171,6 +226,9 @@ export function appendTileVegetation({
     trunkInst.setMatrixAt(tCount, _dummy.matrix);
     canopyInst.setMatrixAt(tCount, _dummy.matrix);
     canopyInst.setColorAt(tCount, _tCol);
+    const radius = _dummy.scale.x * (isPalm ? 0.26 : 0.34);
+    tileColliders.push({ minX: wx - radius, maxX: wx + radius, minZ: wz - radius, maxZ: wz + radius,
+      minY: wy, maxY: wy + _dummy.scale.y * (isPalm ? 6.4 : 2.9) });
     tCount++;
   }
   trunkInst.count = tCount;

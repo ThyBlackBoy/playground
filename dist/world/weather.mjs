@@ -45,13 +45,13 @@ export function createWeatherSystem({ scene }) {
 
   let clock = 0;
 
-  function update(dt, focusPos, timeState) {
+  function update(dt, focusPos, timeState, localRain = 0) {
     const w = timeState?.seasonWeights;
     if (!w || !focusPos) {
       inst.visible = false;
       return;
     }
-    const rainW = w.rainy || 0;
+    const rainW = Math.max(w.rainy || 0, localRain);
     const snowW = w.snow || 0;
     const dustW = w.harmattan || 0;
     const activeW = Math.max(rainW, snowW, dustW);

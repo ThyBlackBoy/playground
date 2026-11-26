@@ -30,9 +30,10 @@ const _extTmp = { halfW: 0.95, halfL: 2.15 };
 const _clampOut = { x: 0, z: 0 };
 const _queryAabbSeen = new Set();
 const _nearAabbList = [];
+const EMPTY_COLLIDERS = [];
 
 function gatherNearbyAabbs(x, z, fallbackColliders) {
-  if (!_gridState.staticReady || _staticAabbBuckets.size === 0) return fallbackColliders;
+  if (!_gridState.staticReady || _staticAabbBuckets.size === 0) return fallbackColliders || EMPTY_COLLIDERS;
   _queryAabbSeen.clear();
   _nearAabbList.length = 0;
   const cx = Math.floor(x * INV_CELL);

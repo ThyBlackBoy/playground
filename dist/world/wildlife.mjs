@@ -12,13 +12,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 import { pickLodTier, waitForIdleGameplay } from './glb-assets.mjs';
-import { resolveAnimalSolidAndGround } from './spatial-grid.mjs';
+import { resolveAnimalSolidAndGround, sampleRoadSurfaceY } from './spatial-grid.mjs';
 
 const ANIMAL_LOD_BASE = new URL('../assets/models/kits/lod/', import.meta.url).href;
 const _gltfLoader = new GLTFLoader();
 
 const FLOWER_COUNT = 84;
-const ANTELOPE_COUNT = 10;
 const BUTTERFLY_COUNT = 26;
 const EAGLE_COUNT = 12;
 
@@ -27,55 +26,6 @@ const _col = new THREE.Color();
 
 const FLOWER_COLORS = [0xff4d6d, 0xf2b705, 0xff7b29, 0xd946ef, 0xfef08a, 0xfb7185];
 const BUTTERFLY_COLORS = [0xfacc15, 0x38bdf8, 0xfb923c, 0xf472b6, 0xa3e635];
-
-function paintGeo(geo, hex) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  if (g.attributes.uv) g.deleteAttribute('uv');
-  const c = new THREE.Color(hex);
-  const n = g.attributes.position.count;
-  const arr = new Float32Array(n * 3);
-  for (let i = 0; i < n * 3; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return g;
-}
-
-/** Graceful Nigerian savanna gazelle / antelope silhouette (1 vertex-colored geometry). */
-function buildAntelopeGeo() {
-  const parts = [];
-  const TAN = 0xc99252;
-  const BELLY = 0xefe3c8;
-  const HORN = 0x26201c;
-
-  const torso = new THREE.BoxGeometry(0.42, 0.44, 1.12);
-  torso.translate(0, 0.86, 0);
-  parts.push(paintGeo(torso, TAN));
-
-  const belly = new THREE.BoxGeometry(0.38, 0.16, 0.96);
-  belly.translate(0, 0.62, 0);
-  parts.push(paintGeo(belly, BELLY));
-
-  const neck = new THREE.CylinderGeometry(0.11, 0.14, 0.48, 6);
-  neck.rotateX(0.35);
-  neck.translate(0, 1.18, 0.56);
-  parts.push(paintGeo(neck, TAN));
-
-  const head = new THREE.BoxGeometry(0.20, 0.22, 0.36);
-  head.translate(0, 1.38, 0.72);
-  parts.push(paintGeo(head, TAN));
-
-  for (const hx of [-0.06, 0.06]) {
-    const horn = new THREE.CylinderGeometry(0.015, 0.028, 0.34, 5);
-    horn.rotateX(-0.32);
-    horn.translate(hx, 1.62, 0.62);
-    parts.push(paintGeo(horn, HORN));
-  }
-  for (const [lx, lz] of [[-0.14, 0.40], [0.14, 0.40], [-0.14, -0.40], [0.14, -0.40]]) {
-    const leg = new THREE.CylinderGeometry(0.042, 0.032, 0.72, 6);
-    leg.translate(lx, 0.36, lz);
-    parts.push(paintGeo(leg, TAN));
-  }
-  return mergeGeometries(parts, false);
-}
 
 /** Tropical flower cluster geometry (blossom petals tinted per-instance). */
 function buildFlowerGeo() {
@@ -122,11 +72,6 @@ export function createWildlifeAndNature({ scene, terrain }) {
   const flowerInst = new THREE.InstancedMesh(flowerGeo, colorInstMat, FLOWER_COUNT);
   flowerInst.frustumCulled = false;
 
-  const antGeo = buildAntelopeGeo();
-  const antInst = new THREE.InstancedMesh(antGeo, animalMat, ANTELOPE_COUNT);
-  antInst.castShadow = true;
-  antInst.frustumCulled = false;
-
   const bflyGeo = buildWingGeo(0.20, 0.14);
   const bflyInst = new THREE.InstancedMesh(bflyGeo, colorInstMat, BUTTERFLY_COUNT);
   bflyInst.frustumCulled = false;
@@ -135,10 +80,9 @@ export function createWildlifeAndNature({ scene, terrain }) {
   const eagleInst = new THREE.InstancedMesh(eagleGeo, eagleMat, EAGLE_COUNT);
   eagleInst.frustumCulled = false;
 
-  group.add(flowerInst, antInst, bflyInst, eagleInst);
+  group.add(flowerInst, bflyInst, eagleInst);
 
   const flowers = [];
-  const antelopes = [];
   const butterflies = [];
   const eagles = [];
   const streetAnimals = [];
@@ -153,13 +97,14 @@ export function createWildlifeAndNature({ scene, terrain }) {
     { id: 'goat', count: 3, radius: 0.42, walkSpd: 1.5, scatterSpd: 4.8 },
     { id: 'cow', count: 2, radius: 0.72, walkSpd: 1.1, scatterSpd: 3.4 },
     { id: 'dog', count: 2, radius: 0.36, walkSpd: 2.1, scatterSpd: 6.2 },
-    { id: 'chicken', count: 3, radius: 0.24, walkSpd: 1.3, scatterSpd: 4.2 }
+    { id: 'chicken', count: 3, radius: 0.24, walkSpd: 1.3, scatterSpd: 4.2 },
+    { id: 'kob', count: 4, radius: 0.53, walkSpd: 1.7, scatterSpd: 6.6 }
   ];
   for (let s = 0; s < STREET_SPECIES.length; s++) {
     const spec = STREET_SPECIES[s];
     for (let k = 0; k < spec.count; k++) {
       const idx = streetAnimals.length;
-      const ang = (idx / 10) * Math.PI * 2 + 0.35;
+      const ang = idx * 2.39996 + 0.35;
       const rad = 11 + (idx % 4) * 7.5;
       const x = Math.cos(ang) * rad;
       const z = Math.sin(ang) * rad;
@@ -175,6 +120,9 @@ export function createWildlifeAndNature({ scene, terrain }) {
         moving: idx % 2 === 0,
         wanderTimer: 1.5 + idx * 0.7,
         scatterTimer: 0,
+        targetYaw: ang + Math.PI * 0.5,
+        speed: 0,
+        walkWeight: 0,
         lodTier: 0,
         holder: null,
         lodMeshes: [null, null, null],
@@ -197,7 +145,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
       if (animalsDisposed || !lodGltfs[0]) continue;
       const clips = lodGltfs[0].animations || [];
       const idleClip = clips.find((c) => /Idle/i.test(c.name)) || clips[0] || null;
-      const walkClip = clips.find((c) => /Walk/i.test(c.name)) || clips[1] || idleClip;
+      const walkClip = clips.find((c) => /Walk/i.test(c.name) && c !== idleClip) || null;
 
       for (let i = 0; i < streetAnimals.length; i++) {
         const sa = streetAnimals[i];
@@ -210,10 +158,10 @@ export function createWildlifeAndNature({ scene, terrain }) {
         for (let t = 0; t < 3; t++) {
           const g = lodGltfs[t] || lodGltfs[0];
           if (!g?.scene) continue;
-          const inst = t === 0 ? cloneSkeleton(g.scene) : g.scene.clone(true);
+          const inst = cloneSkeleton(g.scene);
           inst.traverse((o) => {
             if (o.isMesh || o.isSkinnedMesh) {
-              o.material = animalMat;
+              if (o.geometry.hasAttribute('color')) o.material = animalMat;
               o.castShadow = t === 0;
               o.receiveShadow = true;
               o.frustumCulled = false;
@@ -233,7 +181,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
           if (walkClip) {
             sa.walkAct = mixer.clipAction(walkClip);
             sa.walkAct.play();
-            sa.walkAct.enabled = sa.moving;
+            sa.walkAct.setEffectiveWeight(0);
           }
         }
         sa.holder = holder;
@@ -247,10 +195,6 @@ export function createWildlifeAndNature({ scene, terrain }) {
     flowers.push({ ox: 0, oy: 0, oz: 0, s: 0.8 + (i % 5) * 0.18, phase: i * 0.7 });
   }
   if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
-
-  for (let i = 0; i < ANTELOPE_COUNT; i++) {
-    antelopes.push({ cx: 0, cz: 0, rad: 14 + (i % 4) * 9, ang: i * 0.65, spd: (i % 2 === 0 ? 1 : -1) * (0.09 + (i % 3) * 0.04) });
-  }
 
   for (let i = 0; i < BUTTERFLY_COUNT; i++) {
     bflyInst.setColorAt(i, _col.setHex(BUTTERFLY_COLORS[i % BUTTERFLY_COLORS.length]));
@@ -275,17 +219,16 @@ export function createWildlifeAndNature({ scene, terrain }) {
     seedTargetZ = cz;
     seedCursor = 0;
     seedPending = true;
-    for (let i = 0; i < ANTELOPE_COUNT; i++) {
-      const a = (i / ANTELOPE_COUNT) * Math.PI * 2;
-      antelopes[i].cx = cx + Math.cos(a) * 42;
-      antelopes[i].cz = cz + Math.sin(a) * 42;
-    }
     for (let i = 0; i < streetAnimals.length; i++) {
-      const ang = (i / streetAnimals.length) * Math.PI * 2 + 0.35;
-      const rad = 11 + (i % 4) * 7.5;
-      streetAnimals[i].x = cx + Math.cos(ang) * rad;
-      streetAnimals[i].z = cz + Math.sin(ang) * rad;
-      streetAnimals[i].y = terrain.height(streetAnimals[i].x, streetAnimals[i].z);
+      const animal = streetAnimals[i];
+      const rad = (animal.species === 'kob' ? 42 : 11) + (i % 4) * 7.5;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const ang = i * 2.39996 + 0.35 + attempt * 0.52;
+        animal.x = cx + Math.cos(ang) * rad;
+        animal.z = cz + Math.sin(ang) * rad;
+        if (!Number.isFinite(sampleRoadSurfaceY(animal.x, animal.z))) break;
+      }
+      animal.y = terrain.height(animal.x, animal.z);
     }
     stepSeedSlice(36);
   }
@@ -315,7 +258,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
     if (seedCursor >= total) seedPending = false;
   }
 
-  function update(dt, focusPos, month = 3, vehicles = null) {
+  function update(dt, focusPos, month = 3, vehicles = null, traffic = null) {
     if (canonicalHidden || !focusPos) {
       group.visible = false;
       return;
@@ -331,8 +274,11 @@ export function createWildlifeAndNature({ scene, terrain }) {
 
     const highAlt = focusPos.y > 65;
     flowerInst.visible = !highAlt;
-    antInst.visible = !highAlt;
     bflyInst.visible = !highAlt;
+    const savanna = !terrain.realMode || (terrain.origin?.lat >= 8.4 && terrain.origin?.lat < 11.4);
+    for (const animal of streetAnimals) {
+      if (animal.holder) animal.holder.visible = !highAlt && (animal.species !== 'kob' || savanna);
+    }
 
     if (!highAlt) {
       if (Math.hypot(focusPos.x - seededX, focusPos.z - seededZ) > 85) {
@@ -356,24 +302,6 @@ export function createWildlifeAndNature({ scene, terrain }) {
       }
       flowerInst.instanceMatrix.needsUpdate = true;
 
-      // 2. Grazing Nigerian Antelope / Gazelles
-      for (let i = 0; i < ANTELOPE_COUNT; i++) {
-        const a = antelopes[i];
-        const ang = a.ang + clock * a.spd;
-        const wx = a.cx + Math.cos(ang) * a.rad;
-        const wz = a.cz + Math.sin(ang) * a.rad;
-        const wy = terrain.height(wx, wz);
-        const vx = -Math.sin(ang) * a.spd;
-        const vz = Math.cos(ang) * a.spd;
-        const hop = Math.abs(Math.sin(clock * 5.2 + i)) * 0.08;
-        _dummy.position.set(wx, wy + hop, wz);
-        _dummy.rotation.set(0, Math.atan2(vx, vz), 0);
-        _dummy.scale.setScalar(0.95 + (i % 3) * 0.1);
-        _dummy.updateMatrix();
-        antInst.setMatrixAt(i, _dummy.matrix);
-      }
-      antInst.instanceMatrix.needsUpdate = true;
-
       // 3. Tropical Butterflies (cached ground height — 0 per-frame terrain queries!)
       const bScale = lush < 0.28 ? 0.001 : 1.0;
       for (let i = 0; i < BUTTERFLY_COUNT; i++) {
@@ -393,13 +321,16 @@ export function createWildlifeAndNature({ scene, terrain }) {
       // 3B. Rigged Nigerian Street Animals (goat, cow, dog, chicken) + vehicle/player scatter reaction (§4c-ter)
       for (let i = 0; i < streetAnimals.length; i++) {
         const sa = streetAnimals[i];
+        if (!sa.holder?.visible) continue;
         // Check proximity to player and any nearby vehicle -> scatter away!
         let threatDx = sa.x - focusPos.x;
         let threatDz = sa.z - focusPos.z;
         let threatDistSq = threatDx * threatDx + threatDz * threatDz;
-        if (Array.isArray(vehicles)) {
-          for (let v = 0; v < vehicles.length; v++) {
-            const veh = vehicles[v];
+        for (let fleet = 0; fleet < 2; fleet++) {
+          const list = fleet === 0 ? vehicles : traffic;
+          if (!list) continue;
+          for (let v = 0; v < list.length; v++) {
+            const veh = list[v];
             if (!veh?.root?.visible) continue;
             const dx = sa.x - veh.root.position.x;
             const dz = sa.z - veh.root.position.z;
@@ -412,7 +343,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
           }
         }
         if (threatDistSq < 64.0) { // < 8.0 m -> scatter!
-          sa.yaw = Math.atan2(threatDx, threatDz);
+          sa.targetYaw = Math.atan2(threatDx, threatDz);
           sa.scatterTimer = 1.6;
           sa.moving = true;
         } else if (sa.scatterTimer > 0) {
@@ -423,16 +354,21 @@ export function createWildlifeAndNature({ scene, terrain }) {
           if (sa.wanderTimer <= 0) {
             sa.wanderTimer = 3.2 + (i % 4) * 1.4;
             sa.moving = !sa.moving;
-            if (sa.moving) sa.yaw += 0.85 + (i % 3) * 0.45;
+            if (sa.moving) sa.targetYaw += 0.85 + (i % 3) * 0.45;
           }
         }
 
-        const spd = sa.scatterTimer > 0 ? sa.scatterSpd : (sa.moving ? sa.walkSpd : 0);
-        if (spd > 0.01) {
-          sa.x += Math.sin(sa.yaw) * spd * stepDt;
-          sa.z += Math.cos(sa.yaw) * spd * stepDt;
-        }
+        const targetSpeed = sa.scatterTimer > 0 ? sa.scatterSpd : (sa.moving ? sa.walkSpd : 0);
+        const turn = sa.targetYaw - sa.yaw;
+        sa.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-8 * stepDt));
+        sa.speed += (targetSpeed - sa.speed) * (1 - Math.exp(-5 * stepDt));
+        const prevX = sa.x;
+        const prevZ = sa.z;
+        sa.x += Math.sin(sa.yaw) * sa.speed * stepDt;
+        sa.z += Math.cos(sa.yaw) * sa.speed * stepDt;
         resolveAnimalSolidAndGround(sa, stepDt, terrain, null);
+        const alongHeading = (sa.x - prevX) * Math.sin(sa.yaw) + (sa.z - prevZ) * Math.cos(sa.yaw);
+        const pace = THREE.MathUtils.clamp(alongHeading / (stepDt * sa.walkSpd), 0, sa.speed / sa.walkSpd);
 
         if (sa.holder) {
           const dPlayer = Math.hypot(sa.x - focusPos.x, sa.z - focusPos.z);
@@ -446,13 +382,11 @@ export function createWildlifeAndNature({ scene, terrain }) {
           sa.holder.position.set(sa.x, sa.y, sa.z);
           sa.holder.rotation.y = sa.yaw;
           if (sa.idleAct && sa.walkAct) {
-            sa.walkAct.enabled = spd > 0.01;
-            sa.idleAct.enabled = spd <= 0.01;
-            if (sa.walkAct.enabled) {
-              sa.walkAct.setEffectiveWeight(1);
-              sa.walkAct.setEffectiveTimeScale(sa.scatterTimer > 0 ? 2.1 : 1.0);
-            }
-            if (sa.idleAct.enabled) sa.idleAct.setEffectiveWeight(1);
+            const wantWalk = Math.min(1, pace * 2.5);
+            sa.walkWeight += (wantWalk - sa.walkWeight) * (1 - Math.exp(-9 * stepDt));
+            sa.walkAct.setEffectiveWeight(sa.walkWeight);
+            sa.walkAct.setEffectiveTimeScale(THREE.MathUtils.clamp(pace, 0.35, 2.8));
+            sa.idleAct.setEffectiveWeight(1 - sa.walkWeight);
           }
           if (sa.lodTier === 0 && sa.mixer) sa.mixer.update(stepDt);
         }
@@ -483,7 +417,7 @@ export function createWildlifeAndNature({ scene, terrain }) {
     update,
     dispose() {
       animalsDisposed = true;
-      flowerGeo.dispose(); antGeo.dispose(); bflyGeo.dispose(); eagleGeo.dispose();
+      flowerGeo.dispose(); bflyGeo.dispose(); eagleGeo.dispose();
       scene.remove(group);
     }
   };

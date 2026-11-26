@@ -5,17 +5,35 @@ Uses world-space vector quaternion bone aiming (`aim_bone_world`) on the 65-bone
 `mixamorig:` T-pose armature so limbs NEVER suffer Euler gimbal lock or twist behind
 the character's back during flight or role animations!
 
-Exports 9 smooth 30 FPS skeletal clips into dist/assets/models/blender/naija_animations.glb:
-  - CalmIdle       : Subtle breathing & weight shift
-  - HoverFly       : Upright levitating hero hover (arms poised forward/out, knee raised)
-  - SupersonicFly  : Horizontal superhero flight (right fist straight ahead, left arm sleek at hip)
-  - WingsuitGlide  : Swept delta-wing glide aligned cleanly with wingsuit membrane
-  - Skydive        : Belly-to-earth arch with arms cupped in front of head & knees bent
-  - AfrobeatsDance : Rhythmic Nigerian Afrobeats groove
-  - WaveEmote      : Warm Nigerian street greeting wave
-  - TrafficDirect  : Authoritative LASTMA / Traffic Warden road-directing hand signals
-  - MarketVendor   : Expressive Nigerian Market Mama / Shopkeeper showcasing wares & beckoning
-  - AgberoHail     : Energetic Nigerian Agbero motor-park conductor hailing buses & passengers
+World convention for player-female.glb (upright T-pose, armature scaled 0.01):
+    +X = Character Left   |  -X = Character Right
+    -Y = Forward (Chest)  |  +Y = Backward (Back)
+    +Z = Up (Head/Sky)    |  -Z = Down (Feet/Ground)
+
+In aerial.mjs, `loco.model.rotation.x` pitches the whole character forward (~82 deg)
+during horizontal flight so +Z points straight ahead along the flight vector and -Y
+faces the ground!
+
+Exports 10 smooth 30 FPS skeletal clips into dist/assets/models/blender/naija_animations.glb:
+  - CalmIdle        : Subtle breathing & weight shift
+  - HoverFly        : Upright levitating hero hover (arms poised forward/out, knee raised)
+  - SupersonicFly   : Horizontal superhero flight (right fist ahead, left arm sleek at hip)
+  - WingsuitGlide   : Swept delta-wing glide aligned with the wingsuit membrane
+  - Skydive         : Belly-to-earth arch, arms cupped in front of head, knees bent
+  - AfrobeatsDance  : Rhythmic Nigerian Afrobeats groove
+  - WaveEmote       : Warm Nigerian street greeting wave
+  - TrafficDirect   : LASTMA warden - raised STOP plus a full-body weighted sweep
+  - MarketVendor    : Market Mama - hip-out stance leaning over the wares, beckoning
+  - AgberoHail      : Agbero - bouncing hype, overhead wave, jab toward the bus door
+
+NOTE: the three role clips key the FULL body (pelvis, both legs, feet, toes) via
+`plant_legs()`. Earlier revisions only keyed the arms, which left the warden and the
+market vendor frozen from the hips down - the single most obvious stiffness tell on
+street NPCs viewed up close.
+
+NOTE: any animation the source GLB already carries (SambaDance, TPose) is stripped
+before baking. Left in, `export_nla_strips` shipped them too, which more than doubled
+the asset (1133 KB -> 530 KB) for clips the game never plays.
 """
 
 import os
@@ -27,13 +45,6 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CHAR_GLB = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "dist", "assets", "models", "player-female.glb"))
 OUT_GLB = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "dist", "assets", "models", "blender", "naija_animations.glb"))
 os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
-
-# Blender world coordinate convention for player-female.glb (upright T-pose):
-#   +X = Character Left   |  -X = Character Right
-#   -Y = Forward (Chest)  |  +Y = Backward (Back)
-#   +Z = Up (Head/Sky)    |  -Z = Down (Feet/Ground)
-# Note: In aerial.mjs, `loco.model.rotation.x` pitches the whole character forward (~82°)
-# during horizontal flight so +Z points straight ahead along the flight vector and -Y faces ground!
 
 
 def clear_pose(arm):
@@ -49,8 +60,7 @@ def set_torso_euler(arm, bone_name, rx=0.0, ry=0.0, rz=0.0, frame=1):
     if not pb:
         return
     pb.rotation_mode = "QUATERNION"
-    q = mathutils.Euler((rx, ry, rz), "XYZ").to_quaternion()
-    pb.rotation_quaternion = q
+    pb.rotation_quaternion = mathutils.Euler((rx, ry, rz), "XYZ").to_quaternion()
     bpy.context.view_layer.update()
     pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
@@ -64,24 +74,248 @@ def aim_bone_world(arm, bone_name, target_vec, frame=1):
     rot_w = cur_dir.rotation_difference(tdir)
     mw = arm.matrix_world @ pb.matrix
     loc, old_q, sc = mw.decompose()
-    new_mw = mathutils.Matrix.LocRotScale(loc, rot_w @ old_q, sc)
-    pb.matrix = arm.matrix_world.inverted() @ new_mw
+    pb.matrix = arm.matrix_world.inverted() @ mathutils.Matrix.LocRotScale(loc, rot_w @ old_q, sc)
     bpy.context.view_layer.update()
     pb.rotation_mode = "QUATERNION"
     pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
 
+def plant_legs(arm, f, shift=0.0, bounce=0.0, toe=0.0):
+    """Grounded lower body for standing street roles.
+
+    shift  : -1..1 lateral weight. The loaded leg straightens, the unloaded knee flexes
+             and its thigh swings forward so the foot stays near its mark.
+    bounce : per-frame knee flex for energetic loops (agbero).
+    toe    : toe-down lift for the ball of the foot.
+    Feet and toes are aimed at constant world directions, so soles stay flat no matter
+    what the legs above them do.
+    """
+    knee_l = 0.10 + 0.26 * max(0.0, -shift) + 1.7 * bounce
+    knee_r = 0.10 + 0.26 * max(0.0, shift) + 1.7 * bounce
+    thigh_l = 0.05 + 0.20 * max(0.0, -shift) + 0.9 * bounce
+    thigh_r = 0.05 + 0.20 * max(0.0, shift) + 0.9 * bounce
+    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.10, -thigh_l, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftLeg", (0.05, knee_l, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.10, -thigh_r, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:RightLeg", (-0.05, knee_r, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftFoot", (0.03, -0.80, -0.60 + toe), frame=f)
+    aim_bone_world(arm, "mixamorig:RightFoot", (-0.03, -0.80, -0.60 + toe), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftToeBase", (0.00, -1.0, -0.02), frame=f)
+    aim_bone_world(arm, "mixamorig:RightToeBase", (0.00, -1.0, -0.02), frame=f)
+
+
+def anim_calm_idle(arm, f, t, p):
+    # Player/NPC idle. Grounded feet, a slow breath and a gentle weight transfer.
+    # Every oscillator runs an integer number of cycles over the loop, so frame 1 and
+    # the last frame match exactly and the clip does not hitch on repeat.
+    breathe = math.sin(p)
+    sway = math.sin(p)
+    lag = math.sin(p - 0.5)
+    set_torso_euler(arm, "mixamorig:Hips", rx=0.008 * breathe, ry=0.030 * sway, rz=0.045 * sway, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine", rx=0.010 + 0.018 * breathe, ry=-0.020 * sway, rz=-0.022 * sway, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine1", rx=0.012 * breathe, ry=-0.010 * sway, rz=-0.010 * sway, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.015 * breathe, ry=0.060 * lag, rz=0.015 * sway, frame=f)
+    set_torso_euler(arm, "mixamorig:LeftShoulder", rz=0.020 * breathe, frame=f)
+    set_torso_euler(arm, "mixamorig:RightShoulder", rz=-0.020 * breathe, frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.19, 0.01, -0.98), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.15, -0.16 - 0.03 * breathe, -0.97), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftHand", (0.13, -0.22, -0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.19, 0.01, -0.98), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.15, -0.16 - 0.03 * breathe, -0.97), frame=f)
+    aim_bone_world(arm, "mixamorig:RightHand", (-0.13, -0.22, -0.96), frame=f)
+    plant_legs(arm, f, shift=0.45 * sway)
+
+
+
+def anim_hover_fly(arm, f, t, p):
+    sw = math.sin(p) * 0.04
+    set_torso_euler(arm, "mixamorig:Spine", rx=-0.05, ry=sw, rz=0.0, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.08, ry=-sw, rz=0.0, frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.42, -0.16, -0.89 + sw), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.32, -0.48, -0.82), frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.42, -0.16, -0.89 - sw), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.32, -0.48, -0.82), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.09, -0.32, -0.94), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftLeg", (0.09, 0.28, -0.95), frame=f)
+    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.08, -0.05, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:RightLeg", (-0.08, 0.12, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftFoot", (0.09, 0.22, -0.97), frame=f)
+    aim_bone_world(arm, "mixamorig:RightFoot", (-0.08, 0.06, -0.99), frame=f)
+
+
+
+def anim_supersonic(arm, f, t, p):
+    # No Hips X-pitch: aerial.mjs already pitches loco.model ~82 deg forward.
+    hum = math.sin(p * 2.0) * 0.025
+    roll = math.sin(p * 2.0 + 0.80) * 0.04
+    set_torso_euler(arm, "mixamorig:Spine", rx=-0.08, ry=0.0, rz=roll, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.58, ry=0.0, rz=-roll * 0.5, frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.12, -0.18, 0.98), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.06, -0.12, 0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.20, -0.10, -0.97 + hum), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.16, -0.22, -0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.10, -0.28, -0.95), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftLeg", (0.10, 0.34, -0.93), frame=f)
+    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.07, -0.02, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:RightLeg", (-0.07, 0.08, -0.99), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftFoot", (0.10, 0.30, -0.95), frame=f)
+    aim_bone_world(arm, "mixamorig:RightFoot", (-0.07, 0.06, -0.99), frame=f)
+
+
+
+def anim_wingsuit(arm, f, t, p):
+    fl = math.sin(p) * 0.03
+    set_torso_euler(arm, "mixamorig:Spine", rx=-0.10, ry=0.0, rz=0.0, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.56, ry=0.0, rz=0.0, frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.85, -0.10, -0.52 + fl), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.87, -0.16, -0.47 + fl), frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.85, -0.10, -0.52 - fl), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.87, -0.16, -0.47 - fl), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.26, -0.04, -0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftLeg", (0.26, 0.06, -0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.26, -0.04, -0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:RightLeg", (-0.26, 0.06, -0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftFoot", (0.26, 0.10, -0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:RightFoot", (-0.26, 0.10, -0.96), frame=f)
+
+
+
+def anim_skydive(arm, f, t, p):
+    fl = math.sin(p * 2.0) * 0.05
+    set_torso_euler(arm, "mixamorig:Spine", rx=-0.18, ry=0.0, rz=0.0, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.48, ry=0.0, rz=0.0, frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.86, -0.28, 0.42 + fl), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.36, -0.62, 0.70), frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.86, -0.28, 0.42 - fl), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.36, -0.62, 0.70), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.26, 0.18, -0.95), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftLeg", (0.24, 0.78, -0.58), frame=f)
+    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.26, 0.18, -0.95), frame=f)
+    aim_bone_world(arm, "mixamorig:RightLeg", (-0.24, 0.78, -0.58), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftFoot", (0.22, 0.90, -0.38), frame=f)
+    aim_bone_world(arm, "mixamorig:RightFoot", (-0.22, 0.90, -0.38), frame=f)
+
+
+
+def anim_afrobeats_dance(arm, f, t, p):
+    # Afrobeats groove: feet planted, hips driving one way while the ribcage
+    # counter-rotates, arms pushing on alternate beats.
+    beat = math.sin(p * 2.0)
+    beat_lag = math.sin(p * 2.0 + 1.20)
+    iso = math.sin(p)
+    sh = math.sin(p * 2.0 - 0.60)
+    punch = abs(beat)
+    set_torso_euler(arm, "mixamorig:Hips", rx=0.050 * punch, ry=0.220 * beat, rz=0.100 * iso, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine", rx=0.050 * punch, ry=-0.180 * beat, rz=-0.080 * iso, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine1", ry=-0.100 * beat, rz=-0.040 * iso, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=0.060 * abs(beat_lag), ry=-0.100 * beat, rz=0.070 * sh, frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.55, -0.40 + 0.28 * beat, -0.55 + 0.22 * punch), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.20, -0.78 + 0.12 * beat_lag, 0.40 + 0.30 * beat), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftHand", (0.16, -0.80, 0.44 + 0.26 * beat), frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.55, -0.40 - 0.28 * beat, -0.55 + 0.22 * punch), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.20, -0.78 - 0.12 * beat_lag, 0.40 - 0.30 * beat), frame=f)
+    aim_bone_world(arm, "mixamorig:RightHand", (-0.16, -0.80, 0.44 - 0.26 * beat), frame=f)
+    plant_legs(arm, f, shift=0.85 * beat, bounce=0.05 * punch)
+
+
+
+def anim_wave_emote(arm, f, t, p):
+    # Turns toward whoever is being greeted, weight rocks across the loop,
+    # and the wrist leads the forearm so the wave has follow-through.
+    greet = math.sin(p * 2.0 - 0.50)
+    wrist = math.sin(p * 2.0 - 1.05)
+    turn = math.sin(p)
+    set_torso_euler(arm, "mixamorig:Hips", ry=0.060 * turn, rz=0.050 * turn, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine", rx=-0.020, ry=0.120 + 0.040 * turn, rz=-0.025 * turn, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine1", ry=0.050 + 0.020 * turn, rz=-0.012 * turn, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.030, ry=0.100 + 0.050 * turn, rz=0.040 * greet, frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.70, -0.40, 0.58), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.34 + 0.30 * greet, -0.34, 0.88), frame=f)
+    aim_bone_world(arm, "mixamorig:RightHand", (-0.30 + 0.45 * wrist, -0.30, 0.86), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.18, -0.02, -0.98), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.15, -0.18, -0.97), frame=f)
+    plant_legs(arm, f, shift=0.55 * turn)
+
+
+
+def anim_traffic_direct(arm, f, t, p):
+    # LASTMA warden: left hand a crisp raised STOP, right arm sweeping traffic on.
+    # The head leads the sweep and the forearm drags behind the elbow, so the gesture
+    # arcs instead of snapping rigidly between two poses.
+    breathe = math.sin(p)
+    sweep = math.sin(p * 2.0 - 0.55)
+    lag = math.sin(p * 2.0 - 1.05)
+    look = math.sin(p + 0.18)
+    shift = math.sin(p)
+    set_torso_euler(arm, "mixamorig:Hips", rx=0.015 * breathe, ry=0.090 * look, rz=0.085 * shift, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine", rx=-0.060 - 0.025 * breathe, ry=0.150 * look, rz=-0.050 * shift, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine1", rx=-0.030 - 0.018 * breathe, ry=0.070 * look, rz=-0.025 * shift, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.025 + 0.020 * breathe, ry=0.260 * look, rz=0.030 * shift, frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.42, -0.70, 0.36 + 0.03 * breathe), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.10, -0.16, 0.98 + 0.03 * breathe), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftHand", (0.08, -0.26, 0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.74 + 0.34 * sweep, -0.54 - 0.09 * sweep, 0.28), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.40 + 0.68 * lag, -0.70, 0.46 + 0.14 * sweep), frame=f)
+    aim_bone_world(arm, "mixamorig:RightHand", (-0.32 + 0.60 * lag, -0.76, 0.40), frame=f)
+    plant_legs(arm, f, shift=shift)
+
+
+def anim_market_vendor(arm, f, t, p):
+    # Market Mama: hip cocked onto the right leg, torso leaning over the wares,
+    # left hand presenting, right hand beckoning shoppers in, head ranging the crowd.
+    # `scan` keeps a whole-number cycle so the loop closes cleanly on itself.
+    breathe = math.sin(p)
+    offer = math.sin(p * 2.0)
+    beckon = math.sin(p * 2.0 - 0.80)
+    scan = math.sin(p + 0.40)
+    nod = math.sin(p * 2.0 + 0.20)
+    set_torso_euler(arm, "mixamorig:Hips", rx=0.025, ry=-0.090 * scan, rz=0.115, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine", rx=0.095 + 0.026 * breathe, ry=0.140 * scan, rz=-0.070, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine1", rx=0.058 + 0.018 * breathe, ry=0.070 * scan, rz=-0.034, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=0.060 + 0.070 * nod, ry=0.280 * scan, rz=0.040 * nod, frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.38, -0.60, -0.70), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.26 + 0.18 * offer, -0.86, -0.38 + 0.22 * offer), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftHand", (0.20 + 0.20 * offer, -0.92, -0.28), frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.44, -0.64, -0.58 + 0.26 * max(0.0, beckon)), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.20, -0.82, 0.14 + 0.56 * max(0.0, beckon)), frame=f)
+    aim_bone_world(arm, "mixamorig:RightHand", (-0.16, -0.92, 0.06 + 0.38 * max(0.0, beckon)), frame=f)
+    plant_legs(arm, f, shift=-0.75)
+
+
+
+def anim_agbero_hail(arm, f, t, p):
+    # Agbero: bounces on the beat, right arm waving high overhead, left hand jabbing
+    # toward the bus door. "Oshodi! Wuse! Mile 1! Enter with your change o!"
+    bounce = abs(math.sin(p * 2.0))
+    sway = math.sin(p)
+    hype = math.sin(p * 2.0)
+    drag = math.sin(p * 2.0 - 0.70)
+    snap = math.sin(p * 2.0 + 0.30)
+    jab = max(0.0, math.sin(p * 2.0 - 0.25))
+    set_torso_euler(arm, "mixamorig:Hips", rx=0.045 * bounce, ry=0.140 * sway, rz=0.075 * sway, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine", rx=0.100 + 0.030 * bounce, ry=-0.130 * sway, rz=0.065 * hype, frame=f)
+    set_torso_euler(arm, "mixamorig:Spine1", rx=0.060 + 0.022 * bounce, ry=-0.070 * sway, rz=0.030 * hype, frame=f)
+    set_torso_euler(arm, "mixamorig:Head", rx=-0.060, ry=0.320 * sway, rz=0.090 * snap, frame=f)
+    aim_bone_world(arm, "mixamorig:RightArm", (-0.44, -0.26, 0.86), frame=f)
+    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.16 + 0.46 * drag, -0.22, 0.96), frame=f)
+    aim_bone_world(arm, "mixamorig:RightHand", (-0.10 + 0.42 * drag, -0.18, 0.98), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftArm", (0.60, -0.68, -0.42 + 0.16 * jab), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.42, -0.84, -0.16 + 0.24 * jab), frame=f)
+    aim_bone_world(arm, "mixamorig:LeftHand", (0.38, -0.90, -0.10), frame=f)
+    plant_legs(arm, f, bounce=0.13 * bounce, toe=0.10 * bounce)
+
+
 def smooth_action_fcurves(action):
-    fcurves = getattr(action, "fcurves", None)
-    if fcurves:
-        for fc in fcurves:
+    fc_list = getattr(action, "fcurves", None)
+    if fc_list:
+        for fc in fc_list:
             for kp in fc.keyframe_points:
                 kp.interpolation = "BEZIER"
                 kp.handle_left_type = "AUTO_CLAMPED"
                 kp.handle_right_type = "AUTO_CLAMPED"
 
 
-def bake_clip(arm, name, frames, fn):
+def bake_clip(arm, name, frames):
     clear_pose(arm)
     action = bpy.data.actions.new(name=name)
     if not arm.animation_data:
@@ -91,8 +325,29 @@ def bake_clip(arm, name, frames, fn):
     for f in range(1, frames + 1):
         clear_pose(arm)
         t = (f - 1) / float(frames - 1) if frames > 1 else 0.0
-        phase = t * math.pi * 2.0
-        fn(arm, f, t, phase)
+        p = t * math.pi * 2.0
+        if name == "CalmIdle":
+            anim_calm_idle(arm, f, t, p)
+        elif name == "HoverFly":
+            anim_hover_fly(arm, f, t, p)
+        elif name == "SupersonicFly":
+            anim_supersonic(arm, f, t, p)
+        elif name == "WingsuitGlide":
+            anim_wingsuit(arm, f, t, p)
+        elif name == "Skydive":
+            anim_skydive(arm, f, t, p)
+        elif name == "AfrobeatsDance":
+            anim_afrobeats_dance(arm, f, t, p)
+        elif name == "WaveEmote":
+            anim_wave_emote(arm, f, t, p)
+        elif name == "TrafficDirect":
+            anim_traffic_direct(arm, f, t, p)
+        elif name == "MarketVendor":
+            anim_market_vendor(arm, f, t, p)
+        elif name == "AgberoHail":
+            anim_agbero_hail(arm, f, t, p)
+        else:
+            raise ValueError("unknown clip: %s" % name)
 
     smooth_action_fcurves(action)
     track = arm.animation_data.nla_tracks.new()
@@ -101,156 +356,21 @@ def bake_clip(arm, name, frames, fn):
     strip.action_frame_start = 1
     strip.action_frame_end = frames
     arm.animation_data.action = None
-    print(f"[BLENDER_ANIM] Baked {name} ({frames} frames @ 30fps)")
+    print("[BLENDER_ANIM] Baked %s (%d frames @ 30fps)" % (name, frames))
 
 
-def anim_calm_idle(arm, f, t, p):
-    b = math.sin(p)
-    s = math.sin(p * 0.5)
-    set_torso_euler(arm, "mixamorig:Hips", rx=0.01 * b, ry=0.03 * s, rz=0.015 * s, frame=f)
-    set_torso_euler(arm, "mixamorig:Spine", rx=0.02 * b, ry=-0.02 * s, rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.02 * b, ry=0.05 * math.sin(p), rz=0.01 * s, frame=f)
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.18, 0.02, -0.98), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.14, -0.18 - 0.02 * b, -0.97), frame=f)
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.18, 0.02, -0.98), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.14, -0.18 - 0.02 * b, -0.97), frame=f)
-
-
-def anim_hover_fly(arm, f, t, p):
-    sw = math.sin(p) * 0.04
-    set_torso_euler(arm, "mixamorig:Spine", rx=-0.05, ry=sw, rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.08, ry=-sw, rz=0.0, frame=f)
-    # Arms gracefully poised out & slightly forward (NEVER behind back!)
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.42, -0.16, -0.89 + sw), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.32, -0.48, -0.82), frame=f)
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.42, -0.16, -0.89 - sw), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.32, -0.48, -0.82), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.09, -0.32, -0.94), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftLeg", (0.09, 0.28, -0.95), frame=f)
-    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.08, -0.05, -0.99), frame=f)
-    aim_bone_world(arm, "mixamorig:RightLeg", (-0.08, 0.12, -0.99), frame=f)
-
-
-def anim_supersonic(arm, f, t, p):
-    # NO Hips X-pitch here because aerial.mjs already pitches loco.model ~82° forward!
-    hum = math.sin(p * 2.0) * 0.025
-    set_torso_euler(arm, "mixamorig:Spine", rx=-0.08, ry=0.0, rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.58, ry=0.0, rz=0.0, frame=f)
-    # Right fist thrust cleanly straight overhead (+Z = forward flight vector!), slightly in front (-Y)
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.12, -0.18, 0.98), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.06, -0.12, 0.99), frame=f)
-    # Left arm streamlined cleanly beside left hip & slightly forward (-Y), NEVER twisted behind back!
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.20, -0.10, -0.97 + hum), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.16, -0.22, -0.96), frame=f)
-    # Heroic trailing legs (left knee slightly bent, right leg extended straight)
-    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.10, -0.28, -0.95), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftLeg", (0.10, 0.34, -0.93), frame=f)
-    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.07, -0.02, -0.99), frame=f)
-    aim_bone_world(arm, "mixamorig:RightLeg", (-0.07, 0.08, -0.99), frame=f)
-
-
-def anim_wingsuit(arm, f, t, p):
-    fl = math.sin(p) * 0.03
-    set_torso_euler(arm, "mixamorig:Spine", rx=-0.10, ry=0.0, rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.56, ry=0.0, rz=0.0, frame=f)
-    # Swept delta-wing arms aligned cleanly with wingsuit leading edge (zero back-twist!)
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.85, -0.10, -0.52 + fl), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.87, -0.16, -0.47 + fl), frame=f)
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.85, -0.10, -0.52 - fl), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.87, -0.16, -0.47 - fl), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.26, -0.04, -0.96), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftLeg", (0.26, 0.06, -0.96), frame=f)
-    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.26, -0.04, -0.96), frame=f)
-    aim_bone_world(arm, "mixamorig:RightLeg", (-0.26, 0.06, -0.96), frame=f)
-
-
-def anim_skydive(arm, f, t, p):
-    fl = math.sin(p * 2.0) * 0.05
-    set_torso_euler(arm, "mixamorig:Spine", rx=-0.18, ry=0.0, rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.48, ry=0.0, rz=0.0, frame=f)
-    # Classic arched skydiver posture: elbows out, forearms cupped forward/overhead!
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.86, -0.28, 0.42 + fl), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.36, -0.62, 0.70), frame=f)
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.86, -0.28, 0.42 - fl), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.36, -0.62, 0.70), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.26, 0.18, -0.95), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftLeg", (0.24, 0.78, -0.58), frame=f)
-    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.26, 0.18, -0.95), frame=f)
-    aim_bone_world(arm, "mixamorig:RightLeg", (-0.24, 0.78, -0.58), frame=f)
-
-
-def anim_afrobeats_dance(arm, f, t, p):
-    g = math.sin(p)
-    b = abs(math.sin(p))
-    set_torso_euler(arm, "mixamorig:Hips", rx=0.05 * b, ry=0.20 * g, rz=0.08 * g, frame=f)
-    set_torso_euler(arm, "mixamorig:Spine", rx=0.08 * b, ry=-0.15 * g, rz=-0.06 * g, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=0.08 * b, ry=-0.10 * g, rz=0.06 * g, frame=f)
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.62, -0.45 + 0.25 * g, -0.62 + 0.18 * b), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.22, -0.82, 0.35 + 0.25 * g), frame=f)
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.62, -0.45 - 0.25 * g, -0.62 + 0.18 * b), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.22, -0.82, 0.35 - 0.25 * g), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.12, -0.25 * max(0.0, g), -0.96), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftLeg", (0.10, 0.32 * max(0.0, g), -0.94), frame=f)
-    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.12, -0.25 * max(0.0, -g), -0.96), frame=f)
-    aim_bone_world(arm, "mixamorig:RightLeg", (-0.10, 0.32 * max(0.0, -g), -0.94), frame=f)
-
-
-def anim_wave_emote(arm, f, t, p):
-    w = math.sin(p * 2.0)
-    set_torso_euler(arm, "mixamorig:Spine", rx=-0.02, ry=0.08, rz=-0.03, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.04, ry=0.08, rz=0.05 * w, frame=f)
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.18, -0.04, -0.98), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.15, -0.22, -0.96), frame=f)
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.72, -0.42, 0.55), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.35 + 0.32 * w, -0.35, 0.86), frame=f)
-
-
-def anim_traffic_direct(arm, f, t, p):
-    # LASTMA / Nigerian Traffic Warden: left hand raised in crisp STOP signal, right arm sweeping traffic forward!
-    sweep = math.sin(p * 2.0)
-    look = math.sin(p)
-    set_torso_euler(arm, "mixamorig:Spine", rx=-0.03, ry=0.16 * look, rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.02, ry=0.28 * look, rz=0.0, frame=f)
-    # Left arm extended forward-left with forearm upright ("STOP / HOLD!")
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.42, -0.82, 0.38), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.18, -0.32, 0.93), frame=f)
-    # Right arm sweeping cleanly from right-side out across chest ("MOVE ALONG! PASS!")
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.82 + 0.25 * sweep, -0.48, 0.18), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.42 + 0.55 * sweep, -0.72, 0.48), frame=f)
-
-
-def anim_market_vendor(arm, f, t, p):
-    # Nigerian Market Mama / Trader: gesturing over table wares & warmly beckoning customers!
-    s = math.sin(p)
-    w = math.sin(p * 2.0)
-    set_torso_euler(arm, "mixamorig:Spine", rx=0.06 + 0.03 * s, ry=0.14 * s, rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=0.05 * w, ry=0.18 * s, rz=0.03 * s, frame=f)
-    # Left hand showcasing table wares in front
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.34, -0.52, -0.78), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.22 + 0.15 * w, -0.85, -0.45 + 0.15 * s), frame=f)
-    # Right hand gesturing / calling shoppers warmly
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.40, -0.58, -0.70 + 0.22 * max(0.0, s)), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.25, -0.84, 0.15 + 0.38 * max(0.0, s)), frame=f)
-
-
-def anim_agbero_hail(arm, f, t, p):
-    # Iconic Nigerian Agbero: energetic bounce, waving right hand high overhead & pointing left hand at Danfo bus!
-    hype = math.sin(p * 2.0)
-    b = abs(math.sin(p * 2.0))
-    set_torso_euler(arm, "mixamorig:Hips", rx=0.06 * b, ry=0.15 * math.sin(p), rz=0.0, frame=f)
-    set_torso_euler(arm, "mixamorig:Spine", rx=0.10, ry=-0.12 * math.sin(p), rz=0.05 * hype, frame=f)
-    set_torso_euler(arm, "mixamorig:Head", rx=-0.06, ry=0.22 * math.sin(p), rz=0.06 * hype, frame=f)
-    # Right arm raised high waving passengers ("Oshodi! Wuse! Mile 1! Enter with your change o!!")
-    aim_bone_world(arm, "mixamorig:RightArm", (-0.52, -0.48, 0.70), frame=f)
-    aim_bone_world(arm, "mixamorig:RightForeArm", (-0.22 + 0.36 * hype, -0.42, 0.88), frame=f)
-    # Left arm pointing vigorously toward the bus door / street
-    aim_bone_world(arm, "mixamorig:LeftArm", (0.68, -0.58, -0.44 + 0.18 * b), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftForeArm", (0.52, -0.80, -0.25 + 0.22 * hype), frame=f)
-    # Subtle energetic knee bounce
-    aim_bone_world(arm, "mixamorig:LeftUpLeg", (0.11, -0.18 * b, -0.98), frame=f)
-    aim_bone_world(arm, "mixamorig:LeftLeg", (0.10, 0.22 * b, -0.97), frame=f)
-    aim_bone_world(arm, "mixamorig:RightUpLeg", (-0.11, -0.14 * b, -0.98), frame=f)
-    aim_bone_world(arm, "mixamorig:RightLeg", (-0.10, 0.18 * b, -0.98), frame=f)
+CLIP_SPEC = [
+    ("CalmIdle", 72),
+    ("HoverFly", 48),
+    ("SupersonicFly", 42),
+    ("WingsuitGlide", 42),
+    ("Skydive", 42),
+    ("AfrobeatsDance", 48),
+    ("WaveEmote", 45),
+    ("TrafficDirect", 60),
+    ("MarketVendor", 60),
+    ("AgberoHail", 48),
+]
 
 
 def main():
@@ -262,6 +382,15 @@ def main():
     if not arm:
         raise RuntimeError("No armature found in player-female.glb")
 
+    # Strip the source GLB's own clips (SambaDance, TPose) - left in, export_nla_strips
+    # ships them too and more than doubles the asset for clips the game never plays.
+    if arm.animation_data:
+        for tr in list(arm.animation_data.nla_tracks):
+            arm.animation_data.nla_tracks.remove(tr)
+        arm.animation_data.action = None
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+
     for obj in list(bpy.data.objects):
         if obj.type != "ARMATURE":
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -270,19 +399,14 @@ def main():
     arm.select_set(True)
     bpy.ops.object.mode_set(mode="POSE")
 
-    bake_clip(arm, "CalmIdle", 72, anim_calm_idle)
-    bake_clip(arm, "HoverFly", 48, anim_hover_fly)
-    bake_clip(arm, "SupersonicFly", 42, anim_supersonic)
-    bake_clip(arm, "WingsuitGlide", 42, anim_wingsuit)
-    bake_clip(arm, "Skydive", 42, anim_skydive)
-    bake_clip(arm, "AfrobeatsDance", 48, anim_afrobeats_dance)
-    bake_clip(arm, "WaveEmote", 45, anim_wave_emote)
-    bake_clip(arm, "TrafficDirect", 60, anim_traffic_direct)
-    bake_clip(arm, "MarketVendor", 60, anim_market_vendor)
-    bake_clip(arm, "AgberoHail", 48, anim_agbero_hail)
+    for name, frames in CLIP_SPEC:
+        bake_clip(arm, name, frames)
 
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.object.select_all(action="SELECT")
+    for tr in arm.animation_data.nla_tracks:
+        tr.mute = False
+        tr.is_solo = False
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
         export_format="GLB",
@@ -292,7 +416,7 @@ def main():
         export_nla_strips_merged_animation_name="",
         export_bake_animation=True
     )
-    print(f"[BLENDER_ANIM_EXPORT] {OUT_GLB} ({os.path.getsize(OUT_GLB) // 1024} KB)")
+    print("[BLENDER_ANIM_EXPORT] %s (%d KB)" % (OUT_GLB, os.path.getsize(OUT_GLB) // 1024))
 
 
 if __name__ == "__main__":

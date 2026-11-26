@@ -12,8 +12,9 @@ export function buildWingsuitMesh() {
   const group = new THREE.Group();
   group.visible = false;
 
-  const wingMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 });
-  const trimMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
+  const wingMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 }).clone();
+  const trimMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 }).clone();
+  wingMat.side = THREE.DoubleSide;
 
   // Swept delta wing panel spanning arms-to-hips + central leg wing
   const armWingGeo = new THREE.BufferGeometry();
@@ -30,9 +31,7 @@ export function buildWingsuitMesh() {
   ], 3));
   armWingGeo.computeVertexNormals();
 
-  const doubleWingMat = wingMat.clone();
-  doubleWingMat.side = THREE.DoubleSide;
-  const webMesh = new THREE.Mesh(armWingGeo, doubleWingMat);
+  const webMesh = new THREE.Mesh(armWingGeo, wingMat);
   webMesh.castShadow = true;
 
   // Gold leading-edge wing ribs & dorsal pack
@@ -44,10 +43,15 @@ export function buildWingsuitMesh() {
   group.add(webMesh, pack);
   return {
     group,
+    setColors(mainHex, trimHex) {
+      wingMat.color.setHex(mainHex);
+      trimMat.color.setHex(trimHex);
+    },
     dispose() {
       armWingGeo.dispose();
       packGeo.dispose();
-      doubleWingMat.dispose();
+      wingMat.dispose();
+      trimMat.dispose();
     }
   };
 }
@@ -106,8 +110,8 @@ export function buildPowerBoostMesh() {
   const group = new THREE.Group();
   group.visible = false;
 
-  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 });
-  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 });
+  const goldMat = createToonRimMaterial('danfoYellow', { color: PALETTE.goldAccent, rimAlpha: 0.055 }).clone();
+  const greenMat = createToonRimMaterial('propSign', { color: 0x2f7a6a, rimAlpha: 0.05 }).clone();
 
   const ringGeo = new THREE.TorusGeometry(0.66, 0.042, 8, 20);
   const ring = new THREE.Mesh(ringGeo, goldMat);
@@ -128,6 +132,7 @@ export function buildPowerBoostMesh() {
   corePlume.rotation.x = Math.PI;
 
   const capePivot = new THREE.Group();
+  capePivot.name = 'BoosterCape';
   capePivot.position.set(0, 1.38, -0.14);
   const segGeo = new THREE.BoxGeometry(0.56, 0.36, 0.025);
   const trimGeo = new THREE.BoxGeometry(0.60, 0.06, 0.032);
@@ -165,7 +170,14 @@ export function buildPowerBoostMesh() {
     group,
     ring,
     plumes: [leftPlume, rightPlume, corePlume],
+    capePivot,
     capeSegs,
+    setColors(mainHex, trimHex) {
+      greenMat.color.setHex(mainHex);
+      goldMat.color.setHex(trimHex);
+      if (capeMainMat) capeMainMat.color.setHex(mainHex);
+      if (capeTrimMat) capeTrimMat.color.setHex(trimHex);
+    },
     setCapeColors(mainHex, trimHex) {
       if (!capeMainMat) {
         capeMainMat = new THREE.MeshToonMaterial({ color: mainHex });
@@ -184,6 +196,8 @@ export function buildPowerBoostMesh() {
       trimGeo.dispose();
       if (capeMainMat) capeMainMat.dispose();
       if (capeTrimMat) capeTrimMat.dispose();
+      goldMat.dispose();
+      greenMat.dispose();
     }
   };
 }

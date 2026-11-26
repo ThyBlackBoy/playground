@@ -19,6 +19,7 @@ export function createSoundEngine() {
   let unlocked = false;
   let muted = false;
   let wasBoosting = false;
+  let lastHorn = -Infinity;
 
   function ensureContext() {
     if (unlocked || typeof window === 'undefined') return;
@@ -107,12 +108,35 @@ export function createSoundEngine() {
     }
   }
 
+  function playTrafficHorn(distance, variant) {
+    if (!unlocked || muted || !ctx || ctx.state !== 'running' || distance > 42) return;
+    const now = ctx.currentTime;
+    if (now - lastHorn < 0.55) return;
+    lastHorn = now;
+    const gain = ctx.createGain();
+    const peak = 0.16 / (1 + distance * 0.055);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.025);
+    gain.gain.setValueAtTime(peak, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    gain.connect(masterGain);
+    for (const note of [0, 1]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = 318 + (variant % 5) * 16 + note * 86;
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + 0.25);
+      if (note === 1) osc.onended = () => gain.disconnect();
+    }
+  }
+
   if (typeof window !== 'undefined') {
     window.addEventListener('pointerdown', onFirstGesture, { passive: true });
     window.addEventListener('keydown', onFirstGesture, { passive: true });
   }
 
-  function update(dt, aerialState, timeState) {
+  function update(dt, aerialState, timeState, localRain = 0) {
     if (!unlocked || !ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     if (muted) {
@@ -130,7 +154,7 @@ export function createSoundEngine() {
     wasBoosting = boosting;
 
     const w = timeState?.seasonWeights;
-    const rainW = w?.rainy || 0;
+    const rainW = Math.max(w?.rainy || 0, localRain);
     const harmW = w?.harmattan || 0;
 
     // Wind rush scales with airspeed + Harmattan breeze
@@ -150,6 +174,7 @@ export function createSoundEngine() {
 
   return {
     triggerSonicBoom,
+    playTrafficHorn,
     setMuted(m) { muted = Boolean(m); },
     isMuted: () => muted,
     update,

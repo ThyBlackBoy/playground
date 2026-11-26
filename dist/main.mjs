@@ -38,7 +38,6 @@ import { rebuildStaticWorld, syncDynamicActors } from './world/spatial-grid.mjs'
 
 const MAX_DT = 0.033;
 
-// Focus velocity tracking for the look-ahead tile streamer (allocated once, never per frame).
 const _prevFocus = new THREE.Vector3();
 const _focusVel = { x: 0, y: 0, z: 0 };
 let _prevFocusValid = false;
@@ -76,18 +75,23 @@ const [rig, street] = await Promise.all([createCharacterRig(), createLagosStreet
 const zuma = createZumaLandmark({ scene, terrain: rawTerrain });
 const heroLandmarks = createNigeriaHeroLandmarks({ scene, elevation: terrain });
 const activeColliders = [...street.colliders, ...zuma.colliders];
+let featureSolidsDirty = false;
+let appendFeatureColliders = null;
 const life = createLivingWorld({
   scene, terrain, sandboxRoadAnchor: street.streetSpawn, villageAnchor: zuma.villageSpawn, colliders: activeColliders
 });
 
 function syncActiveColliders() {
   activeColliders.length = 0;
+  featureSolidsDirty = false;
   if (terrain.realMode) {
     for (let i = 0; i < liveTiles.colliders.length; i++) activeColliders.push(liveTiles.colliders[i]);
+    appendFeatureColliders?.(activeColliders);
     rebuildStaticWorld({ colliders: activeColliders, propCircles: null, roadSegments: liveTiles.roadSegments });
   } else {
     for (let i = 0; i < street.colliders.length; i++) activeColliders.push(street.colliders[i]);
     for (let i = 0; i < zuma.colliders.length; i++) activeColliders.push(zuma.colliders[i]);
+    appendFeatureColliders?.(activeColliders);
     rebuildStaticWorld({ colliders: activeColliders, propCircles: street.propCircles, roadSegments: street.roadSegments });
   }
 }
@@ -129,14 +133,21 @@ const lagoonBoat = createLagoonBoat({
 lagoonBoat.root.visible = false;
 const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja, heli, lagoonBoat];
 
-// When a live Nigerian OpenFreeMap tile arrives, sync colliders & park Danfo + Keke on the real street!
-liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn, roadSpots }) => {
+let parkedAtLiveRoad = false;
+liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn, roadSpots, evicted }) => {
   syncActiveColliders();
-  if (roadSpawn && terrain.realMode) {
-    danfoSuleja.root.position.set(roadSpawn.x, terrain.height(roadSpawn.x, roadSpawn.z), roadSpawn.z);
-    danfoSuleja.root.rotation.y = roadSpawn.yaw;
-    kekeSuleja.root.position.set(roadSpawn.x + 4.2, terrain.height(roadSpawn.x + 4.2, roadSpawn.z + 2.0), roadSpawn.z + 2.0);
-    kekeSuleja.root.rotation.y = roadSpawn.yaw;
+  if (evicted) return;
+  if (roadSpawn && terrain.realMode && !parkedAtLiveRoad) {
+    parkedAtLiveRoad = true;
+    const { x, z, yaw, rw } = roadSpawn;
+    const shoulder = (rw ?? 7) * 0.5 + 1.25;
+    const px = x + Math.cos(yaw) * shoulder, pz = z - Math.sin(yaw) * shoulder;
+    const kx = px - Math.sin(yaw) * 6, kz = pz - Math.cos(yaw) * 6;
+    for (const [vehicle, sx, sz] of [[danfoSuleja, px, pz], [kekeSuleja, kx, kz]]) {
+      if (vehicle === activeVehicle) continue;
+      vehicle.root.position.set(sx, terrain.height(sx, sz), sz);
+      vehicle.root.rotation.y = yaw;
+    }
   }
   if (roadSpots && roadSpots.length > 0 && terrain.realMode) {
     life.seedFromLiveRoads(roadSpots);
@@ -173,6 +184,7 @@ camRig.state.pitch = -0.14;
 const _lookDelta = { x: 0, y: 0 };
 const _exitPos = new THREE.Vector3();
 const _locoInput = { forward: 0, right: 0, run: false, sprint: false, jump: false };
+const _wardrobeIdle = { forward: 0, right: 0, run: false, sprint: false, jump: false };
 const _hudState = { activePrompt: null, cameraMode: 'TP', fpBlend: 0, aerialState: null, waypoint: null, playerPos: null };
 const _vehPrompt = { id: '', prompt: '' };
 
@@ -266,6 +278,7 @@ function triggerSkyDrop({ x, z, dropAlt = 340, yaw = 0, name = 'Drop Zone' }) {
 
 /** Live Real-Nigeria GPS Sky-Drop: streams real AWS DEM + OpenFreeMap buildings/roads/water! */
 function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }) {
+  parkedAtLiveRoad = false;
   if (activeVehicle) exitVehicle();
   setSandboxVisibility(false);
   terrain.setRealOrigin(lat, lng, name);
@@ -273,7 +286,6 @@ function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }
   heroLandmarks.syncForOrigin({ lat, lng, name });
   syncActiveColliders();
 
-  // Park Danfo, Keke, Chopper & Lagoon Boat near local origin (0, 0) while live road segment streams in
   danfoSuleja.root.position.set(-5, terrain.height(-5, 6), 6);
   kekeSuleja.root.position.set(5, terrain.height(5, 6), 6);
   heli.root.position.set(14, terrain.height(14, 12), 12);
@@ -388,6 +400,16 @@ function stepSimulation(dt) {
     hud.update(dt, _hudState);
     return;
   }
+  if (features?.wardrobeRoom?.isOpen) {
+    input.consumeLookDelta(_lookDelta);
+    if (features.wardrobeRoom.autoSpin && Math.abs(_lookDelta.x) < 1) {
+      camRig.state.yaw += dt * 0.45;
+    }
+    loco.update(dt, _wardrobeIdle, camRig.state.yaw);
+    camRig.updatePhotoOrbit(dt, loco.root.position, _lookDelta, _wardrobeIdle);
+    hud.update(dt, _hudState);
+    return;
+  }
   if (input.consumeMapToggle()) {
     worldMap.toggle();
   }
@@ -477,11 +499,14 @@ function stepSimulation(dt) {
     }
   }
 
+  if (featureSolidsDirty) syncActiveColliders();
   syncDynamicActors({
     playerPos: loco.root.position,
     playerOnFoot: !activeVehicle && !aerial.state.active,
     vehicles,
+    traffic: features?.liveTraffic?.activeVehicles,
     npcs: life.npcs,
+    assignedNpcs: features?.assignedLife?.solidNpcs,
     animals: features?.wildlife?.streetAnimals
   });
 
@@ -502,7 +527,7 @@ function stepSimulation(dt) {
       aerial.setAerialMode(next);
       hud.showToast(next === 'CHUTE' ? 'Parachute deployed!' : 'Cut away — Wingsuit!');
     }
-    aerial.update(dt, input.state, camRig.state.pitch, time.state.windStrength);
+    aerial.update(dt, input.state, camRig.state.flightAimPitch, time.state.windStrength);
     if (aerial.state.active) {
       camRig.updateAerial(dt, loco.root.position, aerial.state, _lookDelta);
     } else {
@@ -546,8 +571,6 @@ function stepSimulation(dt) {
   const focusPos = activeVehicle ? activeVehicle.root.position : loco.root.position;
   time.update(dt);
 
-  // Focus velocity from position delta: uniform across walking, driving and Sonic flight, and
-  // allocation-free (the streamer only ever reads x/z).
   if (_prevFocusValid && dt > 0) {
     const invDt = 1 / dt;
     _focusVel.x = (focusPos.x - _prevFocus.x) * invDt;
@@ -570,11 +593,11 @@ function stepSimulation(dt) {
     zuma.update(dt, focusPos);
   }
   sky.update(dt, time.state, focusPos, terrain.realMode);
-  weather.update(dt, focusPos, time.state);
-  sound.update(dt, aerial.state, time.state);
   life.update(dt, focusPos);
   windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
   features.update(dt, focusPos, _focusVel);
+  weather.update(dt, focusPos, time.state, features.localRain);
+  sound.update(dt, aerial.state, time.state, features.localRain);
   weatherPanel.update();
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
@@ -603,13 +626,13 @@ function stepSimulation(dt) {
   hud.update(dt, _hudState);
 }
 
-// 10 Charlie Expansion Features Hub (Cockpit HUD, Night Lights, Bridges, Wardrobe, Sky Rings, Props, Phone/Radio, Weather Shaders, Extra Landmarks, IndexedDB)
 const features = createFeaturesHub({
-  scene, rendererCore, debug, liveTiles, terrain, rig, loco, aerial, camRig, time, hud, vehicles,
+  scene, rendererCore, debug, liveTiles, terrain, rig, loco, aerial, camRig, time, hud, vehicles, sandboxRoads: street.roadSegments, sound,
+  onSolidsChanged: () => { featureSolidsDirty = true; },
   triggerRealNigeriaSkyDrop, getActiveVehicle: () => activeVehicle, isRafPaused: () => rafPaused
 });
+appendFeatureColliders = features.appendStaticColliders;
 
-// Initial warm-up
 cells.primeAround(loco.root.position.x, loco.root.position.z);
 street.update(0, loco.root.position);
 sky.update(0, time.state, loco.root.position);

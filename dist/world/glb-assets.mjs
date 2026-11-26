@@ -118,7 +118,7 @@ function applySharedVehiclePbrSlots(model, paintHex = PALETTE.goldAccent) {
   model.traverse((o) => {
     if (!o.isMesh) return;
     const mName = o.material?.name || '';
-    if (/Glass|Canopy/i.test(mName) || /Glass|Windshield|Window/i.test(o.name)) {
+    if (/Glass/i.test(mName) || /Glass|Windshield|Window/i.test(o.name)) {
       o.material = glassMat;
     } else if (/Chrome|Rim|Mullion/i.test(mName)) {
       o.material = chromeMat;
@@ -147,7 +147,11 @@ export function upgradeVehicleWithGlb(chassisGroup, filename, opts = {}) {
     let rotorMain = null;
     let rotorTail = null;
     model.traverse((o) => {
-      if (/^Door_(FL|FR|RL|RR)$/i.test(o.name)) doors[o.name.toUpperCase()] = o;
+      if (/^Door_(FL|FR|RL|RR)$/i.test(o.name)) {
+        o.userData.closedX = o.position.x;
+        o.userData.closedZ = o.position.z;
+        doors[o.name.toUpperCase()] = o;
+      }
       else if (/^Wheel_(FL|FR|RL|RR)$/i.test(o.name)) wheels[o.name.toUpperCase()] = o;
       else if (/^Rotor_Main$/i.test(o.name)) rotorMain = o;
       else if (/^Rotor_Tail$/i.test(o.name)) rotorTail = o;
@@ -162,9 +166,10 @@ export function upgradeVehicleWithGlb(chassisGroup, filename, opts = {}) {
         const wNode = wheels[order[i]];
         const hub = wheelMeshes[i];
         if (wNode && hub) {
-          for (const c of hub.children) c.visible = false;
+          const axle = hub.userData.axle || hub;
+          for (const child of axle.children) child.visible = false;
           wNode.position.set(0, 0, 0);
-          hub.add(wNode);
+          axle.add(wNode);
         }
       }
       if (wheels.WHEEL_FR && wheelMeshes.length === 3) wheels.WHEEL_FR.visible = false;
@@ -177,7 +182,7 @@ export function upgradeVehicleWithGlb(chassisGroup, filename, opts = {}) {
 }
 
 /** Populates a real-world or sandbox cluster with 3-tier LOD .glb buildings, trees, cars & animals (§4b). */
-export function createGlbWorldDressings({ scene, terrain }) {
+export function createGlbWorldDressings({ scene, terrain, onSolidsChanged }) {
   const group = new THREE.Group();
   group.name = 'RealGlbKitDressings';
   scene.add(group);
@@ -186,25 +191,41 @@ export function createGlbWorldDressings({ scene, terrain }) {
   let canonicalHidden = false;
   let lastLodX = 1e9;
   let lastLodZ = 1e9;
+  let generation = 0;
+  const bounds = new THREE.Box3();
 
   function clear() {
     for (let i = 0; i < entries.length; i++) {
       if (entries[i].obj) group.remove(entries[i].obj);
     }
     entries = [];
+    generation++;
+    onSolidsChanged?.();
   }
 
   async function applyEntryLod(entry, tier) {
+    const ticket = generation;
     entry.tier = tier;
     await waitForIdleGameplay();
     if (canonicalHidden) return;
     const m = await loadKitModel(entry.stem, { ...entry.opts, lodTier: tier });
-    if (!m || canonicalHidden || entry.tier !== tier) return;
+    if (!m || canonicalHidden || entry.tier !== tier || ticket !== generation) return;
     if (entry.obj) group.remove(entry.obj);
     m.position.set(entry.x, terrain.height(entry.x, entry.z), entry.z);
     m.rotation.y = entry.yaw;
     group.add(m);
     entry.obj = m;
+    if (!entry.collider) {
+      bounds.setFromObject(m);
+      if (entry.stem === 'tree.glb' || entry.stem === 'palm.glb' || entry.stem === 'streetlight.glb') {
+        const radius = entry.stem === 'tree.glb' ? 0.46 : 0.29;
+        bounds.min.set(entry.x - radius, m.position.y, entry.z - radius);
+        bounds.max.set(entry.x + radius, m.position.y + 2.3, entry.z + radius);
+      }
+      entry.collider = { minX: bounds.min.x, minY: bounds.min.y, minZ: bounds.min.z,
+        maxX: bounds.max.x, maxY: bounds.max.y, maxZ: bounds.max.z };
+      onSolidsChanged?.();
+    }
   }
 
   function spawnAt(stem, x, z, yaw, opts, refX, refZ) {
@@ -227,10 +248,6 @@ export function createGlbWorldDressings({ scene, terrain }) {
     spawnAt('building_shop.glb', cx - 18, cz + 22, Math.PI * 0.65, { targetHeight: 5.4 }, cx, cz);
     spawnAt('building_balcony.glb', cx + 28, cz + 18, -Math.PI * 0.72, { targetHeight: 9.8 }, cx, cz);
     spawnAt('building_tower.glb', cx + 62, cz - 58, 0.15, { targetHeight: 28.0 }, cx, cz);
-
-    spawnAt('taxi.glb', cx - 10, cz + 11, 0.85, { targetLength: 4.3 }, cx, cz);
-    spawnAt('sportscar.glb', cx + 12, cz + 9, -0.65, { targetLength: 4.2 }, cx, cz);
-    spawnAt('truck.glb', cx - 28, cz + 6, 1.5, { targetLength: 6.1 }, cx, cz);
 
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.25;
@@ -258,6 +275,10 @@ export function createGlbWorldDressings({ scene, terrain }) {
     group,
     populateAround,
     updateLodAround,
+    appendColliders(out) {
+      if (canonicalHidden) return;
+      for (const entry of entries) if (entry.collider) out.push(entry.collider);
+    },
     clear,
     setCanonicalHidden(h) {
       canonicalHidden = Boolean(h);

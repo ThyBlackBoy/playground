@@ -30,26 +30,6 @@ export const RIG_PALETTE = Object.freeze({
 
 let cachePromise = null;
 let maskPromise = null;
-let sharedGarmentMat = null;
-
-function getSharedGarmentMaterial() {
-  if (!sharedGarmentMat) {
-    sharedGarmentMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.78,
-      roughnessMap: getCategoryRoughnessMap('cloth'),
-      metalness: 0.0,
-      ior: 1.46,
-      specularIntensity: 0.28,
-      sheen: 0.68,
-      sheenRoughness: 0.52,
-      sheenColor: new THREE.Color(0xf5ede0),
-      envMapIntensity: 0.70
-    });
-  }
-  return sharedGarmentMat;
-}
 
 function loadMask() {
   if (!maskPromise) {
@@ -289,10 +269,8 @@ export function applyRigAppearance(model, {
     uniforms.hasMask.value = 1;
   }).catch(() => {});
 
-  const garmentMat = getSharedGarmentMaterial();
-
   const outfitMeshes = {};
-  let primarySkinSkeleton = null;
+  const looseOutfits = [];
 
   model.traverse((o) => {
     if (!o.isSkinnedMesh && !o.isMesh) return;
@@ -300,31 +278,25 @@ export function applyRigAppearance(model, {
     o.receiveShadow = true;
     o.frustumCulled = false;
 
+    // Unfinished garment shells from the old costume pass. They skin into a
+    // folded sheet that trails the body, so they stay off the character.
     if (/^Outfit_/i.test(o.name)) {
-      const key = o.name.replace(/^Outfit_/i, '').toLowerCase();
-      outfitMeshes[key] = o;
-      o.userData.outfitParent = o.parent;
-      o.material = garmentMat;
-      o.visible = key === 'casual';
+      looseOutfits.push(o);
       return;
     }
-    if (o.isSkinnedMesh && o.skeleton && !primarySkinSkeleton) {
-      primarySkinSkeleton = o.skeleton;
-    }
-
     // MeshPhysicalMaterial skin & base with dermal SSS approximation via warm sheenColor + spatial roughness (§2)
     const mat = new THREE.MeshPhysicalMaterial({
       color: o.material?.color ? o.material.color.clone() : new THREE.Color(0xffffff),
       map: o.material?.map || null,
-      roughness: 0.56,
+      roughness: 0.62,
       roughnessMap: getCategoryRoughnessMap('skin'),
       metalness: 0.0,
-      ior: 1.45,
-      specularIntensity: 0.48,
-      sheen: 0.42,
-      sheenRoughness: 0.48,
-      sheenColor: new THREE.Color(0xd97356),
-      envMapIntensity: 0.78
+      ior: 1.4,
+      specularIntensity: 0.2,
+      sheen: 0.12,
+      sheenRoughness: 0.55,
+      sheenColor: new THREE.Color(0xc4866a),
+      envMapIntensity: 0.45
     });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.maskMap = uniforms.maskMap;
@@ -347,11 +319,17 @@ export function applyRigAppearance(model, {
           if (hasMask > 0.5) {
             vec4 m = texture2D(maskMap, vMapUv);
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-            float shade = clamp(lum / 0.088, 0.55, 1.55);
+            float shade = clamp(0.55 + lum * 1.35, 0.4, 1.25);
             vec3 tinted = diffuseColor.rgb;
-            if (m.r > 0.2) tinted = mix(tinted, skinTint * shade, m.r * 0.92);
-            if (m.g > 0.2) tinted = mix(tinted, topTint * shade, m.g * 0.92);
-            if (m.b > 0.2) tinted = mix(tinted, trouserTint * shade, m.b * 0.92);
+            vec3 skinGrade = skinTint / vec3(0.62, 0.42, 0.32);
+            if (m.r > 0.2) tinted = mix(tinted, clamp(diffuseColor.rgb * skinGrade, 0.0, 1.2), m.r * 0.82);
+            if (m.g > 0.2) tinted = mix(tinted, topTint * shade, m.g * 0.9);
+            if (m.b > 0.2) tinted = mix(tinted, trouserTint * shade, m.b * 0.9);
+            float hairMask = 1.0 - max(m.r, max(m.g, m.b));
+            if (hairMask > 0.72) {
+              vec3 strands = hairTint * clamp(0.45 + lum * 2.4, 0.35, 1.15);
+              tinted = mix(diffuseColor.rgb, strands, 0.86);
+            }
             diffuseColor.rgb = tinted;
           }`)
         .replace('#include <dithering_fragment>', `
@@ -365,17 +343,9 @@ export function applyRigAppearance(model, {
     o.material = mat;
   });
 
-  // Share the single Mixamo THREE.Skeleton across all 5 garments & detach inactive garments from scene graph
-  // so updateMatrixWorld() computes bone matrices once per frame instead of 6x!
-  for (const [key, gMesh] of Object.entries(outfitMeshes)) {
-    if (primarySkinSkeleton && gMesh.isSkinnedMesh && gMesh.skeleton !== primarySkinSkeleton) {
-      const oldSkel = gMesh.skeleton;
-      gMesh.bind(primarySkinSkeleton, gMesh.bindMatrix);
-      oldSkel?.dispose?.();
-    }
-    if (key !== 'casual' && gMesh.parent) {
-      gMesh.parent.remove(gMesh);
-    }
+  for (const gMesh of looseOutfits) {
+    gMesh.visible = false;
+    if (gMesh.parent) gMesh.parent.remove(gMesh);
   }
   uniforms.outfitMeshes = outfitMeshes;
   return uniforms;

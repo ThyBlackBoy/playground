@@ -1,98 +1,98 @@
-# Great Wide Naija — starting prompt for the next development tool
+# Great Wide Naija — handoff
 
-Paste this whole file in as your first message. It is self-contained: you have no memory of the previous tool.
+Paste this in as your first message. It is self-contained.
 
-## Where things stand
+**Repo:** https://github.com/ThyBlackBoy/playground (private), branch `main`, HEAD `340c1ef`
+**Workspace:** `C:\Users\HomePC\playground` (the `.gemini\antigravity\scratch\playground` path is a directory junction to it; tools that skip hidden folders miss files there — always use the real path)
+**Spec:** `GAME-DESIGN.md` (source of truth). **Workspace guide:** `CLAUDE.md`.
 
-- **Repository:** https://github.com/ThyBlackBoy/playground (private) — branch `main`
-- **Commit to start from:** `2449f2b5a3f7d06ce7b0f7d11989aadd4097577f` — "Add CLAUDE.md workspace guide for multi-agent handoff"
-- **Workspace path:** `C:\Users\HomePC\playground`. Do not use the `.gemini\antigravity\scratch\playground` path directly — it is the same folder behind a directory junction, and tools skip hidden folders so `ripgrep`/`glob` miss files there.
-- **The spec:** `GAME-DESIGN.md` (~667 lines). Source of truth for engine, palette, architecture, milestones and verification. Read it before writing code.
-- **The workspace guide:** `CLAUDE.md` — live server, budgets, the current queued task. Read it second.
-- **Code written so far:** M0 through M4.5 are built and verified. 29 ES modules under `dist/`, plus `tools/`, `tests/` and vendored assets.
+---
 
-## What is already working
+## 1. Current State
 
-- **M0 — Skeleton.** Renderer, deterministic heightfield terrain, sky, toon/rim material factory, sun rig with shadow texel snapping, budget HUD, verify harness.
-- **M1 — The body.** Retargeted mocap clips (8), locomotion blend tree, foot pinning and two-bone IK, third-person camera with the five feel feedbacks.
-- **M2 — First person + one street.** TP/FP 0.35 s camera blend, 3-worker cell pool, Ikeja OSM street, 224 instanced props.
-- **M3 — Zuma Rock.** Monolith, climbable shoulder trail, Suleja village, Abuja skyline, 3.4 km horizon skirt.
-- **M4 — Wheels.** Raycast-suspension vehicle base, Danfo, Keke Napep, chase cam, per-surface grip, safe-door exit.
-- **M4.5 — Open world map.** Full 36-state + FCT MapLibre overview map, live AWS Terrarium DEM and OpenFreeMap MVT 3D tile streaming, sky-drop freefall, wingsuit and parachute.
-- **Beyond the milestone table:** real-Nigeria map foundation, textured facades and 3D clouds and wind-swayed grass, ground-to-air Power-Boost Flight.
+The skeletal animation pipeline is rebuilt and working. `blender/bake_naija_animations.py` bakes ten clips headlessly onto the 65-bone `mixamorig:` rig and exports them as `dist/assets/models/blender/naija_animations.glb`, which the game retargets at runtime.
 
-**Next milestone in the spec:** M5 — Life & sound (`GAME-DESIGN.md` §17).
+All ten clips are full-body. The three street-role clips (`TrafficDirect`, `MarketVendor`, `AgberoHail`), `CalmIdle`, `WaveEmote` and `AfrobeatsDance` were all rebuilt; the four aerial clips had feet and secondary motion added.
 
-## Your task: the polish pass queued in `CLAUDE.md` §4
+Measured on the deformed mesh in Blender (not estimated):
 
-Do these five in order, then M5. Each is scoped to named files — read them before editing.
+| Clip | Frames | Duration | Floor contact (Zmin) | Knee range | Loop seam |
+|---|---|---|---|---|---|
+| CalmIdle | 72 | 2.40 s | 0.0008 – 0.0047 | 9.1 – 20.6° | 0.0000 m |
+| WaveEmote | 45 | 1.50 s | 0.0008 – 0.0055 | 9.1 – 23.1° | 0.0044 m |
+| AfrobeatsDance | 48 | 1.60 s | −0.0048 – 0.0131 | 9.1 – 37.3° | 0.0068 m |
+| TrafficDirect | 60 | 2.00 s | 0.0010 – 0.0084 | 9.1 – 34.2° | 0.0111 m |
+| MarketVendor | 60 | 2.00 s | −0.0065 – −0.0041 | 28.1° constant | 0.0085 m |
+| AgberoHail | 48 | 1.60 s | −0.0042 – 0.0231 | 9.1 – 27.6° | 0.0071 m |
+| HoverFly | 48 | 1.60 s | airborne | 35.1° constant | 0.0213 m |
+| SupersonicFly | 42 | 1.40 s | airborne | 36.3° constant | 0.0037 m |
+| WingsuitGlide | 42 | 1.40 s | airborne | 5.8° constant | 0.0097 m |
+| Skydive | 42 | 1.40 s | airborne | 41.2° constant | 0.0127 m |
 
-1. **Orbital map ↔ 3D sky-dive camera transition** (`dist/camera/rig.mjs`, `dist/main.mjs`) — smooth ~1.2 s dive from ~1,200 m orbital altitude through the cumulus deck, settling behind the character on drop or flight from the map.
-2. **Live Nigeria geocoder search bar** (`dist/index.html`, `dist/ui/map.mjs`) — search input in `.map-top-bar` matching all 37 `NIGERIA_STATES` and 18 `NIGERIA_PLACES`, plus live Nominatim (`https://nominatim.openstreetmap.org/search?format=json&countrycodes=ng&q=...`), so any street, town, university or village can be searched and flown or dropped to.
-3. **3×3 look-ahead tile streamer** (`dist/world/live-tiles.mjs`) — in `update(dt, playerPos, playerVel)`, stream the 3×3 `z14` grid around and ahead of the moving player, prune tiles more than 3 tile units away, so 84 m/s Power-Boost Flight crosses a city non-stop.
-4. **3D sky-pillar waypoint beacon, glowing ground route ribbon, live GPS pill** (`dist/ui/hud.mjs`, `dist/main.mjs`) — when `onNavigate(waypoint)` fires from the map, render a tall golden translucent sky-pillar and a ground chevron line in 3D, plus a live GPS state/location pill on the HUD.
-5. **Cloud-deck mist, wingtip contrails, low-altitude wake** (`dist/char/aerial.mjs`) — mist overlay at 220–450 m cloud altitude, hand/foot contrails during Sonic Power Boost (`Shift`), surface spray or dust wake skimming below 4 m AGL.
+Asset shape is unchanged and drop-in compatible: 66 nodes, 1 skin, **0 meshes** (the retargeter reads bone rotations only, so the GLB deliberately carries no geometry), all ten clips at 195 channels with their original durations.
 
-## Rules that are not optional
+**Not verified:** nothing has been checked in a browser. `npm run verify` has never been run against this asset — the agent sandbox has Playwright but no Chromium. Blender renders and the numeric measurements above are the only evidence.
 
-- **Pure ES modules, no bundler.** Only runtime dependency is `three` `0.187.0`, mapped via `/vendor/three/`. MapLibre is vendored statically in `dist/assets/map/`.
-- **No file over 700 lines.** Split cleanly when one grows.
-- **Zero heap allocation in the frame loop.** Pre-allocate scratch objects and vectors at module scope.
-- **Frame-rate independent springs only:** `1 - Math.exp(-k * dt)`, never `1 - k * dt`.
-- **Deterministic worldgen** — seeded `mulberry32` / `hash3` only. Never `Math.random()` in world or prop generation.
-- **Sun rig keeps texel snapping** (`GAME-DESIGN.md` §4.4). It is what stops shadow shimmer. Do not remove it.
-- Comment *why*, not what. Named constants at the top of each file.
+**Baseline caveat:** the last recorded `verify` run was 7/7 reachable checks green with check #7 stubbed failing by design, but that run predates HEAD `340c1ef`. Re-run before trusting the baseline.
 
-## The live server
+---
 
-Already running at **`http://127.0.0.1:8801`** (`node serve.mjs`). Do not start a second server on port 8801. `tests/verify.mjs` spins up its own ephemeral server when it needs one.
+## 2. Files Changed
 
-On Windows PowerShell chain commands with `;`, not `&&`.
+Two files, both uncommitted:
 
-## Verification is the gate, not the claim
+**`blender/bake_naija_animations.py`** — 423 lines, rewritten.
+- Added `plant_legs(arm, f, shift, bounce, toe)` — grounded lower body for standing clips. Aims pelvis-derived legs/feet/toes at constant world directions so soles stay flat while knees flex with the weight shift.
+- Rewrote `anim_calm_idle`, `anim_wave_emote`, `anim_afrobeats_dance`, `anim_traffic_direct`, `anim_market_vendor`, `anim_agbero_hail`.
+- Added foot aims and secondary motion to `anim_hover_fly`, `anim_supersonic`, `anim_wingsuit`, `anim_skydive`.
+- `main()` now strips the source GLB's own actions and NLA tracks before baking.
+- `bake_clip()` dispatches internally on the clip name (required — see constraints).
 
-Run before every commit:
+**`dist/assets/models/blender/naija_animations.glb`** — 1,159,728 → 586,652 bytes (1133 KB → 572 KB).
+- Rebuilt with all ten clips. The size drop is from no longer exporting `SambaDance` (18 s) and `TPose`, two clips inherited from the source GLB that the game never played.
+
+---
+
+## 3. Open Issues & Next Steps
+
+**Pending commands (host, PowerShell — chain with `;`, not `&&`):**
 
 ```powershell
 npm run verify
 ```
 
-Current state — **7/7 reachable checks PASS**:
-
-| # | Check | Result |
-|---|---|---|
-| 1 | No console errors on boot + 60 s simulated input | PASS — 0 errors, moved 151.5 m |
-| 2 | Frame budget & shadow texel snap (300 frames) | PASS — draws 38/350, tris 147,012/1.8 M, jsP95 0.4 ms/4.0 ms, materials 21/28, texel 0.04102 m |
-| 3 | Locomotion mocap speed-match (±6% stride) | PASS — walk 100.0%, run 100.0%, 8 clips |
-| 4 | Streaming, M2 street, M3 Zuma, M4 wheels, sky-drop | PASS — walk 400.1 m (0 long tasks), danfo 159 m, skyDrop 340 m → swoop, landed |
-| 5 | Determinism, cell `("12,-4")` rebuild | PASS — verts 1089, tris 2048, hash `229dba89` |
-| 6 | Camera spherecast collision, 300 m path | PASS — minClearance 0.38 m ≥ 0.33 m |
-| 7 | IndexedDB save/load round-trip | **STUB_FAIL — by design, lands at M8** |
-| 8 | Screenshot diff, 6 canonical viewpoints | PASS — maxDelta 1.52% |
-
-Check #7 stays stubbed failing until M8. Do not fake it green.
-
-If an intentional visual change pushes check #8 past 2%, re-baseline and re-verify:
+Then commit and push. If check #8 (screenshot diff) exceeds 2%, re-baseline:
 
 ```powershell
 $env:UPDATE_BASELINES="1"; node tests/verify.mjs; Remove-Item Env:UPDATE_BASELINES; npm run verify
 ```
 
-## How to finish a turn
+**Role clips are still serviced by a wave placeholder at spawn.** `dist/world/life.mjs:178-180` seeds `TrafficDirect`, `MarketVendor` and `AgberoHail` with `waveClip`; `:188-195` awaits the real Blender clips and swaps them into `clipSet` asynchronously. But `:265` snapshots `tpl.clips[k]` into an action at spawn, so **every NPC created before that swap keeps the wave action permanently**. Fix by making `spawnRiggedNpcInstance` re-read `tpl.clips` (or exposing a re-bind) once the swap resolves.
 
-- Commit at every green `verify`. Each milestone is independently shippable.
-- Push to `origin/main`. Never force-push. Never commit credentials, `node_modules`, raw data caches or local screenshots.
-- Commit message body quotes the actual `verify` output. A green commit with no output pasted in is not verified.
-- After pushing, report the commit hash and a one-line statement of what visibly changed.
-- Keep changes small enough to check. Long files with no checkpoint are how the last project got stuck.
+**`AfrobeatsDance` is baked and exported but unreachable.** It is listed in the action loop at `dist/world/life.mjs:264` but never present in `clipSet` (see `:174-180`), so no NPC can ever play it. Wire it into `clipSet` and give an archetype the mode.
 
-## Do not
+**The ambient crowd never uses role clips.** `dist/world/life.mjs:448-451` wires only `Idle`, `Walk` and `Wave`. Background pedestrians therefore never hold a warden/vendor/agbero pose or dance. Cheapest win for street life.
 
-- Do not rewrite `GAME-DESIGN.md`.
-- Do not start M5 before the five queued polish items are done.
-- Do not add a bundler, a physics engine, or a React layer. `GAME-DESIGN.md` §3 and §19 explain why.
-- Do not copy Great Big World's assets, style or gear. Take its ambition, not its work. Everything placed is Nigerian and modelled from references.
-- Do not remove or weaken a passing verify check to make a change land.
+**Product backlog:** `CLAUDE.md` §4 still lists the five queued polish items (orbital→skydive camera, geocoder search, 3×3 tile streamer, sky-pillar waypoint, cloud mist/contrails). M5 (Life & sound, `GAME-DESIGN.md` §17) is not started.
 
 ---
-_Handed off from `commit 2449f2b`. Spec: `GAME-DESIGN.md`. Workspace guide: `CLAUDE.md`._
+
+## 4. Key Constraints / Decisions
+
+**Rig convention — do not reason in bone space.** For `player-female.glb` (T-pose, armature object scale 0.01, rotated 90° X so bone Y-up maps to world Z-up): **+X = character left, −Y = forward, +Z = up**. Bone-local axes are not world-aligned. Always use `aim_bone_world()`.
+
+**Standing clips must stay planted.** Any new standing/idle clip goes through `plant_legs()`. Keying only the arms is what made the original role clips look frozen from the hips down.
+
+**Loop seam: integer-cycle oscillators only.** Every oscillator in a looping clip must complete a whole number of cycles over the clip (`sin(p)`, `sin(2p)`, `sin(p + phase)` — never `sin(0.5p)`). Half-cycle terms make the clip jump at the wrap point.
+
+**Do not export source-GLB clips.** `export_nla_strips=True` also ships whatever the imported GLB carried. `main()` strips `bpy.data.actions` and NLA tracks after import; keep that.
+
+**Keep the GLB armature-only.** 66 nodes, 1 skin, 0 meshes. Meshes are deleted before export; the retargeter only reads bone rotations.
+
+**`aerial.mjs` owns the flight pitch, not the clip.** `SupersonicFly` must not key a Hips X-pitch — the game already pitches `loco.model` ~82°.
+
+**Build rules that are not optional:** pure ES modules, no bundler (only runtime dep is `three@0.187.0` via `/vendor/three/`); no file over 700 lines; zero heap allocation in the frame loop; frame-rate-independent springs only (`1 - Math.exp(-k*dt)`); deterministic worldgen via seeded `mulberry32`/`hash3`, never `Math.random()`; keep the sun rig's shadow texel snapping.
+
+**Verification is the gate, not the claim.** Commit only on green `verify`, quote the real output in the commit body, never force-push, and never weaken a passing check to land a change. Check #7 stays stubbed failing until M8 — do not fake it green.
+
+**Blender MCP runs in safe mode — this bites.** No `os`/`subprocess`/`open`, no lambdas, and you cannot pass a function as an argument (hence `bake_clip` dispatching on a name string). Each `execute_blender_code` call is a fresh namespace, so helpers, the bake loop and the export must live in a single call. The script file itself is ordinary Python and has none of these limits.

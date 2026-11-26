@@ -77,6 +77,7 @@ export function createVehicle({
   camBaseDistance = 7.4
 }) {
   const root = mesh;
+  const wheelGround = new Float32Array(wheels.length);
   const startY = terrain.height(spawn.x, spawn.z);
   root.position.set(spawn.x, startY, spawn.z);
   root.rotation.y = spawn.yaw || 0;
@@ -145,7 +146,11 @@ export function createVehicle({
       const openAmt = Math.sin((state.doorTimer / 0.65) * Math.PI) * 0.72;
       const doors = bodyPivot?.userData?.articulated?.doors;
       if (doors?.DOOR_FL) doors.DOOR_FL.rotation.y = -openAmt;
-      if (doors?.DOOR_FR && kind === 'danfo') doors.DOOR_FR.position.z = -openAmt * 0.85;
+      const slider = doors?.DOOR_RR;
+      if (slider && kind === 'danfo') {
+        slider.position.x = slider.userData.closedX + openAmt * 0.13;
+        slider.position.z = slider.userData.closedZ - openAmt * 0.85;
+      }
     }
     if (!state.occupied && state.doorTimer <= 0 && Math.abs(state.speed) < 0.01 && Math.abs(state.suspVel) < 0.01 && Math.abs(state.vx) < 0.01 && Math.abs(state.vz) < 0.01) {
       return;
@@ -240,6 +245,7 @@ export function createVehicle({
       const wx = root.position.x + w.x * cosY + w.z * sinY;
       const wz = root.position.z - w.x * sinY + w.z * cosY;
       const hitY = sampleWorldGroundY(terrain, wx, wz);
+      wheelGround[i] = hitY;
       sumY += hitY;
       if (w.z >= 0) { frontY += hitY; frontN++; } else { rearY += hitY; rearN++; }
       if (w.x < 0) { leftY += hitY; leftN++; } else if (w.x > 0) { rightY += hitY; rightN++; }
@@ -282,7 +288,10 @@ export function createVehicle({
       const wm = wheelMeshes[i];
       const spec = wheels[i];
       if (!wm || !spec) continue;
-      wm.rotation.x += (fwdVel * safeDt) / (spec.radius || 0.32);
+      const travel = spec.restLength * 0.7;
+      wm.position.y = spec.y + clamp(wheelGround[i] - root.position.y, -travel, travel);
+      const axle = wm.userData.axle || wm;
+      axle.rotation.x += (fwdVel * safeDt) / (spec.radius || 0.32);
       if (spec.steer) {
         wm.rotation.y = state.steer * 0.42;
       }

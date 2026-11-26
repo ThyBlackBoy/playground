@@ -509,6 +509,14 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
 
   function renderOutfits() {
     appHeader('👕 Character & Fits', wardrobe.gender === 'male' ? 'Male' : 'Female');
+    const mirror = document.createElement('button');
+    mirror.className = 'np-item active';
+    mirror.textContent = 'Open wardrobe mirror (C)';
+    mirror.addEventListener('click', () => {
+      setOpen(false);
+      deps.wardrobeRoom?.open();
+    });
+    screenEl.appendChild(mirror);
     if (studioAvatar) {
       const sTitle = document.createElement('div');
       sTitle.className = 'np-sub'; sTitle.style.fontWeight = '800'; sTitle.textContent = '✨ Studio Mixamo PBR .glb Avatars';

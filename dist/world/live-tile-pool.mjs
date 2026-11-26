@@ -13,6 +13,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
   const loadedTiles = new Map();
   const wanted = new Set();
   const pendingBuildQueue = [];
+  let roadRevision = 0;
 
   const mvtWorkers = [];
   const workerCallbacks = new Map();
@@ -71,6 +72,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
   }
 
   function rebuildColliderList() {
+    roadRevision++;
     colliders.length = 0;
     roadSegments.length = 0;
     for (const t of loadedTiles.values()) {
@@ -216,7 +218,10 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
       loadedTiles, anchorTx: cx, anchorTy: cy, keepKey,
       preset: getPreset(), onDispose: disposeTileGroup
     });
-    if (evicted) rebuildColliderList();
+    if (evicted) {
+      rebuildColliderList();
+      onTileBuiltRef.current?.({ evicted: true });
+    }
   }
 
   function requestGrid(cx, cy, originSnapshot, keepKey) {
@@ -258,6 +263,8 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
     anchorTx = null;
     anchorTy = null;
     colliders.length = 0;
+    roadSegments.length = 0;
+    roadRevision++;
     activeRoadSpawn = null;
   }
 
@@ -269,6 +276,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
     get activeOrigin() { return activeOrigin; },
     set activeOrigin(v) { activeOrigin = v; },
     get activeRoadSpawn() { return activeRoadSpawn; },
+    get roadRevision() { return roadRevision; },
     set lastFlightSpeed(v) { lastFlightSpeed = v; },
     ensureTile,
     flushOneQueuedTile,

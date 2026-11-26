@@ -5,8 +5,10 @@
 //   4. Popular Nigerian Agberos (Motor-Park Touts / Conductors) at Bus Stops with Regional Pidgin Callouts (`AgberoHail`)
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
+import { detectNigerianLocation } from './state-identity.mjs';
 import { spawnRiggedNpcInstance, waitUntilGameplayLive } from './life.mjs';
 
 // 39 Real-GPS Flagship Nigerian Markets across ALL 36 States + FCT!
@@ -170,7 +172,7 @@ function makeSpeechSprite(initialText) {
   };
 }
 
-export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPack, getActiveVehicle, onToast }) {
+export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPack, getActiveVehicle, onToast, onSolidsChanged }) {
   const group = new THREE.Group();
   group.name = 'NaijaAssignedStreetLife';
   scene.add(group);
@@ -195,6 +197,8 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
   bPostR.position.set(2.4, 1.95, -3.4);
   marketHub.add(marketBanner, bPostL, bPostR);
 
+  const fallbackStalls = new THREE.Group();
+  marketHub.add(fallbackStalls);
   const stallRoofMats = [greenMat, goldMat, blueMat, redMat];
   const wareMats = [redMat, goldMat, blueMat, greenMat];
   for (let i = 0; i < 4; i++) {
@@ -237,7 +241,7 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     sack.position.set(1.35, 0.36, 0.92);
     stall.add(sack);
 
-    marketHub.add(stall);
+    fallbackStalls.add(stall);
   }
 
   // 2. Typical Nigerian Roadside Stores & Iconic Blue POS Kiosk Row
@@ -323,7 +327,38 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
 
   // Mount all Assigned Rigged Nigerian NPCs (Traders, Shoppers, Storekeepers, LASTMA Wardens, Agberos!)
   const allActors = [];
+  const solidNpcs = [];
+  const solidProps = [posBody, provShell, techShell, provCounter, techCounter, bPostL, bPostR];
+  const colliders = [];
+  const partBounds = new THREE.Box3();
   let disposed = false;
+  let marketAsset = null;
+  let showLagosMarket = false;
+  const marketUrl = new URL('../assets/models/blender/lagos_market.glb', import.meta.url).href;
+  waitUntilGameplayLive().then(() => {
+    if (disposed) return;
+    new GLTFLoader().load(marketUrl, ({ scene: asset }) => {
+      if (disposed) {
+        disposeMarketAsset(asset);
+        return;
+      }
+      asset.traverse((part) => {
+        if (part.isMesh) part.receiveShadow = true;
+      });
+      marketAsset = asset;
+      marketHub.add(asset);
+      asset.visible = showLagosMarket;
+      fallbackStalls.visible = !showLagosMarket;
+    }, undefined, (error) => console.warn('Using procedural market stalls', error));
+  });
+
+  function disposeMarketAsset(asset) {
+    asset.traverse((part) => {
+      if (!part.isMesh) return;
+      part.geometry.dispose();
+      part.material.dispose();
+    });
+  }
 
   async function mountAssignedActors() {
     const specs = [
@@ -333,7 +368,7 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
       { parent: marketHub, arch: 7, mode: 'MarketVendor', x: 2.2, z: -0.95, yaw: 0 },
       { parent: marketHub, arch: 6, mode: 'MarketVendor', x: 6.6, z: -0.95, yaw: 0 },
       { parent: marketHub, arch: 2, mode: 'Idle', x: -6.2, z: 1.35, yaw: Math.PI },
-      { parent: marketHub, arch: 5, mode: 'Wave', x: 2.4, z: 1.35, yaw: Math.PI },
+      { parent: marketHub, arch: 5, mode: 'AfrobeatsDance', x: 2.4, z: 1.65, yaw: Math.PI },
 
       // 3 Roadside Storekeepers (POS Agent + Provision Mama + Phone/Salon Owner)
       { parent: posBooth, arch: 5, mode: 'MarketVendor', x: 0, z: 1.15, yaw: 0 },
@@ -361,7 +396,9 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
         actor.holder.rotation.y = s.yaw;
         actor.mixer.update(i * 0.23);
         s.parent.add(actor.holder);
-        allActors.push({ actor, rootGroup: s.parent });
+        const solidHolder = { visible: false, position: new THREE.Vector3() };
+        allActors.push({ actor, solidHolder });
+        solidNpcs.push({ holder: solidHolder });
         if (s.agberoIdx !== undefined) agberoStops[s.agberoIdx].actor = actor;
       } catch {}
     }
@@ -392,6 +429,12 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     anchorX = cx;
     anchorZ = cz;
     roadSyncedForAnchor = false;
+    showLagosMarket = Boolean(
+      terrain.realMode && terrain.origin
+      && detectNigerianLocation(terrain.origin.lat, terrain.origin.lng).stateIso === 'NG-LA'
+    );
+    if (marketAsset) marketAsset.visible = showLagosMarket;
+    fallbackStalls.visible = !showLagosMarket;
 
     // 1. Check if we are within 2.8 km of ANY of the 39 Real-GPS Flagship Nigerian Markets!
     let mappedMarket = null;
@@ -468,6 +511,22 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     for (let i = 0; i < agberoStops.length; i++) {
       agberoStops[i].bubble.setText(chants[i % chants.length]);
     }
+    colliders.length = 0;
+    for (const part of solidProps) {
+      partBounds.setFromObject(part);
+      colliders.push({ minX: partBounds.min.x, minY: partBounds.min.y, minZ: partBounds.min.z,
+        maxX: partBounds.max.x, maxY: partBounds.max.y, maxZ: partBounds.max.z });
+    }
+    const halfW = 1.52, halfD = 0.62;
+    const yaw = marketHub.rotation.y;
+    const bx = Math.abs(Math.cos(yaw)) * halfW + Math.abs(Math.sin(yaw)) * halfD;
+    const bz = Math.abs(Math.sin(yaw)) * halfW + Math.abs(Math.cos(yaw)) * halfD;
+    for (const x of [-6.6, -2.2, 2.2, 6.6]) {
+      const center = marketHub.localToWorld(partBounds.min.set(x, 0, 0));
+      colliders.push({ minX: center.x - bx, minY: center.y, minZ: center.z - bz,
+        maxX: center.x + bx, maxY: center.y + 1.25, maxZ: center.z + bz });
+    }
+    onSolidsChanged?.();
   }
 
   function update(dt, focusPos) {
@@ -500,10 +559,11 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     for (let i = 0; i < allActors.length; i++) {
       if ((i & 1) !== oddFrame) continue;
       const entry = allActors[i];
-      const gp = entry.rootGroup.position;
+      const gp = entry.actor.holder.getWorldPosition(entry.solidHolder.position);
       const dSq = (gp.x - focusPos.x) ** 2 + (gp.z - focusPos.z) ** 2;
+      entry.solidHolder.visible = dSq < 5625;
       if (dSq < 5625 && safeDt > 0) {
-        entry.actor.mixer.update(safeDt * 2);
+        entry.actor.update(safeDt * 2);
       }
     }
 
@@ -547,6 +607,10 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
   return {
     group,
     markets: NIGERIA_MARKETS,
+    get solidNpcs() { return group.visible ? solidNpcs : null; },
+    appendColliders(out) {
+      if (!canonicalHidden) for (const collider of colliders) out.push(collider);
+    },
     setCanonicalHidden(h) {
       canonicalHidden = Boolean(h);
       if (canonicalHidden) group.visible = false;
@@ -554,6 +618,7 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     update,
     dispose() {
       disposed = true;
+      if (marketAsset) disposeMarketAsset(marketAsset);
       for (const b of speechSprites) b.dispose();
       scene.remove(group);
     }

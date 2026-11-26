@@ -12,7 +12,7 @@
 //  9. Extra Authored Nigerian Landmarks & Wildlife (Olumo, Obudu, Idanre, Yankari, BRT/Ferry)
 // 10. IndexedDB Save/Load & GPS Bookmarks (Check #7)
 
-import { updateEnvironmentUniforms, getMaterialCount, ENVIRONMENT_UNIFORMS } from './renderer.mjs';
+import { updateEnvironmentUniforms, updateRoadWetness, getMaterialCount, ENVIRONMENT_UNIFORMS } from './renderer.mjs';
 import { createPersistence } from './persistence.mjs';
 import { createQualityManager } from './quality.mjs';
 import { createNightLights } from '../world/night-lights.mjs';
@@ -20,6 +20,7 @@ import { createWeatherFronts } from '../world/weather-fronts.mjs';
 import { createLiveTrafficAndProps } from '../world/live-traffic.mjs';
 import { createBridges } from '../world/bridges.mjs';
 import { createWardrobe } from '../char/wardrobe.mjs';
+import { createWardrobeRoom } from '../ui/wardrobe-room.mjs';
 import { createSkyRings } from '../world/sky-rings.mjs';
 import { createStreetProps } from '../world/street-props.mjs';
 import { createExtraNigerianLandmarks } from '../world/landmarks/nigeria-extra.mjs';
@@ -64,6 +65,9 @@ export function createFeaturesHub({
   time,
   hud,
   vehicles,
+  sandboxRoads,
+  sound,
+  onSolidsChanged,
   triggerRealNigeriaSkyDrop,
   getActiveVehicle,
   isRafPaused
@@ -80,7 +84,10 @@ export function createFeaturesHub({
   const radio = createRadio();
   const nightLights = createNightLights({ scene, terrain });
   const weatherFronts = createWeatherFronts({ scene });
-  const liveTraffic = createLiveTrafficAndProps({ scene, terrain });
+  const liveTraffic = createLiveTrafficAndProps({
+    scene, terrain, onSolidsChanged,
+    onHorn: (pos, index) => sound.playTrafficHorn(loco.root.position.distanceTo(pos), index)
+  });
   const bridges = createBridges({ scene, terrain });
   const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
   const cityLife = createCityLifeVenues({ scene, terrain });
@@ -114,6 +121,7 @@ export function createFeaturesHub({
     liveTiles,
     gameplayPack,
     getActiveVehicle,
+    onSolidsChanged,
     onToast: (msg, d) => hud.showToast(msg, d)
   });
   const iwajuPack = createIwajuPack({
@@ -130,7 +138,7 @@ export function createFeaturesHub({
   const controlsPack = createControlsPack({ aerial, camRig, loco, vehicles, time, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const envPhysics = createEnvironmentPhysics({ scene, terrain, loco, vehicles, getActiveVehicle });
   const studioAvatar = createStudioAvatarController({ loco, aerial, onToast: (msg) => hud.showToast(msg) });
-  const glbDressings = createGlbWorldDressings({ scene, terrain });
+  const glbDressings = createGlbWorldDressings({ scene, terrain, onSolidsChanged });
   glbDressings.populateAround(loco.root.position.x, loco.root.position.z, false);
   const mobileControls = createMobileControls({
     aerial,
@@ -178,9 +186,24 @@ export function createFeaturesHub({
   const wardrobe = createWardrobe({
     rig,
     aerial,
-    onSelect: (outfit) => {
-      persistence.save({ outfit: outfit.id });
-      hud.showToast(`Outfit: ${outfit.name}`);
+    onSelect: (outfit, loadout, notify) => {
+      persistence.save({ outfit: outfit.id, loadout });
+      if (notify) hud.showToast(`Wearing ${outfit.name}`);
+    }
+  });
+
+  const wardrobeRoom = createWardrobeRoom({
+    wardrobe,
+    aerial,
+    camRig,
+    loco,
+    onToast: (msg) => hud.showToast(msg),
+    canOpen: () => {
+      if (aerial.state.active || getActiveVehicle?.()) {
+        hud.showToast('Step onto the ground before opening the wardrobe');
+        return false;
+      }
+      return true;
     }
   });
 
@@ -265,6 +288,7 @@ export function createFeaturesHub({
     controlsPack,
     iwajuPack,
     studioAvatar,
+    wardrobeRoom,
     time,
     miniGames: {
       games: miniGames.games,
@@ -318,6 +342,14 @@ export function createFeaturesHub({
   //  - R: Play / Next Afrobeats Song on Naija FM
   window.addEventListener('keydown', (e) => {
     if (e.repeat || document.activeElement?.tagName === 'INPUT') return;
+    if (e.code === 'Escape' && wardrobeRoom.isOpen) {
+      wardrobeRoom.close();
+      return;
+    }
+    if (e.code === 'KeyC' && !aerial.state.active && !getActiveVehicle?.()) {
+      wardrobeRoom.toggle();
+      return;
+    }
     if (e.code === 'KeyO') {
       if (aerial?.airVehicles) aerial.airVehicles.setAirCraftMode('hero');
       loco.root.visible = true;
@@ -360,7 +392,8 @@ export function createFeaturesHub({
 
   // Load saved profile from IndexedDB asynchronously on boot
   persistence.load().then((prof) => {
-    if (prof && prof.outfit) wardrobe.setOutfitById(prof.outfit, false);
+    if (prof?.loadout) wardrobe.setLoadout(prof.loadout, false);
+    else if (prof?.outfit) wardrobe.setOutfitById(prof.outfit, false);
   });
 
   let envClock = 0;
@@ -397,12 +430,14 @@ export function createFeaturesHub({
     if (localStorm > 0.05) {
       ENVIRONMENT_UNIFORMS.uRain.value = Math.max(ENVIRONMENT_UNIFORMS.uRain.value, localStorm * 0.85);
     }
+    if (!canonicalMode) updateRoadWetness(dt);
     onOriginChanged();
+    liveTraffic.update(dt, focusPos, liveTiles, sandboxRoads, time.state, ENVIRONMENT_UNIFORMS.uRoadWetness.value);
 
     interior.update(dt);
     skyRings.update(dt, focusPos);
     controlsPack.update(dt);
-    envPhysics.update(dt, focusPos, time.state);
+    envPhysics.update(dt, focusPos, time.state, localStorm);
     studioAvatar.update(dt);
     if (!canonicalMode) {
       const gps = terrain.realMode && terrain.origin
@@ -431,13 +466,12 @@ export function createFeaturesHub({
       gameplayPack.update(dt4, focusPos, spd);
       extraLandmarks.update(dt4);
     } else if (slot4 === 1) {
-      liveTraffic.update(dt4, focusPos, liveTiles, time.state);
       streetProps.update(dt4, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
       vehiclePack.update(dt4, focusPos, time.state);
       livingPack.update(dt4, focusPos, time.state);
       cityLife.update(dt4);
     } else if (slot4 === 2) {
-      wildlife.update(dt4, focusPos, time.state.month, vehicles);
+      wildlife.update(dt4, focusPos, time.state.month, vehicles, liveTraffic.activeVehicles);
       glbDressings.updateLodAround?.(focusPos);
       liveTiles?.setSeasonLush?.(computeNigerianSeasonLush(time.state.month));
       atmospherePack.update(dt4, focusPos, time.state);
@@ -491,9 +525,11 @@ export function createFeaturesHub({
     iwajuPack.setCanonicalHidden(canonicalMode);
     rpgPack.setCanonicalHidden(canonicalMode);
     envPhysics.setCanonicalHidden(canonicalMode);
+    onSolidsChanged();
     if (canonicalMode) {
       envClock = 0;
       updateEnvironmentUniforms(time.state, 0);
+      ENVIRONMENT_UNIFORMS.uRoadWetness.value = 0;
       streetProps.group.visible = false;
       nightLights.group.visible = false;
       cockpitEl.hidden = true;
@@ -501,6 +537,11 @@ export function createFeaturesHub({
   }
 
   return {
+    appendStaticColliders(out) {
+      assignedLife.appendColliders(out);
+      glbDressings.appendColliders(out);
+      liveTraffic.appendColliders(out);
+    },
     persistence,
     quality,
     photoreal3D,
@@ -518,8 +559,10 @@ export function createFeaturesHub({
     photoMode,
     interior,
     liveTraffic,
+    get localRain() { return weatherFronts.localStormIntensity; },
     radio,
     wardrobe,
+    wardrobeRoom,
     skyRings,
     bridges,
     extraLandmarks,

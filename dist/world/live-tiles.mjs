@@ -179,6 +179,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     group,
     colliders,
     roadSegments,
+    get roadRevision() { return pool.roadRevision; },
     materials,
     activateRealNigeria,
     deactivate,

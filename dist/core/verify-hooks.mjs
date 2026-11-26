@@ -563,6 +563,50 @@ export function installVerifyHooks({
       turnSway: Number(camRig.state.turnSway.toFixed(4)),
       grounded: Boolean(loco.state.grounded)
     }),
+    frameOverview: () => {
+      const x = loco.root.position.x;
+      const y = Math.max(loco.root.position.y, terrain.height(x, loco.root.position.z) + 55);
+      const z = loco.root.position.z;
+      camera.position.set(x + 36, y + 18, z + 42);
+      camera.lookAt(x, terrain.height(x, z) + 2, z - 8);
+      rendererCore.update();
+    },
+    looseOutfitCount: () => {
+      let n = 0;
+      loco.model?.traverse((o) => {
+        if (/^Outfit_/i.test(o.name) && o.parent) n += 1;
+      });
+      return n;
+    },
+    wearPiece: (slot, id) => features?.wardrobe?.setPiece(slot, id, false),
+    renderFrame: () => rendererCore.update(),
+    openWardrobe: () => features?.wardrobeRoom?.open() || false,
+    closeWardrobe: () => features?.wardrobeRoom?.close(),
+    wardrobeOpen: () => Boolean(features?.wardrobeRoom?.isOpen),
+    frameStreet: () => {
+      if (aerial.state.active) {
+        aerial.state.active = false;
+        aerial.state.mode = 'NONE';
+        aerial.wingsuitGroup.visible = false;
+        aerial.parachuteGroup.visible = false;
+      }
+      const x = loco.root.position.x;
+      const z = loco.root.position.z;
+      loco.root.position.y = terrain.height(x, z) + 1.05;
+      input.clear();
+      input.setKey('KeyS', true);
+      for (let i = 0; i < 70; i++) stepSimulation(1 / 60);
+      input.setKey('KeyS', false);
+      input.setKey('KeyD', true);
+      for (let i = 0; i < 40; i++) stepSimulation(1 / 60);
+      input.clear();
+      camRig.state.pitch = 0.12;
+      camRig.state.mode = 'TP';
+      camRig.setMode('TP', true);
+      camRig.snapImmediate(loco.root.position, loco.state);
+      sky.update(0, time.state, loco.root.position);
+      rendererCore.update();
+    },
     getState: () => ({
       position: {
         x: Number(loco.root.position.x.toFixed(3)),
