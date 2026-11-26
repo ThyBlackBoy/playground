@@ -14,6 +14,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const PONLAI_GRADE_SHADER = {
@@ -24,7 +25,7 @@ const PONLAI_GRADE_SHADER = {
     uSunVis: { value: 0.65 },
     uNight: { value: 0.0 },
     uRain: { value: 0.0 },
-    uSharpness: { value: 0.24 }
+    uSharpness: { value: 0.12 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -78,10 +79,10 @@ const PONLAI_GRADE_SHADER = {
       float sat = mix(1.09, 0.94, uRain * 0.55 + uNight * 0.35);
       col = mix(vec3(luma), col, sat);
 
-      // 4. Soft cinematic optical vignette
+      // 4. Soft cinematic optical vignette (halved for clean realism §6)
       vec2 vPos = vUv * 2.0 - 1.0;
-      float vig = 1.0 - dot(vPos, vPos) * 0.11;
-      col *= clamp(vig, 0.76, 1.0);
+      float vig = 1.0 - dot(vPos, vPos) * 0.055;
+      col *= clamp(vig, 0.86, 1.0);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -105,6 +106,7 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
   let gtaoPass = null;
   let bloomPass = null;
   let gradePass = null;
+  let smaaPass = null;
   let outputPass = null;
   let broken = false;
 
@@ -128,13 +130,12 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     );
     composer = new EffectComposer(renderer, _msaaTarget);
     composer.setPixelRatio(Math.min(isTouch ? 1.0 : 1.2, window.devicePixelRatio || 1));
-    composer.setSize(width, height);
 
     const renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    // Pass 3: Physically-inspired subtle HDR Bloom (enabled on High preset; off on Medium for Intel UHD 620 / mobile smoothness)
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(width * 0.5, height * 0.5), 0.24, 0.52, 0.85);
+    // Pass 3: Physically-inspired subtle HDR Bloom (threshold 0.95, strength 0.18 — §6)
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(width * 0.5, height * 0.5), 0.18, 0.52, 0.95);
     bloomPass.enabled = false;
     composer.addPass(bloomPass);
 
@@ -143,9 +144,16 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     gradePass.uniforms.uResolution.value.set(width, height);
     composer.addPass(gradePass);
 
-    // Pass 5: ACES Filmic Tone Mapping & sRGB Output
+    // Pass 5: Subpixel Morphological Anti-Aliasing (SMAA) for crisp building & foliage silhouettes (§6)
+    smaaPass = new SMAAPass();
+    composer.addPass(smaaPass);
+
+    // Pass 6: ACES Filmic Tone Mapping & sRGB Output
     outputPass = new OutputPass();
     composer.addPass(outputPass);
+
+    // Size all passes (including SMAAPass internal edges/weights render targets) once attached.
+    composer.setSize(width, height);
   } catch (err) {
     console.warn('[PonlaiPipeline] Falling back to direct WebGL render:', err);
     broken = true;
@@ -177,20 +185,24 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
       enabled = false;
       if (gtaoPass) gtaoPass.enabled = false;
       if (bloomPass) bloomPass.enabled = false;
+      if (smaaPass) smaaPass.enabled = false;
     } else if (id === 'high') {
       enabled = true;
       ensureGtaoPass();
       if (gtaoPass) gtaoPass.enabled = true;
       if (bloomPass) {
         bloomPass.enabled = true;
-        bloomPass.strength = 0.28;
+        bloomPass.threshold = 0.95;
+        bloomPass.strength = 0.18;
       }
+      if (smaaPass) smaaPass.enabled = true;
       dynScale = 1.0;
     } else {
-      // Medium (Balanced — crisp PonlaiGradePass without heavy 5-pass Bloom so Intel UHD 620 & mobile stay silky-smooth!)
+      // Medium (Balanced — crisp PonlaiGradePass + SMAA without heavy 5-pass Bloom)
       enabled = true;
       if (gtaoPass) gtaoPass.enabled = false;
       if (bloomPass) bloomPass.enabled = false;
+      if (smaaPass) smaaPass.enabled = true;
     }
     setSize(width, height);
   }
@@ -217,8 +229,9 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     lastFrameMs = now;
     emaMs = emaMs * 0.94 + dtMs * 0.06;
 
-    // Cooldown-gated dynamic resolution scaling (min 2.5s between resizes so GPU render targets NEVER thrash!)
-    if (qualityId === 'medium' && (now - lastResizeMs) > 2500) {
+    // Cooldown-gated dynamic resolution scaling (live gameplay only; paused deterministic capture stays at 1.0)
+    const isDeterministicPaused = typeof window !== 'undefined' && Boolean(window.__gw?.isRafPaused?.());
+    if (!isDeterministicPaused && qualityId === 'medium' && (now - lastResizeMs) > 2500) {
       if (emaMs > 30 && dynScale > 0.85) {
         dynScale = Math.max(0.85, dynScale - 0.05);
         lastResizeMs = now;
@@ -253,6 +266,7 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
       composer?.dispose?.();
       gtaoPass?.dispose?.();
       bloomPass?.dispose?.();
+      smaaPass?.dispose?.();
     }
   };
 }
