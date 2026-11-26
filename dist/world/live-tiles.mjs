@@ -32,6 +32,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   const regionalHorizon = createRegionalSatelliteHorizon(group);
 
   const colliders = [];
+  const roadSegments = [];
   const onTileBuiltRef = { current: null };
   let photorealCovered = false;
   let buildingOpacity = 1.0;
@@ -77,6 +78,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     getPreset,
     buildTile,
     colliders,
+    roadSegments,
     onTileBuiltRef
   });
 
@@ -176,6 +178,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   return {
     group,
     colliders,
+    roadSegments,
     materials,
     activateRealNigeria,
     deactivate,

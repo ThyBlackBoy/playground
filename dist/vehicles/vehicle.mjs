@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { sampleZumaTrail } from '../world/terrain.mjs';
 import { STREET_ANCHOR } from '../world/cell-builder.mjs';
+import { resolveVehicleSolid, sampleWorldGroundY } from '../world/spatial-grid.mjs';
 
 export const SURFACE_GRIP = Object.freeze({
   asphalt: 0.95,
@@ -21,6 +22,7 @@ const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _wheelWorld = new THREE.Vector3();
 const _normalScratch = [0, 1, 0];
+const _vehColOut = { x: 0, z: 0, hitHard: false, hitActor: false };
 
 const clamp = THREE.MathUtils.clamp;
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
@@ -123,7 +125,7 @@ export function createVehicle({
     for (let i = 0; i < candidates.length; i++) {
       const [cx, cz] = candidates[i];
       if (!isPointInColliders(cx, cz, EXIT_CLEAR_RADIUS, colliders)) {
-        out.set(cx, terrain.height(cx, cz), cz);
+        out.set(cx, sampleWorldGroundY(terrain, cx, cz), cz);
         return { safe: true, sideIndex: i };
       }
     }
@@ -204,19 +206,27 @@ export function createVehicle({
     state.vz = _fwd.z * fwdVel + _right.z * latVel;
     state.speed = fwdVel;
 
-    // Horizontal collider check with clean deflection
+    // §9c: Oriented Bounding Box (OBB) collision vs buildings, nearest 3 vehicles, player & animals.
+    // Building/vehicle impact stops forward motion with ~0.1 restitution bounce (no wall-sliding rails!).
     const nextX = root.position.x + state.vx * safeDt;
     const nextZ = root.position.z + state.vz * safeDt;
-    if (!isPointInColliders(nextX, nextZ, collisionRadius, colliders)) {
-      root.position.x = nextX;
-      root.position.z = nextZ;
-    } else {
-      state.vx *= -0.2;
-      state.vz *= -0.2;
-      state.speed *= -0.2;
+    resolveVehicleSolid(api, nextX, nextZ, root.position.y, newYaw, colliders, _vehColOut);
+    root.position.x = _vehColOut.x;
+    root.position.z = _vehColOut.z;
+    if (_vehColOut.hitHard) {
+      fwdVel = -fwdVel * 0.1;
+      latVel = 0;
+      state.vx = _fwd.x * fwdVel;
+      state.vz = _fwd.z * fwdVel;
+      state.speed = fwdVel;
+    } else if (_vehColOut.hitActor) {
+      fwdVel *= 0.85;
+      state.vx = _fwd.x * fwdVel + _right.x * latVel;
+      state.vz = _fwd.z * fwdVel + _right.z * latVel;
+      state.speed = fwdVel;
     }
 
-    // Raycast suspension across wheels (§9.1: compression, spring stiffness, damping)
+    // Raycast suspension across wheels (§9.1 & §9d: road-surface aware height)
     let sumY = 0;
     let frontY = 0, frontN = 0;
     let rearY = 0, rearN = 0;
@@ -229,13 +239,13 @@ export function createVehicle({
       const w = wheels[i];
       const wx = root.position.x + w.x * cosY + w.z * sinY;
       const wz = root.position.z - w.x * sinY + w.z * cosY;
-      const hitY = terrain.height(wx, wz);
+      const hitY = sampleWorldGroundY(terrain, wx, wz);
       sumY += hitY;
       if (w.z >= 0) { frontY += hitY; frontN++; } else { rearY += hitY; rearN++; }
       if (w.x < 0) { leftY += hitY; leftN++; } else if (w.x > 0) { rightY += hitY; rightN++; }
     }
 
-    const targetGroundY = wheels.length ? sumY / wheels.length : terrain.height(root.position.x, root.position.z);
+    const targetGroundY = wheels.length ? sumY / wheels.length : sampleWorldGroundY(terrain, root.position.x, root.position.z);
     // Spring-damper vertical bounce
     const stiffnessK = 48.0;
     const dampingK = 9.5;
@@ -279,7 +289,7 @@ export function createVehicle({
     }
   }
 
-  return {
+  const api = {
     id,
     name,
     kind,
@@ -291,4 +301,5 @@ export function createVehicle({
       root.parent?.remove(root);
     }
   };
+  return api;
 }

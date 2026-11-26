@@ -20,6 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE, createToonRimMaterial, getCategoryRoughnessMap } from '../core/renderer.mjs';
 import { buildRetargeter } from '../char/retarget.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
+import { resolveNpcSolidAndGround } from './spatial-grid.mjs';
 
 const DANFO_COUNT = 16;
 const NPC_COUNT = 26;
@@ -326,7 +327,7 @@ function buildDanfoTrafficGeo() {
   return mergeGeometries(parts, false);
 }
 
-export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAnchor }) {
+export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAnchor, colliders = [] }) {
   const group = new THREE.Group();
   scene.add(group);
 
@@ -569,15 +570,15 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         }
         if (!n.holder.visible) n.holder.visible = true;
 
-        const needHeight = n.cachedY === undefined || (!n.isSocial && ((i + (trafficTick >> 1)) & 3) === 0);
-        const wy = needHeight ? (n.cachedY = terrain.height(wx, wz)) : n.cachedY;
+        resolveNpcSolidAndGround(n, wx, wz, safeDt * 2, terrain, colliders);
+        const rx = n.solidX, wy = n.solidY, rz = n.solidZ;
         let heading = n.socialYaw;
         if (!n.isSocial) {
           const vx = -Math.sin(ang) * n.angVel;
           const vz = Math.cos(ang) * n.angVel;
           heading = Math.atan2(vx, vz);
         } else if (distSq < 30) {
-          heading = Math.atan2(fx - wx, fz - wz);
+          heading = Math.atan2(fx - rx, fz - rz);
           if (n.waveAct && n.idleAct) {
             n.waveAct.enabled = true;
             n.waveAct.setEffectiveWeight(0.85);
@@ -590,10 +591,10 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
           n.idleAct.setEffectiveWeight(1.0 - periodicWave);
         }
 
-        n.holder.position.set(wx, wy, wz);
+        n.holder.position.set(rx, wy, rz);
         n.holder.rotation.y = heading;
 
-        _dummy.position.set(wx, wy + 0.035, wz);
+        _dummy.position.set(rx, wy + 0.035, rz);
         _dummy.rotation.set(0, 0, 0);
         _dummy.scale.setScalar(n.scale);
         _dummy.updateMatrix();
@@ -659,6 +660,7 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
 
   return {
     group,
+    npcs,
     seedSandbox,
     seedFromLiveRoads,
     resetPhase() {

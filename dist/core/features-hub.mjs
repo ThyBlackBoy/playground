@@ -526,6 +526,7 @@ export function createFeaturesHub({
     cityLife,
     nightLights,
     streetProps,
+    wildlife,
     phone,
     update,
     setCanonicalMode,

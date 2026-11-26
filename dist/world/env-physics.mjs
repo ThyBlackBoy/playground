@@ -117,29 +117,9 @@ export function createEnvironmentPhysics({ scene, terrain, loco, vehicles, getAc
     const pSpd = Math.hypot(pVel.x, pVel.z);
     const activeVeh = getActiveVehicle?.();
 
-    // Re-seed interactive props near player after teleport/long flight
+    // Re-seed interactive props near player after teleport/long flight (vehicle OBB collision is handled in spatial-grid.mjs)
     if (Math.hypot(pPos.x - seededX, pPos.z - seededZ) > 180) {
       seedPropsAround(pPos.x, pPos.z);
-    }
-
-    // 1. Solid Character-vs-Parked-Vehicle Body Collision (only when on foot!)
-    if (!activeVeh && vehicles && loco.state?.grounded) {
-      for (let i = 0; i < vehicles.length; i++) {
-        const v = vehicles[i];
-        if (!v?.root?.visible) continue;
-        const vx = v.root.position.x;
-        const vz = v.root.position.z;
-        const dx = pPos.x - vx;
-        const dz = pPos.z - vz;
-        const minR = 2.05;
-        const d2 = dx * dx + dz * dz;
-        if (d2 > 0.0001 && d2 < minR * minR) {
-          const d = Math.sqrt(d2);
-          const push = (minR - d) / d;
-          pPos.x += dx * push;
-          pPos.z += dz * push;
-        }
-      }
     }
 
     // 2. Real 3D Rigid-Body Prop Simulation (momentum transfer, gravity, bounce, slope rolling, spin!)

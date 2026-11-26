@@ -34,6 +34,7 @@ import { createHelicopter } from './vehicles/heli.mjs';
 import { createLagoonBoat } from './vehicles/boat.mjs';
 import { createFeaturesHub } from './core/features-hub.mjs';
 import { installVerifyHooks } from './core/verify-hooks.mjs';
+import { rebuildStaticWorld, syncDynamicActors } from './world/spatial-grid.mjs';
 
 const MAX_DT = 0.033;
 
@@ -61,56 +62,36 @@ const terrain = createElevationService(rawTerrain);
 
 const sky = createSky({ scene, renderer });
 const weather = createWeatherSystem({ scene });
-// Camera-only occluders (tree canopies) shared by the world builder and the chase rig, so
-// the third-person camera pulls in through foliage instead of burrowing inside it.
 const activeOccluders = [];
-const cells = createWorldCells({
-  scene,
-  terrain: rawTerrain,
-  radiusCells: 2,
-  occluders: activeOccluders
-});
+const cells = createWorldCells({ scene, terrain: rawTerrain, radiusCells: 2, occluders: activeOccluders });
 const liveTiles = createLiveNigeriaTiles({ scene, elevation: terrain });
 const hud = createHud();
 const sound = createSoundEngine();
-const weatherPanel = createWeatherPanel({
-  time,
-  onChanged: () => {
-    sky.update(0, time.state, loco.root.position);
-  }
-});
-
-// Sky-pillar waypoint beacon + ground route ribbon for map navigation (§4 polish pass).
+const weatherPanel = createWeatherPanel({ time, onChanged: () => sky.update(0, time.state, loco.root.position) });
 const beacon = createWaypointBeacon({ scene, terrain });
 const _playerGps = { lat: 0, lng: 0 };
-
 const spawnHill = rawTerrain.findHill(520, 16);
 
-const [rig, street] = await Promise.all([
-  createCharacterRig(),
-  createLagosStreet({ scene, terrain: rawTerrain })
-]);
+const [rig, street] = await Promise.all([createCharacterRig(), createLagosStreet({ scene, terrain: rawTerrain })]);
 const zuma = createZumaLandmark({ scene, terrain: rawTerrain });
 const heroLandmarks = createNigeriaHeroLandmarks({ scene, elevation: terrain });
-const life = createLivingWorld({
-  scene,
-  terrain,
-  sandboxRoadAnchor: street.streetSpawn,
-  villageAnchor: zuma.villageSpawn
-});
-
-// Dynamic collider array updated whenever switching between Sandbox & Live Nigeria Tiles
 const activeColliders = [...street.colliders, ...zuma.colliders];
+const life = createLivingWorld({
+  scene, terrain, sandboxRoadAnchor: street.streetSpawn, villageAnchor: zuma.villageSpawn, colliders: activeColliders
+});
 
 function syncActiveColliders() {
   activeColliders.length = 0;
   if (terrain.realMode) {
     for (let i = 0; i < liveTiles.colliders.length; i++) activeColliders.push(liveTiles.colliders[i]);
+    rebuildStaticWorld({ colliders: activeColliders, propCircles: null, roadSegments: liveTiles.roadSegments });
   } else {
     for (let i = 0; i < street.colliders.length; i++) activeColliders.push(street.colliders[i]);
     for (let i = 0; i < zuma.colliders.length; i++) activeColliders.push(zuma.colliders[i]);
+    rebuildStaticWorld({ colliders: activeColliders, propCircles: street.propCircles, roadSegments: street.roadSegments });
   }
 }
+syncActiveColliders();
 
 const danfoSuleja = createDanfo({
   id: 'danfo-suleja',
@@ -495,6 +476,14 @@ function stepSimulation(dt) {
       hud.showToast('Flight disengaged — Freefall!');
     }
   }
+
+  syncDynamicActors({
+    playerPos: loco.root.position,
+    playerOnFoot: !activeVehicle && !aerial.state.active,
+    vehicles,
+    npcs: life.npcs,
+    animals: features?.wildlife?.streetAnimals
+  });
 
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];

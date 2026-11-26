@@ -150,7 +150,8 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
         roadGeos.push(colorAttrForGeo(disc, 0xc8ccd2));
       }
 
-      roadSegments.push({ x1, z1, x2, z2, mx, mz, len, yaw, rw, name: r.n || 'Unity Road' });
+      const topY = my + 0.02;
+      roadSegments.push({ x1, z1, x2, z2, mx, mz, len, yaw, rw, y1: topY, y2: topY, topY, name: r.n || 'Unity Road' });
     }
   }
 
@@ -280,11 +281,13 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
   const _dummy = new THREE.Object3D();
   const _col = new THREE.Color();
   const genTransforms = [];
+  const propCircles = [];
   let cursor = 0;
 
   // Populate 56 trading umbrellas + 56 market tables paired under them
   for (let i = 0; i < UMBRELLA_COUNT; i++) {
     const s = vergeSpots[cursor++];
+    propCircles.push({ x: s.x, y: s.y, z: s.z, r: 0.58 });
     _dummy.position.set(s.x, s.y, s.z);
     _dummy.rotation.set(0, s.yaw, 0);
     _dummy.scale.setScalar(0.9 + (i % 3) * 0.1);
@@ -331,6 +334,7 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
   for (let i = 0; i < GEN_COUNT; i++) {
     const s = vergeSpots[cursor++];
     genTransforms.push(s);
+    propCircles.push({ x: s.x, y: s.y, z: s.z, r: 0.42 });
     _dummy.position.set(s.x, s.y, s.z);
     _dummy.rotation.set(0, s.yaw, 0);
     _dummy.scale.setScalar(1);
@@ -351,6 +355,7 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
   // Populate 28 streetlight poles
   for (let i = 0; i < LAMP_COUNT; i++) {
     const s = vergeSpots[cursor++];
+    propCircles.push({ x: s.x, y: s.y, z: s.z, r: 0.22 });
     _dummy.position.set(s.x, s.y, s.z);
     _dummy.rotation.set(0, s.yaw, 0);
     _dummy.scale.setScalar(1);
@@ -362,6 +367,7 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
   // Populate 16 street signposts
   for (let i = 0; i < SIGN_COUNT; i++) {
     const s = vergeSpots[cursor++];
+    propCircles.push({ x: s.x, y: s.y, z: s.z, r: 0.30 });
     _dummy.position.set(s.x, s.y, s.z);
     _dummy.rotation.set(0, s.yaw, 0);
     _dummy.scale.setScalar(1);
@@ -443,6 +449,8 @@ export async function createLagosStreet({ scene, terrain, url = './assets/cities
     roadSegmentCount: roadSegments.length,
     propCount: totalProps,
     colliders,
+    propCircles,
+    roadSegments,
     interactables,
     getActivePrompt: () => activePrompt,
     getLastInteractionMsg: () => lastInteractionMsg,

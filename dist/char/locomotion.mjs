@@ -5,6 +5,12 @@
 
 import * as THREE from 'three';
 import { PALETTE } from '../core/renderer.mjs';
+import { sampleZumaTrail } from '../world/terrain.mjs';
+import {
+  resolvePlayerSolid,
+  sampleWorldGroundY,
+  sampleFootPlaneY
+} from '../world/spatial-grid.mjs';
 
 export const WALK_SPEED = 1.45;
 export const RUN_SPEED = 4.4;
@@ -154,12 +160,12 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
   const PLAYER_RADIUS = 0.36;
   const _colOut = { x: 0, z: 0 };
   function findSupportY(x, z, curY) {
-    let bestY = terrain.height(x, z);
+    let bestY = sampleFootPlaneY(terrain, x, z, 0.24);
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (x >= c.minX - 0.15 && x <= c.maxX + 0.15 && z >= c.minZ - 0.15 && z <= c.maxZ + 0.15) {
-        // Allow smooth auto step-up onto curbs/ledges <= 0.65m AND rooftop/bridge standing!
-        if (curY >= c.maxY - 0.65 && c.maxY > bestY) {
+        // Allow smooth auto step-up onto curbs/ledges <= 0.62m AND rooftop/bridge standing (§9e)!
+        if (curY >= c.maxY - 0.62 && c.maxY > bestY) {
           bestY = c.maxY;
         }
       }
@@ -180,49 +186,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     return false;
   }
 
-  function resolveHorizontalColliders(nx, nz) {
-    let x = nx;
-    let z = nz;
-    // Two relaxation passes cleanly eject from corner overlaps & inside-wall landings
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < colliders.length; i++) {
-        const c = colliders[i];
-        // Allow stepping smoothly onto curbs/ledges <= 0.62m above feet
-        if (root.position.y >= c.maxY - 0.62) continue;
-        if (
-          x + PLAYER_RADIUS < c.minX ||
-          x - PLAYER_RADIUS > c.maxX ||
-          z + PLAYER_RADIUS < c.minZ ||
-          z - PLAYER_RADIUS > c.maxZ
-        ) continue;
-        const cx = Math.max(c.minX, Math.min(x, c.maxX));
-        const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
-        const dx = x - cx;
-        const dz = z - cz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 >= PLAYER_RADIUS * PLAYER_RADIUS) continue;
-        if (d2 < 1e-8) {
-          // Player center landed inside building AABB -> eject out nearest wall cleanly
-          const dLeft = Math.abs(x - c.minX);
-          const dRight = Math.abs(c.maxX - x);
-          const dBack = Math.abs(z - c.minZ);
-          const dFront = Math.abs(c.maxZ - z);
-          const m = Math.min(dLeft, dRight, dBack, dFront);
-          if (m === dLeft) x = c.minX - PLAYER_RADIUS - 0.02;
-          else if (m === dRight) x = c.maxX + PLAYER_RADIUS + 0.02;
-          else if (m === dBack) z = c.minZ - PLAYER_RADIUS - 0.02;
-          else z = c.maxZ + PLAYER_RADIUS + 0.02;
-        } else {
-          const d = Math.sqrt(d2);
-          const push = (PLAYER_RADIUS - d) / d;
-          x += dx * push;
-          z += dz * push;
-        }
-      }
-    }
-    _colOut.x = x;
-    _colOut.z = z;
-    return _colOut;
+  function resolveHorizontalColliders(nx, nz, prevX = nx, prevZ = nz, clampStep = true) {
+    return resolvePlayerSolid(nx, nz, prevX, prevZ, root.position.y, PLAYER_RADIUS, colliders, _colOut, clampStep);
   }
   const state = {
     root,
@@ -299,14 +264,15 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     let turnDiff = 0;
     state.turnRate = 0;
 
-    // Sample live terrain slope normal & coastal water wading state for physical movement response
+    // Sample live terrain slope normal & coastal water wading state for physical movement response (§9e)
     terrain.normalInto(prevX, prevZ, _groundNormal);
     const ny = clamp(_groundNormal[1], 0, 1);
     const slopeAngleDeg = Math.acos(ny) * (180 / Math.PI);
     const isCoastalWater = Boolean(terrain.realMode && terrain.origin && terrain.origin.lat < 6.75 && root.position.y <= 0.85);
+    const onCarvedTrail = !terrain.realMode && sampleZumaTrail(prevX, prevZ).dist < 5.0;
     state.inWater = isCoastalWater;
     state.slopeDeg = slopeAngleDeg;
-    state.sliding = state.grounded && slopeAngleDeg > 42;
+    state.sliding = state.grounded && slopeAngleDeg > 40.0 && !onCarvedTrail;
 
     if (mag > 0.02) {
       const dirX = -Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * right;
@@ -326,36 +292,56 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       root.rotation.y += dYaw;
       state.turnRate = dYaw / safeDt;
 
-      // Directional slope physics: uphill slows down realistically, downhill accelerates gently, water adds wading drag!
-      const slopeDot = ux * _groundNormal[0] + uz * _groundNormal[2]; // >0 downhill, <0 uphill
-      const gradeFactor = clamp(1.0 + slopeDot * 0.35, 0.72, 1.18);
-      const slopeScale = (slopeAngleDeg > 56 ? 0.12 : slopeAngleDeg > 42 ? 0.42 : gradeFactor) * (isCoastalWater ? 0.68 : 1.0);
+      // §9e: Project movement onto slope tangent plane when grounded (no artificial uphill slowdown,
+      // no cross-slope sliding), and block uphill stand/climb when slope > 40°!
+      let moveX = ux;
+      let moveZ = uz;
+      const slopeDot = ux * _groundNormal[0] + uz * _groundNormal[2];
+      if (state.sliding && slopeDot < 0) {
+        const nHorizSq = _groundNormal[0] * _groundNormal[0] + _groundNormal[2] * _groundNormal[2];
+        if (nHorizSq > 1e-5) {
+          moveX -= (slopeDot / nHorizSq) * _groundNormal[0];
+          moveZ -= (slopeDot / nHorizSq) * _groundNormal[2];
+        }
+      } else if (state.grounded && ny < 0.999) {
+        const dDotN = ux * _groundNormal[0] + uz * _groundNormal[2];
+        const tx = ux - dDotN * _groundNormal[0];
+        const tz = uz - dDotN * _groundNormal[2];
+        const tHoriz = Math.hypot(tx, tz);
+        if (tHoriz > 1e-4) {
+          moveX = tx / tHoriz;
+          moveZ = tz / tHoriz;
+        }
+      }
 
-      const step = state.speed * slopeScale * safeDt;
-      const res = resolveHorizontalColliders(prevX + ux * step, prevZ + uz * step);
+      const step = state.speed * (isCoastalWater ? 0.68 : 1.0) * safeDt;
+      const res = resolveHorizontalColliders(prevX + moveX * step, prevZ + moveZ * step, prevX, prevZ, true);
       root.position.x = res.x;
       root.position.z = res.z;
     } else if (state.speed > 0.01) {
       const step = state.speed * (isCoastalWater ? 0.68 : 1.0) * safeDt;
       const res = resolveHorizontalColliders(
         prevX + Math.sin(root.rotation.y) * step,
-        prevZ + Math.cos(root.rotation.y) * step
+        prevZ + Math.cos(root.rotation.y) * step,
+        prevX,
+        prevZ,
+        true
       );
       root.position.x = res.x;
       root.position.z = res.z;
     } else {
-      // Always eject from walls even when standing still or touching down from flight
-      const res = resolveHorizontalColliders(prevX, prevZ);
+      // Always eject from walls/vehicles/actors smoothly even when standing still
+      const res = resolveHorizontalColliders(prevX, prevZ, prevX, prevZ, true);
       root.position.x = res.x;
       root.position.z = res.z;
     }
 
-    // Steep cliff gravity sliding (e.g. Zuma Rock granite face > 42°): slide smoothly downhill with dust puffs!
+    // Steep slope (> 40°) sliding (§9e): slide smoothly downhill without allowing steep cliff standing
     if (state.sliding) {
-      const slideSpd = clamp((slopeAngleDeg - 42) * 0.28, 0.8, 7.5);
+      const slideSpd = clamp((slopeAngleDeg - 40.0) * 0.30, 0.85, 7.5);
       const sx = _groundNormal[0] * slideSpd * safeDt;
       const sz = _groundNormal[2] * slideSpd * safeDt;
-      const sRes = resolveHorizontalColliders(root.position.x + sx, root.position.z + sz);
+      const sRes = resolveHorizontalColliders(root.position.x + sx, root.position.z + sz, root.position.x, root.position.z, true);
       root.position.x = sRes.x;
       root.position.z = sRes.z;
       if (((Math.floor(breathClock * 60)) & 3) === 0) {
@@ -363,11 +349,11 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       }
     }
 
-    // Jump, ledge vaulting & gravity (§8: coyote 0.14 s, jump buffer 0.16 s, gravity -22 m/s²)
-    const terrainY = terrain.height(root.position.x, root.position.z);
-    const groundY = Math.max(terrainY, findSupportY(root.position.x, root.position.z, root.position.y));
-    if (root.position.y < terrainY) {
-      root.position.y = terrainY;
+    // §9d: Road-surface + slope foot-plane grounding + exponential vertical spring (k = 18)
+    const surfY = sampleFootPlaneY(terrain, root.position.x, root.position.z, 0.24);
+    const groundY = Math.max(surfY, findSupportY(root.position.x, root.position.z, root.position.y));
+    if (root.position.y < surfY - 0.35) {
+      root.position.y = surfY;
       if (state.vel.y < 0) state.vel.y = 0;
       state.grounded = true;
     }
@@ -383,7 +369,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       if (actions.JumpAir) { actions.JumpAir.enabled = true; actions.JumpAir.reset().play(); }
     }
 
-    const stickTol = state.grounded && state.vel.y <= 0 ? 0.22 : 0.02;
+    const stickTol = state.grounded && state.vel.y <= 0 ? 0.26 : 0.02;
     if (!state.grounded || root.position.y > groundY + stickTol) {
       state.grounded = false;
       state.airTime += safeDt;
@@ -402,8 +388,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
         if (impact > 0.25) emitLandingBurst(root.position.x, groundY, root.position.z, 5);
       }
     } else {
-      root.position.y = Math.abs(groundY - root.position.y) < 0.25
-        ? expSpring(root.position.y, groundY, 26.0, safeDt)
+      root.position.y = Math.abs(groundY - root.position.y) < 0.65
+        ? expSpring(root.position.y, groundY, 18.0, safeDt)
         : groundY;
       state.mode = 'GROUNDED';
     }
@@ -515,8 +501,8 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       bones.leftToe.getWorldPosition(_footL);
       bones.rightToe.getWorldPosition(_footR);
 
-      const hL = terrain.height(_footL.x, _footL.z);
-      const hR = terrain.height(_footR.x, _footR.z);
+      const hL = sampleWorldGroundY(terrain, _footL.x, _footL.z);
+      const hR = sampleWorldGroundY(terrain, _footR.x, _footR.z);
       const corrL = clamp((hL - groundY) * IK_SOLVE_WEIGHT, -IK_MAX_CORRECTION, IK_MAX_CORRECTION);
       const corrR = clamp((hR - groundY) * IK_SOLVE_WEIGHT, -IK_MAX_CORRECTION, IK_MAX_CORRECTION);
 

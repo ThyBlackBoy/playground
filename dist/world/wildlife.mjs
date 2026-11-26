@@ -12,6 +12,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
 import { pickLodTier, waitForIdleGameplay } from './glb-assets.mjs';
+import { resolveAnimalSolidAndGround } from './spatial-grid.mjs';
 
 const ANIMAL_LOD_BASE = new URL('../assets/models/kits/lod/', import.meta.url).href;
 const _gltfLoader = new GLTFLoader();
@@ -430,8 +431,8 @@ export function createWildlifeAndNature({ scene, terrain }) {
         if (spd > 0.01) {
           sa.x += Math.sin(sa.yaw) * spd * stepDt;
           sa.z += Math.cos(sa.yaw) * spd * stepDt;
-          sa.y = terrain.height(sa.x, sa.z);
         }
+        resolveAnimalSolidAndGround(sa, stepDt, terrain, null);
 
         if (sa.holder) {
           const dPlayer = Math.hypot(sa.x - focusPos.x, sa.z - focusPos.z);

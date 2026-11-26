@@ -7,7 +7,7 @@ import { MVT_ZOOM } from './live-tile-builder.mjs';
 const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
 const GRID_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
 
-export function createLiveTilePool({ group, getPreset, buildTile, colliders, onTileBuiltRef }) {
+export function createLiveTilePool({ group, getPreset, buildTile, colliders, roadSegments = [], onTileBuiltRef }) {
   let tileUrlTemplate = null;
   let templatePromise = null;
   const loadedTiles = new Map();
@@ -72,9 +72,13 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, onT
 
   function rebuildColliderList() {
     colliders.length = 0;
+    roadSegments.length = 0;
     for (const t of loadedTiles.values()) {
       if (t.colliders) {
         for (let i = 0; i < t.colliders.length; i++) colliders.push(t.colliders[i]);
+      }
+      if (t.roadSegments) {
+        for (let i = 0; i < t.roadSegments.length; i++) roadSegments.push(t.roadSegments[i]);
       }
     }
   }
@@ -101,6 +105,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, onT
       layers: keepLayers ? layers : null,
       group: built.tileGroup,
       colliders: built.tileColliders,
+      roadSegments: built.roadSegments,
       roadSpots: built.roadSpots,
       buildingCount: built.bCount,
       roadCount: built.roadCount

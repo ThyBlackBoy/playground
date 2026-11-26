@@ -246,7 +246,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
 
             if (appendConnectedRoadSegment({ p1, p2, rw, y1, y2, my, isBridge, isExpressway, roadCount, roadGeos, junctionSet })) {
               roadCount++;
-              if (s === 0) roadSegments.push({ x1: rawP1.x, z1: rawP1.z, x2: rawP2.x, z2: rawP2.z, rw, isBridge });
+              roadSegments.push({ x1: p1.x, z1: p1.z, x2: p2.x, z2: p2.z, rw, y1: y1 + 0.03, y2: y2 + 0.03, isBridge });
               if (roadSpots.length < 40 && Math.hypot(mx, mz) < 280) {
                 roadSpots.push({ x: mx, y: my + 0.1, z: mz, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
               }
@@ -337,5 +337,5 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     tileColliders, tileCoordToLocal, trunkMat, canopyMat, maxTrees: limits.maxTrees, tileGroup
   });
 
-  return { tileGroup, tileColliders, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
+  return { tileGroup, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
 }
