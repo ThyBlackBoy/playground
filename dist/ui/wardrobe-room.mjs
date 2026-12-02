@@ -24,6 +24,7 @@ export function createWardrobeRoom({ wardrobe, aerial, camRig, loco, onToast, ca
         display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;
         background:rgba(16,24,32,.9);color:#f8f4e8;border:2px solid #f2b705;
         box-shadow:0 12px 40px rgba(0,0,0,.4);font-family:ui-sans-serif,system-ui,sans-serif}
+      #wardrobeRoom[hidden]{display:none}
       #wardrobeRoom h2{margin:0;font-size:18px}
       #wardrobeRoom p{margin:0;font-size:12px;opacity:.8}
       #wrTabs,#wrList{display:flex;flex-wrap:wrap;gap:6px}

@@ -14,6 +14,7 @@ import { PALETTE } from '../core/renderer.mjs';
 
 const REGIONAL_PROFILES = Object.freeze({
   'fct-abuja': {
+    region: 'fct-abuja',
     walls: [0xf4f1ea, 0xe8e2d6, 0xdfe4e8, 0xede6d8, 0xd8d2c5],
     roofs: [0x2f5f7f, 0x456b5e, 0x7b838a, 0xc79238],
     glassMinHeight: 15.0,
@@ -46,6 +47,7 @@ const REGIONAL_PROFILES = Object.freeze({
     palms: false
   },
   'north-sahel': {
+    region: 'north-sahel',
     walls: [0xe0bc8c, 0xd4a976, 0xc99a64, 0xe6caa0, 0xc2905a],
     roofs: [0xc79a66, 0xb58552, 0x9e754a, 0x8a7d6d],
     glassMinHeight: 22.0,

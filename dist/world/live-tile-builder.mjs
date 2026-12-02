@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tileToBounds, latLngToLocal, nigeriaBiomeAt } from './geo.mjs';
 import { hash3 } from './terrain.mjs';
 import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
+import { buildRegionalStreetEdges, getRegionalStreetStyle } from './regional-streets.mjs';
 import { getRegionalArchitectureAt } from './state-architecture.mjs';
 import { applyBuildingBoxUVs, pickBuildingFacadeVariant, encodeFacadeVariantUV } from './textures.mjs';
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
@@ -79,6 +80,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const lagosPal = lagosDist ? LAGOS_STYLE_PALETTES[lagosDist.style] : null;
   const regArch = getRegionalArchitectureAt(tileLat, tileLng);
   const archProfile = lagosPal || regArch;
+  const streetStyle = getRegionalStreetStyle(lagosDist, regArch);
   const wallPal = archProfile.walls;
   const roofPal = archProfile.roofs;
   const roofWeights = archProfile.roofWeights || null;
@@ -275,10 +277,12 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
 
             const surfaceOnly = roadCount >= limits.maxRoads && !isBridge;
             if (appendConnectedRoadSegment({ p1, p2, rw, y1, y2, my, isBridge, isExpressway,
-              surfaceOnly, roadCount, roadGeos, junctionSet })) {
+              surfaceOnly, surfaceTint: streetStyle.asphalt, roadCount, roadGeos, junctionSet })) {
               roadCount++;
               roadSegments.push({ x1: p1.x, z1: p1.z, x2: p2.x, z2: p2.z, rw, y1: y1 + 0.03, y2: y2 + 0.03,
-                isBridge, oneway, drivable, connectCrossings: !isExpressway && !f.props.brunnel,
+                isBridge, oneway, drivable,
+                streetEdges: drivable && !isExpressway && !f.props.brunnel && cls !== 'service',
+                connectCrossings: !isExpressway && !f.props.brunnel,
                 speed: isExpressway ? 16 : rw < 7 ? 7 : 11 });
               if (roadSpots.length < 40 && drivable) {
                 roadSpots.push({ x: mx, y: my + 0.1, z: mz, rw, yaw: Math.atan2(p2.x - p1.x, p2.z - p1.z) });
@@ -342,6 +346,14 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       wallPal, roofPal,
       glassThreshold, lagosDist, existingCount: bCount
     });
+  }
+
+  if (lod === 0 && roadSegments.length && !suppressBuildings) {
+    const streetEdges = buildRegionalStreetEdges({
+      roads: roadSegments, style: streetStyle, water: waterBoxes, buildings: tileColliders,
+      elevation, urban: bCount >= 18, budget: Math.min(550, limits.maxRoads)
+    });
+    if (streetEdges) tileGroup.add(streetEdges);
   }
 
   const castsShadow = lod === 0;

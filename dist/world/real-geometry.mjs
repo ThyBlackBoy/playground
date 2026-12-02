@@ -126,6 +126,7 @@ export function appendConnectedRoadSegment({
   isBridge,
   isExpressway,
   surfaceOnly = false,
+  surfaceTint = 0xb0b4ba,
   roadCount,
   roadGeos,
   junctionSet
@@ -146,7 +147,7 @@ export function appendConnectedRoadSegment({
   const pitch = Math.max(-0.48, Math.min(0.48, -Math.atan2(dy, len)));
 
   // Pure ash-grey asphalt tint (multiplies cleanly with the ash-grey road texture)
-  const asphaltTint = isBridge ? 0xc4c8ce : isExpressway ? 0xb8bcc2 : 0xb0b4ba;
+  const asphaltTint = isBridge ? 0xc4c8ce : isExpressway ? 0xb8bcc2 : surfaceTint;
   if (surfaceOnly) {
     const ribbon = new THREE.PlaneGeometry(rw, len3d + 0.55);
     ribbon.rotateX(-Math.PI * 0.5);

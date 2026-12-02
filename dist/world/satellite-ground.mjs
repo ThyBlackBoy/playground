@@ -105,6 +105,10 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
   const verts = (segs + 1) * (segs + 1);
   const positions = new Float32Array(verts * 3);
   const uvs = new Float32Array(verts * 2);
+  const colors = new Float32Array(verts * 3);
+  const grass = new THREE.Color(biome.ground);
+  const soil = new THREE.Color(biome.earth);
+  const tint = new THREE.Color();
   const indices = new Uint16Array(segs * segs * 6);
 
   let p = 0;
@@ -120,6 +124,11 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
       positions[p] = x;
       positions[p + 1] = y;
       positions[p + 2] = wz;
+      // Sample geographic coordinates so neighbouring tiles share the same variation.
+      const broad = Math.sin(lng * 620 + lat * 410) * Math.cos(lat * 475 - lng * 280);
+      const fine = Math.sin(lng * 1810 - lat * 1475) * Math.cos(lat * 1690 + lng * 940);
+      tint.copy(grass).lerp(soil, 0.29 + 0.20 * broad + 0.13 * fine);
+      tint.toArray(colors, p);
       p += 3;
 
       uvs[uIdx] = uFrac;
@@ -144,11 +153,11 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeVertexNormals();
 
-  // Start with regional biome tint, then snap to crisp daylight satellite imagery as soon as the tile loads
-  const mat = new THREE.MeshLambertMaterial({ color: biome.ground, emissive: 0x000000 });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.userData.disposeMaterial = true;
@@ -161,7 +170,7 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
     mat.map = tex;
     mat.emissiveMap = tex;
     mat.emissive.setHex(0x666a70);
-    mat.color.setHex(0xffffff);
+    mat.vertexColors = false;
     mat.needsUpdate = true;
   });
 
