@@ -264,7 +264,41 @@ export function createCityLifeVenues({ scene, terrain }) {
         }
       }
     } else if (venue.style === 'market') {
-      // Bustling Nigerian market arcade (Balogun, Computer Village, Mile 1, Creek Road)
+      // HERO bazaar kit: double arcade rows + walkway + MARKET gantry + crowd (0 new materials).
+      const parts = [];
+      const partM = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      partM(30, 0.4, 12, 0, 0.2, 0, concreteMat);
+      for (let r = 0; r < 2; r++) {
+        for (let i = 0; i < 4; i++) {
+          const sx = -13.5 + i * 9;
+          const sz = r === 0 ? -4.5 : 4.5;
+          partM(7.2, 2.8, 4.2, sx, 1.4, sz, (i + r) % 2 ? goldMat : concreteMat);
+          partM(7.8, 0.45, 5.0, sx, 3.0, sz, (i + r) % 2 ? greenMat : roofMat);
+        }
+      }
+      partM(1.0, 8.5, 1.0, -15, 4.25, 10, concreteMat);
+      partM(1.0, 8.5, 1.0, 15, 4.25, 10, concreteMat);
+      partM(30, 2.0, 0.8, 0, 8.8, 10, greenMat);
+      partM(26, 1.0, 0.9, 0, 8.7, 10, goldMat);
+      for (let li = 0; li < 6; li++) {
+        partM(0.5, 1.75, 0.5, -7 + li * 2.2, 0.9, 0.2 + (li % 2), li % 2 ? goldMat : blueMat);
+        partM(0.6, 0.6, 0.6, -7 + li * 2.2, 1.95, 0.2 + (li % 2), greenMat);
+      }
+      for (let li = 0; li < 2; li++) {
+        const lx = -10 + li * 20;
+        partM(0.3, 7.0, 0.3, lx, 3.5, -9, concreteMat);
+        partM(2.0, 0.3, 0.3, lx + 0.9, 6.9, -9, goldMat);
+      }
+      const mergedM = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const heroM = new THREE.Mesh(mergedM, getKitMat());
+      heroM.castShadow = true; heroM.receiveShadow = true;
+      g.add(heroM);
       for (let i = -1; i <= 1; i++) {
         const stall = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.6, 5.2), i === 0 ? goldMat : concreteMat);
         stall.position.set(i * 8.2, 1.8, 0);
@@ -410,7 +444,27 @@ export function createCityLifeVenues({ scene, terrain }) {
       board.position.y = 14.5;
       g.add(board);
     } else if (venue.style === 'dome') {
-      // Civic / Cathedral / Brick House landmark
+      // HERO civic kit: columned hall + gold dome + flag tower + plaza + crowd (0 new materials).
+      const partsD = [];
+      const partD = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        partsD.push(geo);
+      };
+      partD(18, 8, 13, 0, 4, -2, concreteMat);
+      for (let i = 0; i < 5; i++) partD(0.7, 8, 0.7, -8 + i * 4, 4, 4.8, goldMat);
+      partD(19, 1.0, 14.5, 0, 8.5, -2, goldMat);
+      partD(26, 0.4, 18, 0, 0.2, 8, concreteMat);
+      partD(1.1, 16, 1.1, 12, 8, 8, concreteMat);
+      partD(2.4, 1.8, 0.3, 12, 15, 8, greenMat);
+      partD(6, 3.0, 0.4, 0, 1.9, 4.7, blueMat);
+      for (let li = 0; li < 4; li++) { partD(0.5, 1.75, 0.5, -6 + li * 3.4, 0.9, 10 + (li % 2), li % 2 ? greenMat : goldMat); partD(0.6, 0.6, 0.6, -6 + li * 3.4, 1.95, 10 + (li % 2), blueMat); }
+      const mergedD = mergeGeometries(partsD, false);
+      for (const gg of partsD) gg.dispose();
+      const heroD = new THREE.Mesh(mergedD, getKitMat());
+      heroD.castShadow = true; heroD.receiveShadow = true;
+      g.add(heroD);
       const hall = new THREE.Mesh(new THREE.BoxGeometry(18, 9, 14), concreteMat);
       hall.position.y = 4.5;
       g.add(hall);
@@ -596,7 +650,28 @@ export function createCityLifeVenues({ scene, terrain }) {
       hero.castShadow = true; hero.receiveShadow = true;
       g.add(hero);
     } else if (venue.style === 'tower') {
-      // Modern Nigerian glass/concrete hub (CcHub, Eko Hotels, Marina, Stadium Rd)
+      // HERO business cluster: 3 glass slabs + plaza + fountain + palms + crowd (0 new materials).
+      const partsT = [];
+      const partT = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        partsT.push(geo);
+      };
+      partT(10, 26, 9, -12, 13, -6, blueMat); partT(10.4, 1.4, 9.4, -12, 26.4, -6, goldMat);
+      partT(12, 18, 10, 2, 9, -8, blueMat); partT(12.4, 1.4, 10.4, 2, 18.4, -8, goldMat);
+      partT(8, 12, 8, 14, 6, -4, concreteMat); partT(8.4, 1.2, 8.4, 14, 12.3, -4, goldMat);
+      partT(5, 3.0, 0.4, -12, 2.0, -1.2, concreteMat); partT(5, 3.0, 0.4, 2, 2.0, -2.8, concreteMat);
+      partT(28, 0.4, 16, 0, 0.2, 10, concreteMat);
+      partT(6, 1.0, 6, 0, 0.7, 10, blueMat); partT(3.4, 2.0, 3.4, 0, 1.8, 10, goldMat);
+      for (let i = 0; i < 4; i++) { const px = -12 + i * 8; partT(0.5, 6.5, 0.5, px, 3.25, 16, concreteMat); partT(2.6, 1.0, 2.6, px, 6.9, 16, greenMat); }
+      for (let li = 0; li < 4; li++) { partT(0.5, 1.75, 0.5, -5 + li * 2.6, 0.9, 6 + (li % 2), li % 2 ? goldMat : greenMat); partT(0.6, 0.6, 0.6, -5 + li * 2.6, 1.95, 6 + (li % 2), blueMat); }
+      for (let li = 0; li < 2; li++) { const lx = -8 + li * 16; partT(0.3, 7.5, 0.3, lx, 3.75, 2, concreteMat); partT(2.2, 0.3, 0.3, lx + 1.0, 7.4, 2, goldMat); }
+      const mergedT = mergeGeometries(partsT, false);
+      for (const gg of partsT) gg.dispose();
+      const heroT = new THREE.Mesh(mergedT, getKitMat());
+      heroT.castShadow = true; heroT.receiveShadow = true;
+      g.add(heroT);
       const body = new THREE.Mesh(new THREE.BoxGeometry(14, 26, 12), blueMat);
       body.position.y = 13;
       g.add(body);
@@ -604,7 +679,30 @@ export function createCityLifeVenues({ scene, terrain }) {
       crown.position.y = 26.5;
       g.add(crown);
     } else {
-      // Nightlife / Hall / Park pavilion (New Afrika Shrine, Quilox, Playhouse, Palms, Golf Club)
+      // HERO hall/park kit: pavilion + marquee + plaza or lawn + palms + benches + crowd (0 new materials).
+      const isPark = venue.style === 'park';
+      const partsH = [];
+      const partH = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        partsH.push(geo);
+      };
+      partH(16, 7.5, 12, 0, 3.75, -4, isPark ? greenMat : blueMat);
+      partH(14, 1.5, 0.6, 0, 6.2, 2.2, goldMat);
+      partH(5, 3.0, 0.4, 0, 1.9, 2.1, concreteMat);
+      partH(26, 0.4, 18, 0, 0.2, 10, isPark ? greenMat : concreteMat);
+      if (isPark) { partH(8, 0.3, 18, 0, 0.4, 10, concreteMat); partH(26, 0.3, 3, 0, 0.4, 10, concreteMat); }
+      partH(5, 1.0, 5, 8, 0.7, 12, blueMat); partH(2.6, 1.8, 2.6, 8, 1.7, 12, goldMat);
+      for (let i = 0; i < 4; i++) { const px = -12 + i * 8; partH(0.5, 6.0, 0.5, px, 3.0, 16, concreteMat); partH(2.6, 1.0, 2.6, px, 6.4, 16, greenMat); }
+      for (let b = 0; b < 2; b++) partH(3.0, 0.8, 1.0, -8 + b * 16, 0.6, 6, roofMat);
+      for (let li = 0; li < 4; li++) { partH(0.5, 1.75, 0.5, -5 + li * 2.8, 0.9, 8 + (li % 2), li % 2 ? goldMat : blueMat); partH(0.6, 0.6, 0.6, -5 + li * 2.8, 1.95, 8 + (li % 2), greenMat); }
+      for (let li = 0; li < 2; li++) { const lx = -10 + li * 20; partH(0.3, 7.0, 0.3, lx, 3.5, 0, concreteMat); partH(2.0, 0.3, 0.3, lx + 0.9, 6.9, 0, goldMat); }
+      const mergedH = mergeGeometries(partsH, false);
+      for (const gg of partsH) gg.dispose();
+      const heroH = new THREE.Mesh(mergedH, getKitMat());
+      heroH.castShadow = true; heroH.receiveShadow = true;
+      g.add(heroH);
       const hall = new THREE.Mesh(new THREE.BoxGeometry(16, 7.5, 12), venue.style === 'park' ? greenMat : blueMat);
       hall.position.y = 3.75;
       g.add(hall);
