@@ -1,6 +1,7 @@
 // Tile residency, background MVT worker pool, and LRU eviction queue (§1 split, zero behaviour change).
 
-import { decodeMvt } from './mvt.mjs';
+import { lagosTiles } from '../maps/lagos/coverage.mjs';
+import { readMapResponse } from './map-response.mjs';
 import { computeDesiredLod, evictTilesToBudget } from './tile-lod.mjs';
 import { MVT_ZOOM } from './live-tile-builder.mjs';
 
@@ -35,9 +36,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
 
   function decodeTileOffThread(url, layerNames, cacheKey) {
     if (mvtWorkers.length === 0) {
-      return fetch(url)
-        .then((r) => (r.status === 204 ? null : r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
-        .then((ab) => (ab ? decodeMvt(new Uint8Array(ab), layerNames) : null));
+      return fetch(url).then((response) => readMapResponse(response, url, layerNames));
     }
     return new Promise((resolve, reject) => {
       const id = nextReqId++;
@@ -122,7 +121,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
   }
 
   function triggerOvertureUpgrade(key, tx, ty, layers, originSnapshot) {
-    if (!getPreset().enableOverture || lastFlightSpeed >= 22) return;
+    if (lagosTiles.has(tx + '/' + ty) || !getPreset().enableOverture || lastFlightSpeed >= 22) return;
     const ovUrl = new URL(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`, window.location.origin).href;
     decodeTileOffThread(ovUrl, ['building'], `ov:${MVT_ZOOM}/${tx}/${ty}`)
       .then((ovLayers) => {
@@ -145,15 +144,21 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
     }
     loadedTiles.set(key, { loading: true, tx, ty, lod, lastUsed: performance.now() });
 
-    const tpl = await resolveTemplate();
-    if (!tpl || activeOrigin !== originSnapshot) return;
-
-    const url = tpl
-      .replace('{z}', String(MVT_ZOOM))
-      .replace('{x}', String(tx))
-      .replace('{y}', String(ty));
+    const tileKey = tx + '/' + ty;
+    const names = ['building', 'transportation', 'water', 'landcover', 'park'];
     try {
-      const layers = await decodeTileOffThread(url, ['building', 'transportation', 'water', 'landcover', 'park'], `ofm:${MVT_ZOOM}/${tx}/${ty}`);
+      let layers;
+      if (lagosTiles.has(tileKey)) {
+        const local = new URL('../maps/lagos/' + tx + '-' + ty + '.json.gz', import.meta.url);
+        try { layers = await decodeTileOffThread(local.href, names, 'lagos:' + tileKey); }
+        catch { /* A missing local asset can still be streamed from the base map. */ }
+      }
+      if (!layers) {
+        const tpl = await resolveTemplate();
+        if (!tpl) throw Error('Base map unavailable');
+        const url = tpl.replace('{z}', MVT_ZOOM).replace('{x}', tx).replace('{y}', ty);
+        layers = await decodeTileOffThread(url, names, 'ofm:' + MVT_ZOOM + '/' + tileKey);
+      }
       if (!layers || activeOrigin !== originSnapshot || !wanted.has(key)) {
         loadedTiles.delete(key);
         return;

@@ -12,29 +12,84 @@ import * as THREE from 'three';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
 
-// Real curved GPS centerline of Third Mainland Bridge (Adeniji Adele -> Adekunle -> Unilag -> Oworonshoki)
+// Routed carriageway and ramp traces, ? OpenStreetMap contributors via OSRM.
+// https://www.openstreetmap.org/copyright
 const THIRD_MAINLAND_WAYPOINTS = [
-  { lat: 6.4638, lng: 3.3910 },
-  { lat: 6.4725, lng: 3.3932 },
-  { lat: 6.4848, lng: 3.3962 }, // Adekunle / Ebute Metta Interchange
-  { lat: 6.4985, lng: 3.4018 },
-  { lat: 6.5125, lng: 3.4048 }, // Unilag Lagoon Curve
-  { lat: 6.5268, lng: 3.4042 },
-  { lat: 6.5415, lng: 3.4012 }  // Oworonshoki Approach
+  { lat: 6.463237, lng: 3.394176 },
+  { lat: 6.463478, lng: 3.393924 },
+  { lat: 6.464609, lng: 3.392986 },
+  { lat: 6.46573, lng: 3.392293 },
+  { lat: 6.466437, lng: 3.391943 },
+  { lat: 6.467611, lng: 3.391444 },
+  { lat: 6.469002, lng: 3.390996 },
+  { lat: 6.470033, lng: 3.390749 },
+  { lat: 6.471223, lng: 3.39054 },
+  { lat: 6.471988, lng: 3.390448 },
+  { lat: 6.472976, lng: 3.390394 },
+  { lat: 6.473681, lng: 3.390374 },
+  { lat: 6.474675, lng: 3.390418 },
+  { lat: 6.475927, lng: 3.390563 },
+  { lat: 6.477007, lng: 3.390749 },
+  { lat: 6.478994, lng: 3.391298 },
+  { lat: 6.480073, lng: 3.391718 },
+  { lat: 6.480886, lng: 3.392088 },
+  { lat: 6.483649, lng: 3.393609 },
+  { lat: 6.491652, lng: 3.398278 },
+  { lat: 6.493069, lng: 3.398984 },
+  { lat: 6.495077, lng: 3.399826 },
+  { lat: 6.507193, lng: 3.404237 },
+  { lat: 6.507821, lng: 3.404432 },
+  { lat: 6.509465, lng: 3.40486 },
+  { lat: 6.510771, lng: 3.405145 },
+  { lat: 6.513489, lng: 3.405485 },
+  { lat: 6.515046, lng: 3.405577 },
+  { lat: 6.517382, lng: 3.405543 },
+  { lat: 6.518996, lng: 3.405398 },
+  { lat: 6.520756, lng: 3.405123 },
+  { lat: 6.522399, lng: 3.40477 },
+  { lat: 6.523836, lng: 3.404353 },
+  { lat: 6.535325, lng: 3.400714 },
+  { lat: 6.536003, lng: 3.400552 },
+  { lat: 6.537573, lng: 3.400274 },
+  { lat: 6.540625, lng: 3.399853 },
+  { lat: 6.542375, lng: 3.399442 },
+  { lat: 6.543309, lng: 3.399162 },
+  { lat: 6.546261, lng: 3.397961 },
+  { lat: 6.54666, lng: 3.397844 }
 ];
 
-// Sweeping curved Adekunle / Ebute Metta Interchange Loop Ramps (matching aerial photos!)
 const ADEKUNLE_RAMP_WEST = [
-  { lat: 6.4850, lng: 3.3960 },
-  { lat: 6.4865, lng: 3.3922 },
-  { lat: 6.4852, lng: 3.3885 },
-  { lat: 6.4832, lng: 3.3852 }
+  { lat: 6.489121, lng: 3.392044 },
+  { lat: 6.487986, lng: 3.393104 },
+  { lat: 6.487791, lng: 3.393346 },
+  { lat: 6.4875, lng: 3.393988 },
+  { lat: 6.487388, lng: 3.394838 },
+  { lat: 6.487405, lng: 3.395199 },
+  { lat: 6.487494, lng: 3.395751 },
+  { lat: 6.487602, lng: 3.396064 },
+  { lat: 6.487942, lng: 3.396594 },
+  { lat: 6.48815, lng: 3.396823 },
+  { lat: 6.48858, lng: 3.397129 },
+  { lat: 6.489157, lng: 3.397357 },
+  { lat: 6.490038, lng: 3.397531 },
+  { lat: 6.491213, lng: 3.398109 },
+  { lat: 6.491652, lng: 3.398278 }
 ];
+
 const ADEKUNLE_RAMP_LOOP = [
-  { lat: 6.4812, lng: 3.3952 },
-  { lat: 6.4828, lng: 3.3988 },
-  { lat: 6.4864, lng: 3.3992 },
-  { lat: 6.4882, lng: 3.3968 }
+  { lat: 6.482145, lng: 3.392803 },
+  { lat: 6.483244, lng: 3.393594 },
+  { lat: 6.483934, lng: 3.394374 },
+  { lat: 6.484365, lng: 3.394708 },
+  { lat: 6.484944, lng: 3.39495 },
+  { lat: 6.485201, lng: 3.394999 },
+  { lat: 6.48612, lng: 3.394963 },
+  { lat: 6.48658, lng: 3.394764 },
+  { lat: 6.487313, lng: 3.394341 },
+  { lat: 6.488055, lng: 3.393748 },
+  { lat: 6.48855, lng: 3.393225 },
+  { lat: 6.489147, lng: 3.392458 },
+  { lat: 6.490919, lng: 3.390576 }
 ];
 
 // Real GPS curve of Lekki-Ikoyi Link Bridge across Five Cowries Creek
@@ -64,12 +119,12 @@ const PED_BRIDGES = [
   { latA: 6.5960, lngA: 3.3410, latB: 6.5960, lngB: 3.3422, width: 4.5, deckY: 5.8, rampLen: 16 }
 ];
 
-let _roadTex = null;
+const roadTextures = new Map();
 let _bwBarrierTex = null;
 
 /** Crisp 8-lane Lagos expressway asphalt texture with white dashed lanes, lane arrows & yellow kerbs. */
-function getLagosBridgeRoadTexture() {
-  if (_roadTex) return _roadTex;
+function getLagosBridgeRoadTexture(fourLanes = false) {
+  if (roadTextures.has(fourLanes)) return roadTextures.get(fourLanes);
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
@@ -90,7 +145,7 @@ function getLagosBridgeRoadTexture() {
   ctx.fillRect(270, 0, 6, 512);
   // Crisp white dashed lane dividers (3 lanes each carriageway)
   ctx.fillStyle = '#f8fafc';
-  for (const lx of [84, 160, 352, 428]) {
+  for (const lx of (fourLanes ? [68, 124, 180, 330, 386, 442] : [84, 160, 352, 428])) {
     for (let y = 16; y < 512; y += 64) {
       ctx.fillRect(lx - 2, y, 4, 34);
     }
@@ -106,15 +161,15 @@ function getLagosBridgeRoadTexture() {
     ctx.closePath(); ctx.fill();
     ctx.restore();
   };
-  for (const x of [48, 122, 198]) drawArrow(x, 256, false);
-  for (const x of [314, 390, 464]) drawArrow(x, 256, true);
+  for (const x of (fourLanes ? [40, 96, 152, 208] : [48, 122, 198])) drawArrow(x, 256, false);
+  for (const x of (fourLanes ? [302, 358, 414, 470] : [314, 390, 464])) drawArrow(x, 256, true);
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  _roadTex = tex;
+  roadTextures.set(fourLanes, tex);
   return tex;
 }
 
@@ -159,12 +214,17 @@ export function createBridges({ scene, terrain }) {
     roughness: 0.78,
     metalness: 0.06
   });
+  const mainlandRoadMat = roadMat.clone();
+  mainlandRoadMat.map = getLagosBridgeRoadTexture(true);
   const bwMat = new THREE.MeshStandardMaterial({
     map: getBlackWhiteBarrierTexture(),
     roughness: 0.85,
     metalness: 0.04
   });
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd26a });
+  // Solar retrofit photographed by JRB Solar on the Third Mainland crossing.
+  const ledWhite = new THREE.MeshBasicMaterial({ color: 0xf2f6ff });
+  const solarGlass = new THREE.MeshStandardMaterial({ color: 0x253344, roughness: 0.45 });
   const pylonLedGold = new THREE.MeshBasicMaterial({ color: 0xffc845 });
   const pylonLedGreen = new THREE.MeshBasicMaterial({ color: 0x10b981 });
   const waterGlowMat = new THREE.MeshBasicMaterial({
@@ -179,7 +239,7 @@ export function createBridges({ scene, terrain }) {
   function clearMeshes() {
     for (const m of meshes) {
       group.remove(m);
-      m.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      m.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); });
     }
     meshes.length = 0;
     spans = [];
@@ -197,6 +257,16 @@ export function createBridges({ scene, terrain }) {
 
     const bGroup = new THREE.Group();
     const lampPositions = [];
+    const mainland = waypoints === THIRD_MAINLAND_WAYPOINTS;
+    const pierParts = { columns: [], beams: [], bases: [] };
+    const pose = new THREE.Object3D();
+    function addPierPart(list, x, y, z, yaw, w, h, depth) {
+      pose.position.set(x, y, z);
+      pose.rotation.set(0, yaw, 0);
+      pose.scale.set(w, h, depth);
+      pose.updateMatrix();
+      list.push(pose.matrix.clone());
+    }
 
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
@@ -224,12 +294,12 @@ export function createBridges({ scene, terrain }) {
       });
 
       // 1. Textured 8-lane asphalt roadway deck
-      const rTex = roadMat.map;
+      const surface = waypoints === THIRD_MAINLAND_WAYPOINTS ? mainlandRoadMat : roadMat;
       const deckGeo = new THREE.BoxGeometry(width, 1.05, len + 2.5);
       const uv = deckGeo.attributes.uv;
       const repeatZ = Math.max(1, len / 34);
       for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * repeatZ);
-      const deck = new THREE.Mesh(deckGeo, roadMat);
+      const deck = new THREE.Mesh(deckGeo, surface);
       deck.position.set(mx, deckTop - 0.525, mz);
       deck.rotation.y = yaw;
       deck.receiveShadow = true;
@@ -259,21 +329,20 @@ export function createBridges({ scene, terrain }) {
       // 4. Twin-column concrete lagoon piers marching down into the water
       if (addPiers) {
         const pierCount = Math.max(1, Math.floor(len / 52));
-        for (let p = 0; p <= pierCount; p++) {
+        for (let p = 0; p < pierCount + Number(isLast); p++) {
           const t = p / pierCount;
           const px = a.x + dx * t;
           const pz = a.z + dz * t;
           const pierH = deckTop + 6;
           for (const side of [-1, 1]) {
-            const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, pierH, 8), concreteMat);
-            const off = (width * 0.32) * side;
-            col.position.set(px - uz * off, deckTop - 1.8 - pierH * 0.5, pz + ux * off);
-            bGroup.add(col);
+            const off = width * 0.32 * side;
+            const x = px - uz * off;
+            const z = pz + ux * off;
+            addPierPart(pierParts.columns, x, deckTop - 1.8 - pierH * 0.5, z, yaw, 2.4, pierH, 3.2);
+            // Broad pile caps visible above the lagoon in S. Aderogba's side elevation.
+            if (mainland) addPierPart(pierParts.bases, x, 0.45, z, yaw, 5.2, 1.3, 5.8);
           }
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(width - 1.5, 1.3, 2.8), concreteMat);
-          cap.position.set(px, deckTop - 2.3, pz);
-          cap.rotation.y = yaw;
-          bGroup.add(cap);
+          addPierPart(pierParts.beams, px, deckTop - 2.3, pz, yaw, width - 1.5, 1.3, 2.8);
         }
       }
 
@@ -294,7 +363,13 @@ export function createBridges({ scene, terrain }) {
         glow.rotation.y = yaw;
         bGroup.add(glow);
       }
-      void rTex;
+    }
+
+    for (const transforms of Object.values(pierParts)) {
+      if (!transforms.length) continue;
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), concreteMat, transforms.length);
+      transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      bGroup.add(mesh);
     }
 
     // Instanced streetlamp poles + warm golden lamp heads (only 2 draw calls for the whole bridge!)
@@ -304,7 +379,12 @@ export function createBridges({ scene, terrain }) {
       const poleInst = new THREE.InstancedMesh(poleGeo, steelMat, lampPositions.length);
       const headGeo = new THREE.BoxGeometry(2.6, 0.28, 0.42);
       headGeo.translate(0, 7.65, 0);
-      const headInst = new THREE.InstancedMesh(headGeo, lampGlowMat, lampPositions.length);
+      const solar = waypoints === THIRD_MAINLAND_WAYPOINTS;
+      const headInst = new THREE.InstancedMesh(headGeo, solar ? ledWhite : lampGlowMat, lampPositions.length);
+      const panels = solar ? new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1.6, 0.09, 0.94).rotateZ(0.18).translate(0, 8.15, 0),
+        solarGlass, lampPositions.length
+      ) : null;
       const dummy = new THREE.Object3D();
       for (let i = 0; i < lampPositions.length; i++) {
         const lp = lampPositions[i];
@@ -313,10 +393,12 @@ export function createBridges({ scene, terrain }) {
         dummy.updateMatrix();
         poleInst.setMatrixAt(i, dummy.matrix);
         headInst.setMatrixAt(i, dummy.matrix);
+        panels?.setMatrixAt(i, dummy.matrix);
       }
       poleInst.instanceMatrix.needsUpdate = true;
       headInst.instanceMatrix.needsUpdate = true;
       bGroup.add(poleInst, headInst);
+      if (panels) bGroup.add(panels);
     }
 
     group.add(bGroup);
@@ -404,7 +486,7 @@ export function createBridges({ scene, terrain }) {
 
     // 1. Photo-Accurate Third Mainland Bridge + Adekunle Curved Interchange Ramps
     buildWaypointBridge(origin, THIRD_MAINLAND_WAYPOINTS, {
-      width: 24, deckY: 11.5, rampLen: 95, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: true
+      width: 32, deckY: 11.5, rampLen: 95, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: false
     });
     buildWaypointBridge(origin, ADEKUNLE_RAMP_WEST, {
       width: 12, deckY: 10.0, rampLen: 60, hasMedian: false, addPiers: true, addLamps: true, addWaterGlow: true
@@ -472,9 +554,12 @@ export function createBridges({ scene, terrain }) {
     get spanCount() { return spans.length; },
     dispose() {
       clearMeshes();
+      mainlandRoadMat.dispose();
       roadMat.dispose();
       bwMat.dispose();
       lampGlowMat.dispose();
+      ledWhite.dispose();
+      solarGlass.dispose();
       pylonLedGold.dispose();
       pylonLedGreen.dispose();
       waterGlowMat.dispose();

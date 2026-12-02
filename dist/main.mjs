@@ -276,8 +276,39 @@ function triggerSkyDrop({ x, z, dropAlt = 340, yaw = 0, name = 'Drop Zone' }) {
   hud.showToast(`Sky-Drop over ${name}! Press Shift/Q for Wingsuit, Space for Parachute`);
 }
 
+const bridgeRun = { id: 'lagos-bridge-run', name: 'Lagos Bridge Run', lat: 6.507193, lng: 3.404237, dropAlt: 740 };
+const bridgeFinish = { name: 'Adekunle approach', lat: 6.490919, lng: 3.390576 };
+let bridgeRunSeconds = null;
+const resultPanel = document.createElement('div');
+resultPanel.style.cssText = 'position:fixed;bottom:18%;left:50%;transform:translateX(-50%);z-index:20;background:#142320;color:white;padding:12px;border-radius:8px;text-align:center';
+resultPanel.hidden = true;
+const resultLine = document.createElement('div');
+const retry = document.createElement('button');
+retry.textContent = 'Fly again';
+retry.onclick = () => triggerRealNigeriaSkyDrop(bridgeRun);
+const share = document.createElement('a');
+const runUrl = new URL(location.href);
+runUrl.searchParams.set('run', bridgeRun.id);
+share.href = runUrl.href;
+share.textContent = 'Challenge link';
+share.style.cssText = 'color:white;margin:0 12px';
+share.onclick = async (event) => {
+  event.preventDefault();
+  try { await navigator.clipboard.writeText(runUrl.href); share.textContent = 'Link copied'; }
+  catch { window.prompt('Copy challenge link', runUrl.href); }
+};
+const closeResult = document.createElement('button');
+closeResult.textContent = 'Close';
+closeResult.onclick = () => { resultPanel.hidden = true; };
+resultPanel.append(resultLine, retry, share, closeResult);
+document.body.append(resultPanel);
+
 /** Live Real-Nigeria GPS Sky-Drop: streams real AWS DEM + OpenFreeMap buildings/roads/water! */
-function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }) {
+function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeria' }) {
+  resultPanel.hidden = true;
+  const racing = id === bridgeRun.id;
+  if (bridgeRunSeconds !== null) beacon.clear();
+  bridgeRunSeconds = racing ? 0 : null;
   parkedAtLiveRoad = false;
   if (activeVehicle) exitVehicle();
   setSandboxVisibility(false);
@@ -293,14 +324,27 @@ function triggerRealNigeriaSkyDrop({ lat, lng, dropAlt = 340, name = 'Nigeria' }
   lagoonBoat.root.position.set(-14, terrain.height(-14, 14), 14);
 
   loco.root.visible = true;
-  aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: 0, gentle: true });
+  aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: racing ? -0.69 : 0, gentle: true });
   camRig.setMode('TP', true);
   sky.update(0, time.state, loco.root.position);
+  if (racing) {
+    camRig.state.yaw = aerial.state.yaw + Math.PI;
+    camRig.state.pitch = 0.32;
+    camRig.state.intro = 0;
+    camRig.snapImmediate(loco.root.position, loco.state);
+    aerial.setAerialMode('WINGSUIT');
+    beacon.set(bridgeFinish);
+    hud.showToast('Land at the Adekunle beacon. Bank A/D, flare S, chute Space');
+    return;
+  }
   camRig.snapOrbitalIntro(loco.root.position, aerial.state);
   hud.showToast(`Live Sky-Drop over ${name} (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)! Shift/Q: Wingsuit · Space: Chute`);
 }
 
 function returnToZumaSandbox() {
+  if (bridgeRunSeconds !== null) beacon.clear();
+  bridgeRunSeconds = null;
+  resultPanel.hidden = true;
   if (activeVehicle) exitVehicle();
   if (aerial.state.active) {
     aerial.state.active = false;
@@ -527,11 +571,21 @@ function stepSimulation(dt) {
       aerial.setAerialMode(next);
       hud.showToast(next === 'CHUTE' ? 'Parachute deployed!' : 'Cut away — Wingsuit!');
     }
+    if (bridgeRunSeconds !== null) bridgeRunSeconds += dt;
     aerial.update(dt, input.state, camRig.state.flightAimPitch, time.state.windStrength);
     if (aerial.state.active) {
       camRig.updateAerial(dt, loco.root.position, aerial.state, _lookDelta);
     } else {
       camRig.snapImmediate(loco.root.position, loco.state);
+      if (bridgeRunSeconds !== null) {
+        const gps = {};
+        localToLatLng(loco.root.position.x, loco.root.position.z, terrain.origin, gps);
+        const miss = Math.round(Math.hypot((gps.lat - bridgeFinish.lat) * 111320, (gps.lng - bridgeFinish.lng) * 110610));
+        resultLine.textContent = (miss <= 30 ? 'On target' : 'Touchdown') + ' | ' + miss + ' m from finish | ' + bridgeRunSeconds.toFixed(1) + ' s';
+        bridgeRunSeconds = null;
+        beacon.clear();
+        resultPanel.hidden = false;
+      }
       hud.showToast(terrain.realMode ? `Touchdown in ${terrain.origin.name}!` : 'Touchdown!');
     }
   } else if (activeVehicle) {
@@ -688,6 +742,8 @@ installVerifyHooks({
   getRafPaused: () => rafPaused,
   setRafPaused: (p) => { rafPaused = Boolean(p); }
 });
+
+if (new URLSearchParams(location.search).get('run') === bridgeRun.id) triggerRealNigeriaSkyDrop(bridgeRun);
 
 let lastTime = performance.now();
 function animate(now) {

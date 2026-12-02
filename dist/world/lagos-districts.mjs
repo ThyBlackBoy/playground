@@ -13,7 +13,7 @@ export const LAGOS_DISTRICTS = Object.freeze([
   { id: 'lagos-elegushi', name: 'Elegushi & Lekki Coast', zone: 'Island', lat: 6.4250, lng: 3.5150, radiusKm: 4.0, style: 'modern_estate', palms: true, dropAlt: 300 },
   { id: 'lagos-ajah', name: 'Ajah & Sangotedo', zone: 'Island', lat: 6.4698, lng: 3.5852, radiusKm: 5.5, style: 'modern_estate', palms: true, dropAlt: 320 },
   { id: 'lagos-tarkwa', name: 'Tarkwa Bay & Apapa', zone: 'Island', lat: 6.4300, lng: 3.3700, radiusKm: 3.0, style: 'mainland_port', palms: true, dropAlt: 320 },
-  { id: 'lagos-3mb', name: 'Third Mainland & Makoko', zone: 'Lagoon', lat: 6.5020, lng: 3.4015, radiusKm: 2.6, style: 'lagoon_bridge', palms: true, dropAlt: 360 },
+  { id: 'lagos-3mb', name: 'Third Mainland & Makoko', zone: 'Lagoon', lat: 6.507193, lng: 3.404237, radiusKm: 2.6, style: 'lagoon_bridge', palms: true, dropAlt: 360 },
   { id: 'lagos-yaba', name: 'Yaba · Silicon Lagoon', zone: 'Mainland', lat: 6.5095, lng: 3.3711, radiusKm: 2.4, style: 'mainland_urban', palms: false, dropAlt: 320 },
   { id: 'lagos-surulere', name: 'Surulere & Iganmu', zone: 'Mainland', lat: 6.4972, lng: 3.3566, radiusKm: 2.8, style: 'mainland_urban', palms: false, dropAlt: 320 },
   { id: 'lagos-ikeja', name: 'Ikeja · Allen & Alausa', zone: 'Mainland', lat: 6.6018, lng: 3.3515, radiusKm: 3.8, style: 'ikeja_capital', palms: false, dropAlt: 320 },

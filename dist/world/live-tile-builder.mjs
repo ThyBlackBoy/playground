@@ -148,6 +148,17 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     }
     if (lod === 2) candidates.sort((a, b) => (b.hRaw * 20 + b.area) - (a.hRaw * 20 + a.area));
     else candidates.sort((a, b) => a.dist - b.dist);
+    // A dense Lagos tile can contain thousands of mapped buildings. Keep its
+    // neighbourhoods visible even when the device can draw only a few hundred.
+    if (lagosDist && candidates.length > limits.maxBuildings) {
+      const ranks = new Map();
+      for (const candidate of candidates) {
+        const cell = Math.floor(candidate.cx / 160) + ',' + Math.floor(candidate.cz / 160);
+        candidate.cellRank = ranks.get(cell) || 0;
+        ranks.set(cell, candidate.cellRank + 1);
+      }
+      candidates.sort((a, b) => a.cellRank - b.cellRank);
+    }
     const limit = Math.min(candidates.length, limits.maxBuildings);
 
     for (let i = 0; i < limit; i++) {
