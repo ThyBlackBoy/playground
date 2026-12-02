@@ -460,6 +460,35 @@ export function createCityLifeVenues({ scene, terrain }) {
       part(0.4, 3.4, 0.4, 9.5, 1.7, 2, concreteMat);
       part(0.4, 3.4, 0.4, 18.5, 1.7, 2, concreteMat);
       for (let pi = 0; pi < 3; pi++) part(1.1, 1.5, 0.1, 9.5, 1.9, 2.25, [goldMat, greenMat, roofMat][pi], 0);
+      // IKEJA gantry sign across Allen Avenue (mirrors OSHODI gantry)
+      part(1.0, 9.5, 1.0, -17, 4.75, 22, concreteMat);
+      part(1.0, 9.5, 1.0, 17, 4.75, 22, concreteMat);
+      part(34, 2.2, 0.8, 0, 9.8, 22, blueMat);
+      part(30, 1.1, 0.9, 0, 9.7, 22, goldMat);
+      // Computer Village market arcade: 5 gadget stalls with striped canopy caps
+      for (let i = 0; i < 5; i++) {
+        const sx = -14 + i * 7;
+        part(5.6, 2.6, 4.4, sx, 1.3, -20, i % 2 ? blueMat : concreteMat);
+        part(6.2, 0.45, 5.2, sx, 2.85, -20, i % 2 ? goldMat : greenMat);
+      }
+      // Danfo fleet row: 4 yellow buses with dark window bands + white roofs
+      for (let i = 0; i < 4; i++) {
+        const bx = -12 + i * 6.4;
+        part(2.9, 1.7, 8.6, bx, 1.35, -2, goldMat);
+        part(2.95, 0.8, 8.0, bx, 2.6, -2, blueMat);
+        part(2.7, 0.25, 8.2, bx, 3.1, -2, concreteMat);
+      }
+      // Garage louts + shopper crowd cluster on the plaza (agbero gathering point)
+      for (let li = 0; li < 6; li++) {
+        part(0.5, 1.75, 0.5, -6 + li * 1.3, 0.9, 6.5 + (li % 2) * 1.1, li % 2 ? blueMat : goldMat);
+        part(0.62, 0.62, 0.62, -6 + li * 1.3, 1.95, 6.5 + (li % 2) * 1.1, greenMat);
+      }
+      // Allen Avenue street lamps row
+      for (let li = 0; li < 4; li++) {
+        const lx = -15 + li * 10;
+        part(0.3, 7.5, 0.3, lx, 3.75, 12, concreteMat);
+        part(2.2, 0.3, 0.3, lx + 1.0, 7.4, 12, goldMat);
+      }
       const merged = mergeGeometries(parts, false);
       for (const gg of parts) gg.dispose();
       const hero = new THREE.Mesh(merged, getKitMat());
