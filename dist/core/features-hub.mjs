@@ -443,7 +443,10 @@ export function createFeaturesHub({
       const gps = terrain.realMode && terrain.origin
         ? { ...localToLatLng(focusPos.x, focusPos.z, terrain.origin, _gpsTmp), place: terrain.origin.name }
         : null;
-      multiplayer.update(dt, focusPos, loco.root.rotation.y, gps, wardrobe.current?.id || 'explorer');
+      const aerialInfo = aerial?.state?.active ? { active: true, mode: aerial.state.mode, boosting: aerial.state.boosting } : null;
+const nearVenue = (!aerialInfo && terrain.realMode && cityLife?.findNearestInteractable) ? cityLife.findNearestInteractable(focusPos) : null;
+const gpsRich = gps ? { ...gps, place: nearVenue?.venue?.name || gps.place } : (nearVenue?.venue ? { place: nearVenue.venue.name } : null);
+multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current?.id || 'explorer', aerialInfo);
     }
     if (!isRafPaused?.()) {
       mobileControls.update();

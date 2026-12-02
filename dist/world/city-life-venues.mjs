@@ -917,6 +917,7 @@ export function createCityLifeVenues({ scene, terrain }) {
     _promptObj.id = best.venue.id;
     _promptObj.prompt = `Press E · Visit ${best.venue.name} (${best.venue.category})`;
     _promptObj.reply = best.venue.reply;
+_promptObj.venue = best.venue;
     return _promptObj;
   }
 

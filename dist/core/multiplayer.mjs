@@ -406,7 +406,7 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
   let lastBcastWallMs = 0;
   let dbGpsTimer = 0;
 
-  function update(dt, playerPos, playerYaw, gpsInfo, outfitId = 'explorer') {
+  function update(dt, playerPos, playerYaw, gpsInfo, outfitId = 'explorer', aerialInfo = null) {
     if (typeof window !== 'undefined' && window.__gw?.isRafPaused?.()) return;
     // Smoothly interpolate remote 3D friend avatars
     const now = performance.now();
@@ -438,7 +438,7 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
           display_name: profile?.display_name || 'Naija Guest',
           home_state: profile?.home_state || 'Lagos',
           outfit: profile?.outfit || outfitId,
-          activity: presenceActivityFor(playerPos, gpsInfo, null),
+          activity: presenceActivityFor(playerPos, gpsInfo, aerialInfo || null),
           x: Number(playerPos.x.toFixed(2)),
           y: Number(playerPos.y.toFixed(2)),
           z: Number(playerPos.z.toFixed(2)),
