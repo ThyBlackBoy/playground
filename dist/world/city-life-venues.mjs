@@ -238,7 +238,26 @@ export function createCityLifeVenues({ scene, terrain }) {
     g.position.set(x, y, z);
 
     if (venue.style === 'pleasure-park') {
-      // Port Harcourt Pleasure Park: Climbing Tower + Cinema Dome + Lake Pavilion
+      // HERO leisure park: tower + dome + pavilion + lake + bridge + benches + crowd (0 new materials).
+      const partsP = [];
+      const partP = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        partsP.push(geo);
+      };
+      partP(30, 0.4, 24, 0, 0.2, 4, greenMat);
+      partP(10, 0.3, 24, 0, 0.4, 4, concreteMat);
+      partP(30, 0.3, 3, 0, 0.4, 4, concreteMat);
+      partP(6, 1.0, 6, -10, 0.7, 8, blueMat); partP(3.4, 2.0, 3.4, -10, 1.8, 8, goldMat);
+      for (let b = 0; b < 3; b++) partP(3.0, 0.8, 1.0, -8 + b * 8, 0.6, 0, roofMat);
+      for (let li = 0; li < 4; li++) { partP(0.5, 1.75, 0.5, -6 + li * 3.6, 0.9, 12 + (li % 2), li % 2 ? goldMat : blueMat); partP(0.6, 0.6, 0.6, -6 + li * 3.6, 1.95, 12 + (li % 2), greenMat); }
+      for (let li = 0; li < 2; li++) { const lx = -12 + li * 24; partP(0.3, 7.0, 0.3, lx, 3.5, -6, concreteMat); partP(2.0, 0.3, 0.3, lx + 0.9, 6.9, -6, goldMat); }
+      const mergedP = mergeGeometries(partsP, false);
+      for (const gg of partsP) gg.dispose();
+      const heroP = new THREE.Mesh(mergedP, getKitMat());
+      heroP.castShadow = true; heroP.receiveShadow = true;
+      g.add(heroP);
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.2, 26, 6), goldMat);
       tower.position.set(0, 13, 0);
       g.add(tower);
@@ -249,7 +268,27 @@ export function createCityLifeVenues({ scene, terrain }) {
       pav.position.set(-15, 6.2, 8);
       g.add(pav);
     } else if (venue.style === 'canopy') {
-      // Warm Nigerian Bole / Amala food canopy with glowing trim
+      // HERO food spot: big canopy + counter + stools + sign + crowd + lamps (0 new materials).
+      const partsC = [];
+      const partC = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        partsC.push(geo);
+      };
+      partC(14, 0.7, 9, 0, 4.4, 0, roofMat);
+      partC(12, 1.3, 0.5, 0, 5.4, 4.6, goldMat);
+      partC(10, 1.1, 3, 0, 1.2, -1, concreteMat);
+      partC(10.4, 0.3, 3.4, 0, 1.85, -1, goldMat);
+      for (const px of [-6.2, 6.2]) for (const pz of [-4, 4]) partC(0.4, 4.4, 0.4, px, 2.2, pz, concreteMat);
+      for (let i = 0; i < 4; i++) partC(0.8, 0.9, 0.8, -4.5 + i * 3, 0.45, 3.2, i % 2 ? greenMat : goldMat);
+      for (let li = 0; li < 4; li++) { partC(0.5, 1.75, 0.5, -5 + li * 3.2, 0.9, 5.5 + (li % 2), li % 2 ? goldMat : blueMat); partC(0.6, 0.6, 0.6, -5 + li * 3.2, 1.95, 5.5 + (li % 2), greenMat); }
+      partC(0.3, 7.0, 0.3, 9, 3.5, 2, concreteMat); partC(2.0, 0.3, 0.3, 9.9, 6.9, 2, goldMat);
+      const mergedC = mergeGeometries(partsC, false);
+      for (const gg of partsC) gg.dispose();
+      const heroC = new THREE.Mesh(mergedC, getKitMat());
+      heroC.castShadow = true; heroC.receiveShadow = true;
+      g.add(heroC);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.7, 7.5), roofMat);
       roof.position.y = 4.2;
       g.add(roof);
