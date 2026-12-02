@@ -509,7 +509,16 @@ function stepSimulation(dt) {
         enterVehicle(nearVeh);
       } else if (terrain.realMode) {
         const venue = features?.cityLife?.findNearestInteractable(loco.root.position);
-        if (venue) hud.showToast(venue.reply, 4.5);
+        if (venue) {
+          hud.showToast(venue.reply, 4.5);
+          // Fun activities at hero zones: E starts a game matching the venue type.
+          const v = venue.venue || {};
+          if (v.style === 'motor-park') features?.miniGames?.startGame?.('danfo-rush');
+          else if (v.style === 'beach') features?.miniGames?.startGame?.('jetski-slalom');
+          else if (v.style === 'market') features?.miniGames?.startGame?.('landmark-hunt');
+          else if (v.style === 'pleasure-park' || v.style === 'park') features?.miniGames?.startGame?.('football-rush');
+          else if (v.style === 'airport' || v.style === 'billboard') features?.miniGames?.startGame?.('sky-rings');
+        }
       } else {
         const item = zuma.findNearestInteractable(loco.root.position) || street.triggerInteract(loco.root.position);
         if (item) hud.showToast(item.reply);
