@@ -22,7 +22,7 @@ Run before every commit:
 ```powershell
 npm run verify
 ```
-- **7 / 7 reachable checks must PASS** (Check `#7` IndexedDB persistence is intentionally stubbed failing until M8).
+- **8 / 8 checks must PASS** (Check `#7` IndexedDB persistence is live; check `#8` compares 6 canonical viewpoints).
 - If an intentional visual change alters canonical viewpoints (`#8` screenshot diff `> 2%`), update `tests/baselines-m0.json` and re-verify:
 ```powershell
 $env:UPDATE_BASELINES="1"; node tests/verify.mjs; Remove-Item Env:UPDATE_BASELINES; npm run verify
