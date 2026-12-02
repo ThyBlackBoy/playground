@@ -105,8 +105,11 @@ export function createHud({
           : '[F] Power Flight · [X] Switch to Plane/Jet · [Shift/Q] Wingsuit · [Space] Chute';
         const spdVal = aerialState.airspeed >= 280
           ? `${(aerialState.airspeed * 3.6).toFixed(0)} km/h (Mach ${(aerialState.airspeed / 343).toFixed(1)})`
-          : `${Math.round(aerialState.airspeed)} m/s`;
-        const text = `ALT ${Math.round(aerialState.agl)} m · ${modeLabel} · ${spdVal}  |  ${controlsLabel}`;
+          : `${Math.round(aerialState.airspeed * 2.237)} mph`;
+        const aglFt = Math.round(aerialState.agl * 3.281);
+        const vsFpm = Math.round((aerialState.vy || 0) * 196.85);
+        const vsTag = vsFpm >= 0 ? `+${vsFpm}` : `${vsFpm}`;
+        const text = `ALT ${aglFt} ft AGL · ${modeLabel} · ${spdVal} · ${vsTag} fpm | ${controlsLabel}`;
         if (text !== lastAerialText) {
           aerialElement.textContent = text;
           lastAerialText = text;

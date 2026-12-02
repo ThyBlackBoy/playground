@@ -68,7 +68,52 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'tejuosho-yaba', city: 'lagos', name: 'Tejuosho Market', district: 'Yaba · Mainland', category: 'Market', lat: 6.5070, lng: 3.3690, style: 'market', reply: 'Fabrics, food & four floors of trade at Tejuosho Market, Yaba!' },
   { id: 'teslim-balogun', city: 'lagos', name: 'Teslim Balogun Stadium', district: 'Surulere · Mainland', category: 'Leisure', lat: 6.4960, lng: 3.3600, style: 'park', reply: 'Matchday roar at Teslim Balogun Stadium, Surulere!' },
   { id: 'oworonshoki-end', city: 'lagos', name: 'Oworonshoki Expressway End', district: 'Third Mainland · Oworonshoki', category: 'Landmark', lat: 6.5466, lng: 3.3978, style: 'billboard', reply: 'End of the 11.8 km Third Mainland run — Oworonshoki meets the expressway!' },
-  { id: 'mma-airport', city: 'lagos', name: 'Murtala Muhammed Airport', district: 'Ikeja Transit Hub', category: 'Transit', lat: 6.5774, lng: 3.3212, style: 'airport', reply: 'Cleared for takeoff! Open Phone (N) to hop straight to Port Harcourt Airport.' }
+  { id: 'mma-airport', city: 'lagos', name: 'Murtala Muhammed Airport', district: 'Ikeja Transit Hub', category: 'Transit', lat: 6.5774, lng: 3.3212, style: 'airport', reply: 'Cleared for takeoff! Open Phone (N) to hop straight to Port Harcourt Airport.' },
+  { id: 'ikeja-gra-allen', city: 'lagos', name: 'Ikeja GRA & Allen Avenue', district: 'Ikeja GRA', category: 'Business', lat: 6.6018, lng: 3.3515, style: 'ikeja-gra', reply: 'Banks, plazas and leafy avenues of Ikeja GRA and Allen Avenue!' },
+  { id: 'ikeja-under-bridge', city: 'lagos', name: 'Ikeja Under Bridge', district: 'Ikeja', category: 'Transit', lat: 6.5965, lng: 3.3435, style: 'motor-park', reply: 'Danfos loading under Ikeja bridge - Computer Village just ahead!' },
+  { id: 'surulere-shitta', city: 'lagos', name: 'Surulere & Adeniran Ogunsanya', district: 'Surulere', category: 'Market', lat: 6.4972, lng: 3.3568, style: 'market', reply: 'Amala joints, malls and the Teslim Balogun roar in Surulere!' },
+  { id: 'yaba-tejuosho', city: 'lagos', name: 'Yaba & Tejuosho Market', district: 'Yaba', category: 'Market', lat: 6.5070, lng: 3.3690, style: 'market', reply: 'Fabrics and four floors of trade at Tejuosho, Yaba!' },
+  { id: 'lekki-phase1', city: 'lagos', name: 'Lekki Phase 1 & Admiralty', district: 'Lekki', category: 'Estate', lat: 6.4359, lng: 3.4513, style: 'luxury', reply: 'Gated terraces, Admiralty Way lounges and Lekki luxury!' },
+  { id: 'ikoyi-banana', city: 'lagos', name: 'Ikoyi & Banana Island', district: 'Ikoyi', category: 'Estate', lat: 6.4655, lng: 3.4525, style: 'luxury', reply: 'Waterfront mansions and private boulevards of Banana Island!' },
+  { id: 'vi-eko', city: 'lagos', name: 'Victoria Island & Eko Atlantic', district: 'Victoria Island', category: 'Business', lat: 6.4281, lng: 3.4219, style: 'tower', reply: 'Glass towers, Eko Atlantic skyline and VI nightlife!' },
+  { id: 'kano-kurmi', city: 'kano', name: 'Kurmi Market & Emir Palace', district: 'Kano Old City', category: 'Market', lat: 12.0022, lng: 8.5169, style: 'kano-market', reply: 'Kurmi dye pits, grains and the great Kano walls!' },
+  { id: 'kano-dawanau', city: 'kano', name: 'Dawanau Grain Market', district: 'Kano', category: 'Market', lat: 12.0450, lng: 8.4450, style: 'market', reply: 'Grain pyramids of Dawanau, Kano!' },
+  { id: 'abuja-eagle', city: 'abuja', name: 'Eagle Square & CBD', district: 'Central Abuja', category: 'Civic', lat: 9.0580, lng: 7.4890, style: 'abuja-civic', reply: 'Eagle Square parades and the CBD towers of Abuja!' },
+  { id: 'abuja-aso', city: 'abuja', name: 'Aso Rock & National Assembly', district: 'Three Arms Zone', category: 'Civic', lat: 9.0833, lng: 7.5361, style: 'dome', reply: 'Aso Rock watching over the Three Arms Zone!' },
+  { id: 'enugu-coal', city: 'enugu', name: 'Enugu GRA & Polo Park', district: 'Enugu', category: 'Shopping', lat: 6.4584, lng: 7.4951, style: 'hall', reply: 'Coal City hills and Polo Park shopping, Enugu!' },
+  { id: 'ibadan-cocoa', city: 'oyo', name: 'Cocoa House & Dugbe', district: 'Ibadan', category: 'Business', lat: 7.3878, lng: 3.8794, style: 'tower', reply: 'The first skyscraper - Cocoa House, Ibadan!' },
+  { id: 'abeokuta-olumo', city: 'ogun', name: 'Olumo Rock & Kuto Market', district: 'Abeokuta', category: 'Market', lat: 7.1667, lng: 3.3489, style: 'market', reply: 'Granite views over Kuto market from Olumo Rock!' },
+  { id: 'benin-ring', city: 'edo', name: 'Ring Road & Oba Palace', district: 'Benin City', category: 'Civic', lat: 6.3328, lng: 5.6222, style: 'dome', reply: 'Bronze heritage at Oba Palace!' },
+  { id: 'calabar-tinapa', city: 'cross-river', name: 'Tinapa & Marina Resort', district: 'Calabar', category: 'Beach', lat: 4.9615, lng: 8.3165, style: 'beach', reply: 'Carnival city waterfront at Tinapa!' },
+  { id: 'owerri-concord', city: 'imo', name: 'Heroes Square & Concord', district: 'Owerri', category: 'Leisure', lat: 5.4836, lng: 7.0333, style: 'hall', reply: 'Hospitality capital boulevards of New Owerri!' },
+  { id: 'aba-ariaria2', city: 'abia', name: 'Ariaria International Market', district: 'Aba', category: 'Market', lat: 5.1066, lng: 7.3667, style: 'market', reply: 'Made-in-Nigeria craft across Ariaria, Aba!' },
+  { id: 'jos-terminus', city: 'plateau', name: 'Terminus & Rayfield', district: 'Jos', category: 'Market', lat: 9.9285, lng: 8.8921, style: 'market', reply: 'Cool highland breeze over Terminus market, Jos!' },
+  { id: 'kaduna-crocodile', city: 'kaduna', name: 'Gamji Park & Barnawa', district: 'Kaduna', category: 'Leisure', lat: 10.5105, lng: 7.4165, style: 'park', reply: 'River Kaduna parklands and Barnawa avenues!' },
+  { id: 'maiduguri-shehu', city: 'borno', name: 'Shehu Palace & Monday Market', district: 'Maiduguri', category: 'Market', lat: 11.8311, lng: 13.1510, style: 'market', reply: 'Shehu Palace and the great Monday Market!' },
+  { id: 'sokoto-waziri', city: 'sokoto', name: 'Sultan Palace & Waziri Junaidu', district: 'Sokoto', category: 'Civic', lat: 13.0622, lng: 5.2339, style: 'dome', reply: 'Seat of the Caliphate - historic Sokoto!' },
+  { id: 'ilorin-emir2', city: 'kwara', name: 'Emir Palace & Post Office', district: 'Ilorin', category: 'Civic', lat: 8.4966, lng: 4.5421, style: 'dome', reply: 'Harmony State heritage in Ilorin!' },
+  { id: 'onitsha-main', city: 'anambra', name: 'Onitsha Main Market', district: 'Onitsha', category: 'Market', lat: 6.1560, lng: 6.7840, style: 'market', reply: 'The biggest market - Onitsha Main Market!' },
+  { id: 'warri-effurun2', city: 'delta', name: 'Effurun Roundabout & DSC', district: 'Warri', category: 'Business', lat: 5.5544, lng: 5.7932, style: 'tower', reply: 'Oil City energy at Effurun roundabout!' },
+  { id: 'akure-alagbaka', city: 'ondo', name: 'Alagbaka & Idanre Hills', district: 'Akure', category: 'Leisure', lat: 7.2571, lng: 5.2058, style: 'park', reply: 'Government avenues and Idanre Hills views, Akure!' },
+  { id: 'osogbo-grove', city: 'osun', name: 'Osun Grove & Oja Oba', district: 'Osogbo', category: 'Market', lat: 7.7524, lng: 4.5522, style: 'market', reply: 'Sacred grove trails and Oja Oba bustle, Osogbo!' },
+  { id: 'ado-ekiti2', city: 'ekiti', name: 'Fajuyi Park & Ado Hills', district: 'Ado-Ekiti', category: 'Leisure', lat: 7.6211, lng: 5.2214, style: 'park', reply: 'Fountain city parks of Ado-Ekiti!' },
+  { id: 'yenagoa-oxbow', city: 'bayelsa', name: 'Ox-Bow Lake & Peace Park', district: 'Yenagoa', category: 'Beach', lat: 4.9267, lng: 6.2676, style: 'beach', reply: 'Creek-city calm at Ox-Bow Lake, Yenagoa!' },
+  { id: 'uyo-ibom', city: 'akwa', name: 'Ibom Plaza & Ibeno Beach', district: 'Uyo', category: 'Beach', lat: 5.0450, lng: 7.9350, style: 'beach', reply: 'Neat plazas of Uyo and Atlantic surf at Ibeno!' },
+  { id: 'bauchi-yankari', city: 'bauchi', name: 'Yankari Gate & Emir Palace', district: 'Bauchi', category: 'Leisure', lat: 10.3158, lng: 9.8442, style: 'park', reply: 'Safari gateway and palace heritage of Bauchi!' },
+  { id: 'yola-jimeta', city: 'adamawa', name: 'Jimeta Market & Benue Bridge', district: 'Yola', category: 'Market', lat: 9.2035, lng: 12.4954, style: 'market', reply: 'Riverfront trade at Jimeta market, Yola!' },
+  { id: 'gombe-pantami', city: 'gombe', name: 'Pantami Stadium & Emir Palace', district: 'Gombe', category: 'Civic', lat: 10.2897, lng: 11.1673, style: 'dome', reply: 'Jewel in the Savannah - Gombe!' },
+  { id: 'kastina-gobarau', city: 'katsina', name: 'Gobarau Minaret & Emir Palace', district: 'Katsina', category: 'Civic', lat: 12.9908, lng: 7.6018, style: 'dome', reply: 'Ancient Gobarau minaret over Katsina!' },
+  { id: 'minna-gurara', city: 'niger', name: 'Minna & Gurara Falls Road', district: 'Minna', category: 'Leisure', lat: 9.6139, lng: 6.5569, style: 'park', reply: 'Power State avenues toward Gurara Falls!' },
+  { id: 'lafia-emu', city: 'nasarawa', name: 'Lafia Modern Market', district: 'Lafia', category: 'Market', lat: 8.4939, lng: 8.5153, style: 'market', reply: 'Solid minerals trade at Lafia modern market!' },
+  { id: 'argungu-fishing', city: 'kebbi', name: 'Argungu Fishing Festival Ground', district: 'Argungu', category: 'Beach', lat: 12.4539, lng: 4.1975, style: 'beach', reply: 'Festival riverbanks of Argungu, Kebbi!' },
+  { id: 'dutse-rock', city: 'jigawa', name: 'Dutse Rock & Emir Palace', district: 'Dutse', category: 'Civic', lat: 11.7562, lng: 9.3389, style: 'dome', reply: 'Rock city heritage of Dutse!' },
+  { id: 'jalingo-mambilla', city: 'taraba', name: 'Jalingo Market & Mambilla Gate', district: 'Jalingo', category: 'Market', lat: 8.8937, lng: 11.3596, style: 'market', reply: 'Highland gateway trade at Jalingo!' },
+  { id: 'damaturu-potiskum', city: 'yobe', name: 'Damaturu Market & Potiskum Road', district: 'Damaturu', category: 'Market', lat: 11.7470, lng: 11.9608, style: 'market', reply: 'Sahel trade hub of Damaturu!' },
+  { id: 'gusau-tudun', city: 'zamfara', name: 'Tudun Wada & Gusau Market', district: 'Gusau', category: 'Market', lat: 12.1628, lng: 6.6614, style: 'market', reply: 'Farming city bustle of Gusau!' },
+  { id: 'lokoja-confluence2', city: 'kogi', name: 'Confluence Beach & Mount Patti', district: 'Lokoja', category: 'Beach', lat: 7.8023, lng: 6.7333, style: 'beach', reply: 'Where Niger meets Benue - Lokoja confluence!' },
+  { id: 'makurdi-wurukum', city: 'benue', name: 'Wurukum Market & Benue Bridge', district: 'Makurdi', category: 'Market', lat: 7.7345, lng: 8.5340, style: 'market', reply: 'Food basket trade at Wurukum, Makurdi!' },
+  { id: 'abakaliki-centenary', city: 'ebonyi', name: 'Centenary City & Salt Market', district: 'Abakaliki', category: 'Market', lat: 6.3249, lng: 8.1137, style: 'market', reply: 'Salt of the nation - Abakaliki centenary city!' },
+  { id: 'ajah-sangotedo', city: 'lagos', name: 'Ajah & Sangotedo', district: 'Ajah', category: 'Market', lat: 6.4550, lng: 3.5850, style: 'market', reply: 'Sprawling Ajah markets and estates down the Lekki-Epe express!' },
 ]);
 
 export const STATE_HOTSPOT_VENUES = Object.freeze([
@@ -280,6 +325,17 @@ export function createCityLifeVenues({ scene, terrain }) {
       part(1.0, 9.5, 1.0, 17, 4.75, -2, concreteMat);
       part(34, 2.2, 0.8, 0, 9.8, -2, greenMat);
       part(30, 1.1, 0.9, 0, 9.7, -2, goldMat);
+      // Election posters plastered on footbridge piers (Lagos signature detail)
+      for (let pi = 0; pi < 4; pi++) {
+        const pcol = [goldMat, greenMat, blueMat, roofMat][pi % 4];
+        part(1.3, 1.7, 0.12, -21.9, 2.2 + (pi % 2) * 1.9, -11.2 + (pi >> 1) * 2.2, pcol);
+        part(1.3, 1.7, 0.12, 21.9, 2.2 + (pi % 2) * 1.9, -11.2 + (pi >> 1) * 2.2, pcol);
+      }
+      // Garage louts + crowd cluster under the shed (agbero gathering point)
+      for (let li = 0; li < 5; li++) {
+        part(0.5, 1.75, 0.5, -6 + li * 1.3, 0.9, 3.2 + (li % 2) * 1.1, li % 2 ? greenMat : goldMat);
+        part(0.62, 0.62, 0.62, -6 + li * 1.3, 1.95, 3.2 + (li % 2) * 1.1, blueMat);
+      }
       const merged = mergeGeometries(parts, false);
       for (const gg of parts) gg.dispose();
       const hero = new THREE.Mesh(merged, getKitMat());
@@ -372,6 +428,144 @@ export function createCityLifeVenues({ scene, terrain }) {
       const cab = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 2.6, 3.5, 8), goldMat);
       cab.position.set(18, 25, -4);
       g.add(cab);
+    } else if (venue.style === 'ikeja-gra') {
+      // Ikeja GRA & Allen Avenue: bank row, office plaza, palm-lined avenue, BRT stop
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      // Bank row: 4 glass blocks with gold signage bands
+      for (let i = 0; i < 4; i++) {
+        const bx = -18 + i * 12;
+        part(9, 14 + (i % 2) * 5, 8, bx, 7 + (i % 2) * 2.5, -8, blueMat);
+        part(9.4, 1.2, 8.4, bx, 13.5 + (i % 2) * 5, -8, goldMat);
+        part(7, 3.2, 0.4, bx, 2.2, -3.8, concreteMat);
+      }
+      // Office plaza + fountain court
+      part(26, 0.5, 18, 0, 0.25, 8, concreteMat);
+      part(6, 1.2, 6, 0, 0.9, 8, blueMat);
+      part(4, 2.2, 4, 0, 2.0, 8, goldMat);
+      // Palm-lined avenue: trunks + crowns
+      for (let i = 0; i < 6; i++) {
+        const px = -20 + i * 8;
+        part(0.5, 6.5, 0.5, px, 3.25, 16, concreteMat);
+        part(2.6, 1.0, 2.6, px, 6.9, 16, greenMat);
+      }
+      // BRT bus stop shelter + election posters on pillars
+      part(10, 0.4, 3, 14, 3.4, 2, roofMat);
+      part(0.4, 3.4, 0.4, 9.5, 1.7, 2, concreteMat);
+      part(0.4, 3.4, 0.4, 18.5, 1.7, 2, concreteMat);
+      for (let pi = 0; pi < 3; pi++) part(1.1, 1.5, 0.1, 9.5, 1.9, 2.25, [goldMat, greenMat, roofMat][pi], 0);
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'luxury') {
+      // Lekki Phase 1 / Banana Island: gated terrace row, pool villa, palm court, gatehouse
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      // Gated terrace row: 5 duplexes with glass fronts + gold parapets
+      for (let i = 0; i < 5; i++) {
+        const tx = -20 + i * 10;
+        part(8, 9, 7, tx, 4.5, -6, concreteMat);
+        part(6.5, 4.5, 0.3, tx, 5.2, -2.4, blueMat);
+        part(8.4, 0.8, 7.4, tx, 9.3, -6, goldMat);
+      }
+      // Pool villa: turquoise pool + deck + cabana
+      part(12, 0.3, 7, 8, 0.35, 10, blueMat);
+      part(14, 0.25, 9, 8, 0.2, 10, concreteMat);
+      part(5, 2.6, 4, 16, 1.3, 14, goldMat);
+      part(5.6, 0.4, 4.6, 16, 2.8, 14, roofMat);
+      // Gatehouse + estate sign wall
+      part(3, 3.4, 3, -14, 1.7, 12, concreteMat);
+      part(16, 2.2, 0.6, -4, 1.6, 12, greenMat);
+      part(13, 1.1, 0.7, -4, 1.6, 12, goldMat);
+      // Palm court
+      for (let i = 0; i < 5; i++) {
+        const px = -16 + i * 8;
+        part(0.5, 7, 0.5, px, 3.5, 2, concreteMat);
+        part(2.8, 1.1, 2.8, px, 7.4, 2, greenMat);
+      }
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'kano-market') {
+      // Kano Kurmi: dye-pit row, grain pyramids, city-wall gate arch, palace court
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      // City-wall gate arch (Kano signature): two towers + lintel
+      part(3, 10, 3, -6, 5, -8, concreteMat);
+      part(3, 10, 3, 6, 5, -8, concreteMat);
+      part(15, 2.5, 3.2, 0, 10.5, -8, roofMat);
+      part(11, 1.2, 3.4, 0, 9.2, -8, goldMat);
+      // Dye pits: sunken indigo vats row
+      for (let i = 0; i < 4; i++) {
+        part(3.2, 1.0, 3.2, -12 + i * 4, 0.5, 4, concreteMat);
+        part(2.6, 0.5, 2.6, -12 + i * 4, 0.9, 4, blueMat);
+      }
+      // Grain pyramids: stacked sack mounds
+      for (let i = 0; i < 3; i++) {
+        part(5, 1.6, 5, 8 + i * 6, 0.8, 6, goldMat);
+        part(3.4, 1.4, 3.4, 8 + i * 6, 2.2, 6, goldMat);
+        part(1.8, 1.2, 1.8, 8 + i * 6, 3.4, 6, roofMat);
+      }
+      // Palace court: columns + dome audience hall
+      part(14, 5, 10, 0, 2.5, -20, concreteMat);
+      for (let i = 0; i < 4; i++) part(0.6, 5, 0.6, -6 + i * 4, 2.5, -14.5, goldMat);
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'abuja-civic') {
+      // Eagle Square: parade ground, grandstand, flag tower, ministry slabs
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(40, 0.4, 26, 0, 0.2, 0, concreteMat);
+      part(40, 0.5, 2, 0, 0.45, -12, greenMat);
+      part(40, 0.5, 2, 0, 0.45, 12, greenMat);
+      // Grandstand steps
+      for (let i = 0; i < 4; i++) part(30, 0.8, 2.2, 0, 0.8 + i * 0.8, -16 - i * 2.2, goldMat);
+      part(30, 1.0, 3, 0, 4.6, -25, roofMat);
+      // Flag tower + green-white-green mast bands
+      part(1.2, 22, 1.2, 0, 11, 6, concreteMat);
+      part(2.2, 2.0, 0.3, 0, 20, 6, greenMat);
+      part(2.2, 1.0, 0.32, 0, 20, 6, concreteMat);
+      // Ministry slabs flanking
+      part(10, 18, 8, -26, 9, -6, blueMat);
+      part(10, 14, 8, 26, 7, -6, blueMat);
+      part(10.4, 1.2, 8.4, -26, 18.2, -6, goldMat);
+      part(10.4, 1.2, 8.4, 26, 14.2, -6, goldMat);
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
     } else if (venue.style === 'tower') {
       // Modern Nigerian glass/concrete hub (CcHub, Eko Hotels, Marina, Stadium Rd)
       const body = new THREE.Mesh(new THREE.BoxGeometry(14, 26, 12), blueMat);

@@ -136,6 +136,23 @@ export function createNaijaLivingPack({ scene, terrain }) {
   dustInst.visible = false;
   group.add(dustInst);
 
+  // #21 Lagos rain life: NPC umbrellas + nylon raincoats (instanced, follow player crowd)
+  const UMB_COUNT = 10;
+  const umbCanopyGeo = new THREE.ConeGeometry(0.85, 0.45, 8);
+  const umbCanopyMat = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.6 });
+  const umbStickGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.1, 5);
+  const umbStickMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 });
+  const umbCanopyInst = new THREE.InstancedMesh(umbCanopyGeo, umbCanopyMat, UMB_COUNT);
+  const umbStickInst = new THREE.InstancedMesh(umbStickGeo, umbStickMat, UMB_COUNT);
+  umbCanopyInst.frustumCulled = false; umbStickInst.frustumCulled = false;
+  umbCanopyInst.visible = false; umbStickInst.visible = false;
+  group.add(umbCanopyInst, umbStickInst);
+  const coatGeo = new THREE.ConeGeometry(0.55, 1.5, 7);
+  const coatMat = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.35, transparent: true, opacity: 0.92 });
+  const coatInst = new THREE.InstancedMesh(coatGeo, coatMat, UMB_COUNT);
+  coatInst.frustumCulled = false; coatInst.visible = false;
+  group.add(coatInst);
+
   // #18 Lightning Flash Overlay Light
   const flashLight = new THREE.PointLight(0xdbeafe, 0, 900);
   group.add(flashLight);
@@ -241,6 +258,38 @@ export function createNaijaLivingPack({ scene, terrain }) {
       }
     }
 
+    // #21 Rain gear: umbrellas over walkers + yellow nylon raincoats, only when raining
+    const rainW = timeState?.seasonWeights?.rainy ?? 0;
+    const showRainGear = rainW > 0.35 && focusPos.y < 60;
+    umbCanopyInst.visible = showRainGear; umbStickInst.visible = showRainGear; coatInst.visible = showRainGear;
+    if (showRainGear) {
+      for (let i = 0; i < UMB_COUNT; i++) {
+        const a = i * 2.4 + clock * 0.12;
+        const r = 5 + (i % 5) * 3.4;
+        const ux = focusPos.x + Math.cos(a) * r;
+        const uz = focusPos.z + Math.sin(a) * r;
+        const uy = focusPos.y + 2.35;
+        _dummy.position.set(ux, uy, uz);
+        _dummy.rotation.set(0, a, 0);
+        _dummy.scale.setScalar(1);
+        _dummy.updateMatrix();
+        umbCanopyInst.setMatrixAt(i, _dummy.matrix);
+        _dummy.position.set(ux, uy - 0.7, uz);
+        _dummy.updateMatrix();
+        umbStickInst.setMatrixAt(i, _dummy.matrix);
+        const cx = focusPos.x + Math.cos(a + 1.2) * (r + 2);
+        const cz = focusPos.z + Math.sin(a + 1.2) * (r + 2);
+        _dummy.position.set(cx, focusPos.y + 1.0, cz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.setScalar(0.9 + (i % 3) * 0.15);
+        _dummy.updateMatrix();
+        coatInst.setMatrixAt(i, _dummy.matrix);
+      }
+      umbCanopyInst.instanceMatrix.needsUpdate = true;
+      umbStickInst.instanceMatrix.needsUpdate = true;
+      coatInst.instanceMatrix.needsUpdate = true;
+    }
+
     // #19 Harmattan Blowing Dust Streaks
     const isHarmattan = Boolean(timeState?.harmattan);
     dustInst.visible = isHarmattan;
@@ -266,6 +315,7 @@ export function createNaijaLivingPack({ scene, terrain }) {
     dispose() {
       planeMat.dispose(); tailMat.dispose(); contrailMat.dispose();
       basketMat.dispose(); hullMat.dispose(); deckMat.dispose();
+      umbCanopyGeo.dispose(); umbStickGeo.dispose(); coatGeo.dispose();
       ffGeo.dispose(); ffMat.dispose();
       dustGeo.dispose(); dustMat.dispose();
       scene.remove(group);

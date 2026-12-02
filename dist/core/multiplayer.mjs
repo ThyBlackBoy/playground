@@ -33,6 +33,17 @@ function makeFriendCode() {
   return `NG-${n}`;
 }
 
+// Lagos Life presence: activity feed tag under each friend (Flying over Third Mainland, At Oshodi, ...).
+export function presenceActivityFor(playerPos, gpsInfo, aerialState) {
+  if (aerialState?.active) {
+    const place = gpsInfo?.place ? ` over ${gpsInfo.place}` : '';
+    const mode = aerialState.mode === 'FLIGHT' ? (aerialState.boosting ? 'Boosting' : 'Flying') : aerialState.mode;
+    return `${mode}${place}`;
+  }
+  if (gpsInfo?.place) return `At ${gpsInfo.place}`;
+  return 'Exploring Nigeria';
+}
+
 function makeNameSprite(label, sub = '') {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -104,7 +115,7 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
 
   function buildPeerMesh(meta, peerObj) {
     const g = new THREE.Group();
-    const tag = makeNameSprite(meta.display_name || 'Friend', meta.home_state || 'Nigeria');
+    const tag = makeNameSprite(meta.display_name || 'Friend', meta.activity || meta.home_state || 'Nigeria');
     g.add(tag);
     // Deterministically pick one of our 8 rigged Nigerian Citizen avatars per peer ID/outfit!
     let hash = 0;
@@ -138,6 +149,17 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
       onRemoteChange?.();
     }
     p.meta = { ...p.meta, ...payload };
+    if (payload.activity && p.mesh) {
+      const old = p.mesh.children[0];
+      if (old && old.isSprite) {
+        p.mesh.remove(old);
+        if (old.material.map) old.material.map.dispose();
+        old.material.dispose();
+        const nt = makeNameSprite(p.meta.display_name || 'Friend', payload.activity);
+        p.mesh.add(nt);
+        nt.position.y = 2.25;
+      }
+    }
     p.lastSeen = performance.now();
     const origin = getLocalOrigin?.();
     if (terrain.realMode && origin && Number.isFinite(payload.lat) && Number.isFinite(payload.lng)) {
@@ -416,6 +438,7 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
           display_name: profile?.display_name || 'Naija Guest',
           home_state: profile?.home_state || 'Lagos',
           outfit: profile?.outfit || outfitId,
+          activity: presenceActivityFor(playerPos, gpsInfo, null),
           x: Number(playerPos.x.toFixed(2)),
           y: Number(playerPos.y.toFixed(2)),
           z: Number(playerPos.z.toFixed(2)),
