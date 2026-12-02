@@ -38,6 +38,16 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'tarkwa-bay', city: 'lagos', name: 'Tarkwa Bay Beach', district: 'Lagos Harbour', category: 'Beach', lat: 6.4018, lng: 3.3958, style: 'beach', reply: 'Sheltered turquoise bay, surf waves & boats at Tarkwa Bay!' },
   { id: 'atican-beach', city: 'lagos', name: 'Atican Beach', district: 'Ajah Waterfront', category: 'Beach', lat: 6.4328, lng: 3.5880, style: 'beach', reply: 'Clean white shoreline, ocean breeze & jetskis at Atican Beach, Ajah!' },
   { id: 'ilashe-beach', city: 'lagos', name: 'Ilashe Private Beach', district: 'Badagry Creek', category: 'Beach', lat: 6.4120, lng: 3.2980, style: 'beach', reply: 'Private palm-lined resort cove & lagoon cruises at Ilashe Beach!' },
+  { id: 'oshodi-interchange', city: 'lagos', name: 'Oshodi Transport Interchange', district: 'Oshodi · Mainland', category: 'Transit', lat: 6.5538, lng: 3.3421, style: 'motor-park', reply: 'Danfos, BRT buses & the footbridge crowds of Oshodi Interchange — Lagos in full motion!' },
+  { id: 'makoko-stilts', city: 'lagos', name: 'Makoko Stilt Village', district: 'Lagos Lagoon · Makoko', category: 'Waterfront', lat: 6.4985, lng: 3.3919, style: 'stilt', reply: 'Canoes gliding between timber stilts — the floating fishing community of Makoko!' },
+  { id: 'epe-fish-market', city: 'lagos', name: 'Oluwo Fish Market', district: 'Epe Lagoon', category: 'Market', lat: 6.5800, lng: 3.9950, style: 'market', reply: 'Fresh croaker, tilapia & smoked fish straight off the Epe Lagoon boats!' },
+  { id: 'badagry-heritage', city: 'lagos', name: 'Badagry Heritage Museum', district: 'Badagry Coast', category: 'Civic', lat: 6.4155, lng: 2.8810, style: 'dome', reply: 'Stories of the Point of No Return at the Badagry Heritage Museum.' },
+  { id: 'ikorodu-garage', city: 'lagos', name: 'Ikorodu Garage Roundabout', district: 'Ikorodu · Mainland', category: 'Transit', lat: 6.6150, lng: 3.5050, style: 'motor-park', reply: 'Buses loading for Ketu, Ojota & the Island at Ikorodu Garage!' },
+  { id: 'ojota-motor-park', city: 'lagos', name: 'Ojota Motor Park', district: 'Ojota & Ketu', category: 'Transit', lat: 6.5875, lng: 3.3790, style: 'motor-park', reply: 'Yellow danfos & interstate coaches humming at Ojota Motor Park!' },
+  { id: 'festac-gate', city: 'lagos', name: 'Festac Gate & First Avenue', district: 'Amuwo-Odofin', category: 'Landmark', lat: 6.4690, lng: 3.2870, style: 'billboard', reply: 'Through the iconic FESTAC 77 gate into the festival town avenues!' },
+  { id: 'tejuosho-yaba', city: 'lagos', name: 'Tejuosho Market', district: 'Yaba · Mainland', category: 'Market', lat: 6.5070, lng: 3.3690, style: 'market', reply: 'Fabrics, food & four floors of trade at Tejuosho Market, Yaba!' },
+  { id: 'teslim-balogun', city: 'lagos', name: 'Teslim Balogun Stadium', district: 'Surulere · Mainland', category: 'Leisure', lat: 6.4960, lng: 3.3600, style: 'park', reply: 'Matchday roar at Teslim Balogun Stadium, Surulere!' },
+  { id: 'oworonshoki-end', city: 'lagos', name: 'Oworonshoki Expressway End', district: 'Third Mainland · Oworonshoki', category: 'Landmark', lat: 6.5466, lng: 3.3978, style: 'billboard', reply: 'End of the 11.8 km Third Mainland run — Oworonshoki meets the expressway!' },
   { id: 'mma-airport', city: 'lagos', name: 'Murtala Muhammed Airport', district: 'Ikeja Transit Hub', category: 'Transit', lat: 6.5774, lng: 3.3212, style: 'airport', reply: 'Cleared for takeoff! Open Phone (N) to hop straight to Port Harcourt Airport.' }
 ]);
 
@@ -197,6 +207,57 @@ export function createCityLifeVenues({ scene, terrain }) {
         const cap = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.5, 6.0), i === 0 ? greenMat : roofMat);
         cap.position.set(i * 8.2, 3.85, 0);
         g.add(cap);
+      }
+    } else if (venue.style === 'motor-park') {
+      // Oshodi / Ojota / Ikorodu motor park: footbridge span, danfo row, terminal shed
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(30, 1.1, 3.2), concreteMat);
+      deck.position.set(0, 6.4, -6);
+      g.add(deck);
+      for (const px of [-13, 13]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.4, 2.6), concreteMat);
+        pier.position.set(px, 3.2, -6);
+        g.add(pier);
+      }
+      const shed = new THREE.Mesh(new THREE.BoxGeometry(24, 0.6, 12), roofMat);
+      shed.position.set(0, 5.4, 6);
+      g.add(shed);
+      for (const px of [-11, -3.5, 3.5, 11]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 0.4), concreteMat);
+        post.position.set(px, 2.7, 6);
+        g.add(post);
+      }
+      for (let i = -1; i <= 1; i++) {
+        const bus = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.6, 8.5), i === 0 ? goldMat : blueMat);
+        bus.position.set(i * 6.5, 1.6, 6);
+        g.add(bus);
+      }
+    } else if (venue.style === 'stilt') {
+      // Makoko stilt village: timber stilts, plank walkways, canoe hulls on lagoon water
+      const waterMat = getCachedToonMaterial('vehGlass', { color: PALETTE.waterSurface });
+      const lagoon = new THREE.Mesh(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI * 0.5), waterMat);
+      lagoon.position.set(0, 0.15, 0);
+      g.add(lagoon);
+      for (let i = -1; i <= 1; i++) {
+        const hut = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.2, 5.5), i === 0 ? goldMat : concreteMat);
+        hut.position.set(i * 11, 4.4, -8);
+        g.add(hut);
+        const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 2.2, 4), roofMat);
+        hutRoof.position.set(i * 11, 7.1, -8);
+        hutRoof.rotation.y = Math.PI / 4;
+        g.add(hutRoof);
+        for (const [sx, sz] of [[-2.6, -2.2], [2.6, -2.2], [-2.6, 2.2], [2.6, 2.2]]) {
+          const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.4, 6), concreteMat);
+          stilt.position.set(i * 11 + sx, 1.5, -8 + sz);
+          g.add(stilt);
+        }
+      }
+      const walk = new THREE.Mesh(new THREE.BoxGeometry(34, 0.35, 2.2), concreteMat);
+      walk.position.set(0, 3.1, -1);
+      g.add(walk);
+      for (const cx of [-14, 14]) {
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 9.5), concreteMat);
+        hull.position.set(cx, 0.7, 12);
+        g.add(hull);
       }
     } else if (venue.style === 'beach') {
       // Sparkling Lagos/Nigerian Beach: golden shoreline sand + turquoise beach water + cabanas + jetski pier
