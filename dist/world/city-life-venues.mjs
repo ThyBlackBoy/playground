@@ -4,8 +4,28 @@
 // Zero new materials: reuses getCachedToonMaterial(...) so materialCount stays <= 28.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
+
+// Oshodi hero-zone kit: one vertex-coloured merged mesh per venue (1 draw call).
+// paintKitGeo tints a part-geometry with its material colour so the whole kit
+// renders through a single shared vertex-colour material (0 new materials).
+const _kitCol = new THREE.Color();
+function paintKitGeo(geo, mat) {
+  _kitCol.setHex(mat && mat.color ? mat.color.getHex() : 0xffffff);
+  const n = geo.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { arr[i * 3] = _kitCol.r; arr[i * 3 + 1] = _kitCol.g; arr[i * 3 + 2] = _kitCol.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  if (geo.attributes.uv) geo.deleteAttribute('uv');
+  return geo;
+}
+let _kitMat = null;
+function getKitMat() {
+  if (!_kitMat) _kitMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  return _kitMat;
+}
 
 export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'third-mainland-bridge', city: 'lagos', name: 'Third Mainland Bridge', district: 'Lagos Lagoon · Adekunle', category: 'Landmark', lat: 6.4848, lng: 3.3962, style: 'billboard', reply: 'Cruising the iconic Third Mainland Bridge & Adekunle Interchange over Lagos Lagoon!' },
@@ -209,28 +229,63 @@ export function createCityLifeVenues({ scene, terrain }) {
         g.add(cap);
       }
     } else if (venue.style === 'motor-park') {
-      // Oshodi / Ojota / Ikorodu motor park: footbridge span, danfo row, terminal shed
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(30, 1.1, 3.2), concreteMat);
-      deck.position.set(0, 6.4, -6);
-      g.add(deck);
-      for (const px of [-13, 13]) {
-        const pier = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.4, 2.6), concreteMat);
-        pier.position.set(px, 3.2, -6);
-        g.add(pier);
+      // Oshodi hero zone 1: covered footbridge with stairs, danfo fleet row,
+      // terminal shed, market arcade, BRT lane + OSHODI gantry sign (all merged, 0 new materials).
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      // Covered pedestrian footbridge spanning the expressway (Oshodi signature)
+      part(46, 1.1, 3.4, 0, 6.4, -10, concreteMat);
+      part(46, 1.0, 0.25, 0, 7.4, -11.6, goldMat);
+      part(46, 1.0, 0.25, 0, 7.4, -8.4, goldMat);
+      part(48, 0.35, 4.4, 0, 9.6, -10, roofMat);
+      for (const px of [-21, -7, 7, 21]) {
+        part(0.35, 2.2, 0.35, px, 8.4, -11.5, concreteMat);
+        part(0.35, 2.2, 0.35, px, 8.4, -8.5, concreteMat);
       }
-      const shed = new THREE.Mesh(new THREE.BoxGeometry(24, 0.6, 12), roofMat);
-      shed.position.set(0, 5.4, 6);
-      g.add(shed);
-      for (const px of [-11, -3.5, 3.5, 11]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 0.4), concreteMat);
-        post.position.set(px, 2.7, 6);
-        g.add(post);
+      for (const px of [-21, 21]) {
+        part(1.6, 6.4, 2.8, px, 3.2, -10, concreteMat);
+        part(6.5, 0.5, 3.4, px + (px < 0 ? -4.5 : 4.5), 3.1, -10, concreteMat);
+        for (let st = 0; st < 6; st++) part(3.2, 0.28, 3.0, px + (px < 0 ? -4.5 : 4.5), 0.5 + st * 0.5, -10, concreteMat);
       }
-      for (let i = -1; i <= 1; i++) {
-        const bus = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.6, 8.5), i === 0 ? goldMat : blueMat);
-        bus.position.set(i * 6.5, 1.6, 6);
-        g.add(bus);
+      // Terminal shed with columns
+      part(30, 0.6, 14, 0, 5.6, 8, roofMat);
+      for (const px of [-13.5, -4.5, 4.5, 13.5]) {
+        part(0.45, 5.6, 0.45, px, 2.8, 2.5, concreteMat);
+        part(0.45, 5.6, 0.45, px, 2.8, 13.5, concreteMat);
       }
+      // Danfo fleet row: 6 yellow buses with dark window bands + white roofs
+      for (let i = 0; i < 6; i++) {
+        const bx = -16 + i * 6.4;
+        part(2.9, 1.7, 8.6, bx, 1.35, 8, goldMat);
+        part(2.95, 0.8, 8.0, bx, 2.6, 8, blueMat);
+        part(2.7, 0.25, 8.2, bx, 3.1, 8, concreteMat);
+      }
+      // BRT lane: red bus + lane markings
+      part(3.0, 2.4, 11, 20, 1.7, 8, roofMat);
+      part(3.05, 0.7, 10.4, 20, 2.6, 8, blueMat);
+      // Market arcade: 5 stalls with striped canopy caps
+      for (let i = 0; i < 5; i++) {
+        const sx = -14 + i * 7;
+        part(5.6, 2.6, 4.4, sx, 1.3, 20, i % 2 ? concreteMat : goldMat);
+        part(6.2, 0.45, 5.2, sx, 2.85, 20, i % 2 ? greenMat : roofMat);
+      }
+      // OSHODI gantry sign across the road
+      part(1.0, 9.5, 1.0, -17, 4.75, -2, concreteMat);
+      part(1.0, 9.5, 1.0, 17, 4.75, -2, concreteMat);
+      part(34, 2.2, 0.8, 0, 9.8, -2, greenMat);
+      part(30, 1.1, 0.9, 0, 9.7, -2, goldMat);
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true;
+      hero.receiveShadow = true;
+      g.add(hero);
     } else if (venue.style === 'stilt') {
       // Makoko stilt village: timber stilts, plank walkways, canoe hulls on lagoon water
       const waterMat = getCachedToonMaterial('vehGlass', { color: PALETTE.waterSurface });
