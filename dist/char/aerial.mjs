@@ -301,9 +301,9 @@ export function createAerialController({ scene, loco, terrain }) {
 
     if (pos.y <= groundY + 0.15) {
       if (state.mode === 'FLIGHT' && state.vy > -1.0 && !descend) {
-        pos.y = groundY + 0.85;
+        pos.y = groundY + 0.35; // feet on deck: 0.85 floated like a giant hovering
         state.vy = Math.max(0, state.vy);
-        state.agl = 0.85;
+        state.agl = 0.35;
       } else {
         finishLanding(groundY);
         return true;
@@ -322,10 +322,11 @@ export function createAerialController({ scene, loco, terrain }) {
 
     if (state.mode === 'FLIGHT') {
       const flyBlend = clamp((horizSpd - 3.0) / 14.0, 0, 1);
-      const pitchBody = flyBlend * (Math.PI * 0.45 - state.pitch * 0.55) + (1 - flyBlend) * 0.10;
+      const lean = Math.PI * (0.30 + 0.14 * clamp((horizSpd - 8) / 45, 0, 1)); // Charlie rocket-lean: 54deg cruise, prone past ~50 m/s
+    const pitchBody = flyBlend * (lean - state.pitch * 0.55) + (1 - flyBlend) * 0.10;
       loco.model.rotation.set(pitchBody, 0, state.bank);
       powerBoost.group.rotation.copy(loco.model.rotation);
-      const showThrusters = state.boosting || horizSpd > 24;
+      const showThrusters = state.boosting || horizSpd > 18; // rocket boots visible through cruise like Charlie
       const pulse = 1.0 + Math.sin(airClock * 36) * 0.22;
       for (let i = 0; i < powerBoost.plumes.length; i++) {
         powerBoost.plumes[i].visible = showThrusters;

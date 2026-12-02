@@ -554,10 +554,12 @@ export function createCameraRig({
       : mode === 'FLIGHT'
         ? clamp(0.14 + state.flightAimPitch - aerialState.pitch * 0.25, -0.55, 0.55)
         : mode === 'CHUTE' ? 0.18 : 0.16;
+    // Side-front chase like Charlie's night clips: the camera sits ahead-side of the
+    // hero and looks back at him against the skyline, not tail-chase behind him.
     const wantDist = mode === 'CHUTE'
       ? 9.6
       : mode === 'FLIGHT'
-        ? (aerialState.boosting ? 5.6 : 4.8 + spdFrac * 0.8)
+        ? (aerialState.boosting ? 6.4 : 5.6 + spdFrac * 1.0)
         : mode === 'FREEFALL' ? 7.8 + spdFrac * 1.4 : 6.8 + spdFrac * 2.4;
     const wantFov = mode === 'CHUTE'
       ? 64

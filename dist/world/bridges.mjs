@@ -255,6 +255,11 @@ export function createBridges({ scene, terrain }) {
     const mid = pts[Math.floor(pts.length / 2)];
     if (Math.hypot(mid.x, mid.z) > 22000) return null;
 
+    // Shared deck datum: max terrain under the whole trace + deckY, computed once
+    // so every span sits at exactly the same height (no joint steps).
+    let deckDatum = -Infinity;
+    for (const wp of pts) deckDatum = Math.max(deckDatum, terrain.height(wp.x, wp.z), 0);
+    deckDatum += deckY;
     const bGroup = new THREE.Group();
     const lampPositions = [];
     const mainland = waypoints === THIRD_MAINLAND_WAYPOINTS;
@@ -281,7 +286,10 @@ export function createBridges({ scene, terrain }) {
       const mz = (a.z + b.z) * 0.5;
       const baseYA = terrain.height(a.x, a.z);
       const baseYB = terrain.height(b.x, b.z);
-      const deckTop = Math.max(baseYA, baseYB, 0) + deckY;
+      // One shared deck datum per bridge: every span uses the same deckTop, so
+      // joints can never step up/down (the "giant step" look). Ramps still ease
+      // down at the two ends via rampA/rampB.
+      const deckTop = deckDatum;
       const isFirst = i === 0;
       const isLast = i === pts.length - 2;
 
@@ -295,7 +303,7 @@ export function createBridges({ scene, terrain }) {
 
       // 1. Textured 8-lane asphalt roadway deck
       const surface = waypoints === THIRD_MAINLAND_WAYPOINTS ? mainlandRoadMat : roadMat;
-      const deckGeo = new THREE.BoxGeometry(width, 1.05, len + 2.5);
+      const deckGeo = new THREE.BoxGeometry(width, 1.05, len + 6); // +6 overlap stitches segment joints: no daylight gaps
       const uv = deckGeo.attributes.uv;
       const repeatZ = Math.max(1, len / 34);
       for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * repeatZ);
@@ -306,7 +314,7 @@ export function createBridges({ scene, terrain }) {
       bGroup.add(deck);
 
       // 2. Concrete underside box girder
-      const girder = new THREE.Mesh(new THREE.BoxGeometry(width - 2.2, 1.4, len + 1.5), concreteMat);
+      const girder = new THREE.Mesh(new THREE.BoxGeometry(width - 2.2, 1.4, len + 5), concreteMat);
       girder.position.set(mx, deckTop - 1.65, mz);
       girder.rotation.y = yaw;
       bGroup.add(girder);
@@ -314,7 +322,7 @@ export function createBridges({ scene, terrain }) {
       // 3. Signature Lagos Black-and-White striped median & outer guardrails
       const bwRepeat = Math.max(1, len / 18);
       const makeBarrier = (bwW, bwH, offX) => {
-        const g = new THREE.BoxGeometry(bwW, bwH, len + 2.0);
+        const g = new THREE.BoxGeometry(bwW, bwH, len + 5.5);
         const buv = g.attributes.uv;
         for (let k = 0; k < buv.count; k++) buv.setX(k, buv.getX(k) * bwRepeat);
         const m = new THREE.Mesh(g, bwMat);
@@ -443,33 +451,50 @@ export function createBridges({ scene, terrain }) {
       pGroup.add(led);
     }
 
-    // 16 symmetric white steel stay cables fanning from upper pylon to curved roadway deck
-    const cableGeo = new THREE.CylinderGeometry(0.11, 0.11, 1, 5);
-    const totalCables = 32;
+    // 48 bright white steel stay cables fanning from upper pylon down to deck anchors.
+    // Thicker 0.20 m rods read as connected lines from 500 m away (0.11 m alias out).
+    const cableGeo = new THREE.CylinderGeometry(0.20, 0.20, 1, 6);
+    const totalCables = 48;
     const cableInst = new THREE.InstancedMesh(cableGeo, steelMat, totalCables);
+    // Deck anchor sockets: small steel blocks where each stay meets the deck,
+    // so the cable visibly terminates instead of floating past the edge.
+    const anchorInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.8, 0.55), steelMat, totalCables);
     const dummy = new THREE.Object3D();
     const up = new THREE.Vector3(0, 1, 0);
     const dir = new THREE.Vector3();
     let idx = 0;
     for (const endDir of [-1, 1]) {
-      for (let c = 0; c < 8; c++) {
-        const anchorZ = endDir * (22 + c * 22);
-        const topY = pylonH - 4 - c * 2.8;
+      for (let c = 0; c < 12; c++) {
+        // Fan anchors march along the DECK (local +Z), not the pylon axis:
+        // the pylon sits at pts[1] but the deck runs through it, so stays land
+        // on the roadway centreline on both sides of the tower.
+        const anchorZ = endDir * (14 + c * 13.5);
+        const topY = pylonH - 4 - c * 1.9;
         for (const side of [-1, 1]) {
           const p0 = new THREE.Vector3(side * 1.6, topY, 0);
-          const p1 = new THREE.Vector3(side * 8.2, deckTop - baseY + 0.5, anchorZ);
+          const p1 = new THREE.Vector3(side * 8.2, deckTop - baseY + 0.6, anchorZ);
           dir.subVectors(p1, p0);
           const len = dir.length();
           dummy.position.addVectors(p0, p1).multiplyScalar(0.5);
           dummy.quaternion.setFromUnitVectors(up, dir.normalize());
-          dummy.scale.set(1, len, 1);
+          // Extend each stay 4% past the deck anchor so it visibly plugs INTO the deck.
+          dummy.scale.set(1, len * 1.04, 1);
+          dummy.position.y -= 0.02 * len;
           dummy.updateMatrix();
-          cableInst.setMatrixAt(idx++, dummy.matrix);
+          cableInst.setMatrixAt(idx, dummy.matrix);
+          dummy.position.copy(p1);
+          dummy.quaternion.identity();
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          anchorInst.setMatrixAt(idx, dummy.matrix);
+          idx++;
         }
       }
     }
     cableInst.instanceMatrix.needsUpdate = true;
+    anchorInst.instanceMatrix.needsUpdate = true;
     pGroup.add(cableInst);
+    pGroup.add(anchorInst);
 
     // Golden crown beacon at pylon apex
     const beacon = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.2, 3.5), goldMat);

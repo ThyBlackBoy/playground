@@ -533,7 +533,7 @@ function stepSimulation(dt) {
       hud.showToast('Power-Boost Flight engaged! Hold Shift for Sonic Boost');
     } else if (aerial.state.agl < 18) {
       const gy = terrain.height(loco.root.position.x, loco.root.position.z);
-      loco.root.position.y = gy;
+      loco.root.position.y = Math.max(gy, loco.root.position.y - 1.2);
       aerial.update(0.016, { descend: true });
       camRig.snapImmediate(loco.root.position, loco.state);
       hud.showToast('Touchdown!');
