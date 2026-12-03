@@ -66,7 +66,7 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'ojota-motor-park', city: 'lagos', name: 'Ojota Motor Park', district: 'Ojota & Ketu', category: 'Transit', lat: 6.5875, lng: 3.3790, style: 'motor-park', reply: 'Yellow danfos & interstate coaches humming at Ojota Motor Park!' },
   { id: 'festac-gate', city: 'lagos', name: 'Festac Gate & First Avenue', district: 'Amuwo-Odofin', category: 'Landmark', lat: 6.4690, lng: 3.2870, style: 'billboard', reply: 'Through the iconic FESTAC 77 gate into the festival town avenues!' },
   { id: 'tejuosho-yaba', city: 'lagos', name: 'Tejuosho Market', district: 'Yaba · Mainland', category: 'Market', lat: 6.5070, lng: 3.3690, style: 'market', reply: 'Fabrics, food & four floors of trade at Tejuosho Market, Yaba!' },
-  { id: 'teslim-balogun', city: 'lagos', name: 'Teslim Balogun Stadium', district: 'Surulere · Mainland', category: 'Leisure', lat: 6.4960, lng: 3.3600, style: 'park', reply: 'Matchday roar at Teslim Balogun Stadium, Surulere!' },
+  { id: 'teslim-balogun', city: 'lagos', name: 'Teslim Balogun Stadium', district: 'Surulere · Mainland', category: 'Leisure', lat: 6.4960, lng: 3.3600, style: 'stadium', reply: 'Matchday roar at Teslim Balogun Stadium bowl!' },
   { id: 'oworonshoki-end', city: 'lagos', name: 'Oworonshoki Expressway End', district: 'Third Mainland · Oworonshoki', category: 'Landmark', lat: 6.5466, lng: 3.3978, style: 'billboard', reply: 'End of the 11.8 km Third Mainland run — Oworonshoki meets the expressway!' },
   { id: 'mma-airport', city: 'lagos', name: 'Murtala Muhammed Airport', district: 'Ikeja Transit Hub', category: 'Transit', lat: 6.5774, lng: 3.3212, style: 'airport', reply: 'Cleared for takeoff! Open Phone (N) to hop straight to Port Harcourt Airport.' },
   { id: 'ikeja-gra-allen', city: 'lagos', name: 'Ikeja GRA & Allen Avenue', district: 'Ikeja GRA', category: 'Business', lat: 6.6018, lng: 3.3515, style: 'ikeja-gra', reply: 'Banks, plazas and leafy avenues of Ikeja GRA and Allen Avenue!' },
@@ -115,6 +115,11 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'abakaliki-centenary', city: 'ebonyi', name: 'Centenary City & Salt Market', district: 'Abakaliki', category: 'Market', lat: 6.3249, lng: 8.1137, style: 'market', reply: 'Salt of the nation - Abakaliki centenary city!' },
   { id: 'ajah-sangotedo', city: 'lagos', name: 'Ajah & Sangotedo', district: 'Ajah', category: 'Market', lat: 6.4550, lng: 3.5850, style: 'market', reply: 'Sprawling Ajah markets and estates down the Lekki-Epe express!' },
   { id: 'surulere-stadium', city: 'lagos', name: 'Teslim Balogun Stadium', district: 'Surulere', category: 'Leisure', lat: 6.4998, lng: 3.3560, style: 'park', reply: 'Matchday roar at Teslim Balogun Stadium, Surulere!' },
+{ id: 'tbs-racecourse', city: 'lagos', name: 'TBS Memorial Arches', district: 'Lagos Island', category: 'Landmark', lat: 6.4485, lng: 3.4015, style: 'arches', reply: 'White memorial arches and clock tower of Tafawa Balewa Square!' },
+{ id: 'cms-marina-wrap', city: 'lagos', name: 'CMS Marina Trophy Towers', district: 'Marina Waterfront', category: 'Landmark', lat: 6.4458, lng: 3.3910, style: 'trophy-towers', reply: 'Twin waterfront towers wrapped in the giant gold trophy banner!' },
+{ id: 'obalende-ferry', city: 'lagos', name: 'CMS Ferry Terminal', district: 'Marina Waterfront', category: 'Waterfront', lat: 6.4442, lng: 3.3925, style: 'ferry', reply: 'Yellow lagoon ferries loading at the CMS terminal!' },
+{ id: 'agege-motor-flyover', city: 'lagos', name: 'Agege Motor Rd Flyover', district: 'Mushin Mainland', category: 'Transit', lat: 6.5410, lng: 3.3310, style: 'flyover', reply: 'Danfos streaming over the Agege Motor Road flyover!' },
+{ id: 'maryland-gateway', city: 'lagos', name: 'Maryland Gateway Roundabout', district: 'Ikeja Mainland', category: 'Landmark', lat: 6.5570, lng: 3.3660, style: 'gateway', reply: 'Gateway sculptures around the Maryland roundabout!' },
   { id: 'yaba-market', city: 'lagos', name: 'Yaba Market & UNILAG Gate', district: 'Yaba', category: 'Market', lat: 6.5100, lng: 3.3710, style: 'market', reply: 'Student hustle and fabric rows at Yaba market!' },
   { id: 'lekki-conservation', city: 'lagos', name: 'Lekki Conservation Centre', district: 'Lekki', category: 'Leisure', lat: 6.4412, lng: 3.5353, style: 'park', reply: 'Canopy walkway high above Lekki mangroves!' },
   { id: 'ikoyi-club', city: 'lagos', name: 'Ikoyi Club & Golf Course', district: 'Ikoyi', category: 'Leisure', lat: 6.4490, lng: 3.4290, style: 'park', reply: 'Fairways and old-money calm at Ikoyi Club!' },
@@ -898,6 +903,165 @@ export function createCityLifeVenues({ scene, terrain }) {
       const crown = new THREE.Mesh(new THREE.BoxGeometry(15, 1.8, 13), goldMat);
       crown.position.y = 26.5;
       g.add(crown);
+    } else if (venue.style === 'stadium') {
+      // AFCON video: Teslim Balogun bowl - oval wall, red track ring, green pitch, grandstand, floodlights, trophy plinth.
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(56, 6, 40, 0, 3, 0, concreteMat);
+      part(52, 0.5, 36, 0, 6.2, 0, roofMat);
+      part(40, 0.6, 24, 0, 6.4, 0, greenMat);
+      part(30, 0.4, 6, 0, 6.6, 0, concreteMat);
+      part(24, 5, 8, 0, 8.5, -24, concreteMat);
+      part(26, 0.8, 10, 0, 11.4, -24, goldMat);
+      part(8, 2.5, 0.5, 0, 8.2, -19.8, blueMat);
+      for (const fx of [-30, -10, 10, 30]) {
+        part(0.6, 22, 0.6, fx, 11, 0, concreteMat);
+        part(3.2, 1.4, 0.4, fx, 22.4, 0, goldMat);
+      }
+      for (let i = 0; i < 3; i++) part(10, 1.2, 6, -20 + i * 20, 0.6, 26, concreteMat);
+      part(2.0, 2.0, 2.0, 14, 1.0, 26, goldMat);
+      part(1.0, 2.2, 1.0, 14, 3.1, 26, blueMat);
+      for (let li = 0; li < 6; li++) { part(0.5, 1.75, 0.5, -8 + li * 3.2, 0.9, 14 + (li % 2), li % 2 ? greenMat : goldMat); part(0.6, 0.6, 0.6, -8 + li * 3.2, 1.95, 14 + (li % 2), blueMat); }
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'arches') {
+      // AFCON video: TBS memorial arches row + clock tower + parade ground.
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(60, 0.5, 44, 0, 0.25, 0, concreteMat);
+      for (let i = 0; i < 7; i++) {
+        const ax = -24 + i * 8;
+        part(1.4, 11, 2.2, ax - 2.2, 5.5, 0, concreteMat);
+        part(1.4, 11, 2.2, ax + 2.2, 5.5, 0, concreteMat);
+        part(6.4, 1.6, 2.4, ax, 11.6, 0, concreteMat);
+      }
+      part(5, 26, 5, 0, 13, -18, concreteMat);
+      part(6, 3.4, 0.6, 0, 22, -15.4, goldMat);
+      part(6.4, 1.2, 6.4, 0, 26.4, -18, roofMat);
+      part(0.4, 6, 0.4, 0, 29.5, -18, concreteMat);
+      part(16, 3.5, 10, -20, 1.75, 14, greenMat);
+      part(16, 3.5, 10, 20, 1.75, 14, greenMat);
+      for (let li = 0; li < 4; li++) { part(0.5, 1.75, 0.5, -6 + li * 4, 0.9, 8 + (li % 2), li % 2 ? goldMat : greenMat); part(0.62, 0.62, 0.62, -6 + li * 4, 1.95, 8 + (li % 2), blueMat); }
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'trophy-towers') {
+      // AFCON video: CMS Marina twin towers with gold trophy wrap on waterfront podium.
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(70, 0.6, 40, 0, 0.3, 6, concreteMat);
+      for (const tx of [-13, 13]) {
+        part(16, 44, 14, tx, 22.6, -6, blueMat);
+        part(16.8, 1.6, 14.8, tx, 45.2, -6, goldMat);
+        part(17, 20, 0.6, tx, 22, 1.2, goldMat);
+        part(6, 8, 0.7, tx, 24, 1.3, concreteMat);
+      }
+      part(30, 3, 8, 0, 1.5, 20, goldMat);
+      for (let li = 0; li < 4; li++) { const lx = -18 + li * 12; part(0.3, 8, 0.3, lx, 4, 20, concreteMat); part(2.0, 0.3, 0.3, lx + 0.9, 7.9, 20, goldMat); }
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'ferry') {
+      // AFCON video: yellow lagoon ferries at floating pontoon terminal.
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(40, 0.6, 10, 0, 0.4, 0, concreteMat);
+      part(18, 3.5, 6, 0, 2.2, -2, goldMat);
+      part(19, 0.5, 7, 0, 4.2, -2, roofMat);
+      for (const hz of [[-12, 10], [0, 12], [12, 10]]) {
+        const hx = hz[0]; const zz = hz[1];
+        part(3.2, 1.4, 11, hx, 0.9, zz, goldMat);
+        part(2.8, 1.6, 8, hx, 2.4, zz, concreteMat);
+        part(2.9, 0.7, 7, hx, 3.5, zz, blueMat);
+      }
+      for (let li = 0; li < 4; li++) { part(0.5, 1.75, 0.5, -8 + li * 5, 1.3, -2 + (li % 2), li % 2 ? blueMat : greenMat); part(0.62, 0.62, 0.62, -8 + li * 5, 2.35, -2 + (li % 2), goldMat); }
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'flyover') {
+      // AFCON video: Agege Motor Rd flyover - elevated deck on piers with danfo stream.
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(64, 1.4, 10, 0, 7, 0, concreteMat);
+      part(64, 0.25, 10.4, 0, 7.8, 0, goldMat);
+      for (const px of [-24, -8, 8, 24]) part(2.2, 7, 8, px, 3.5, 0, concreteMat);
+      for (let i = 0; i < 4; i++) {
+        const bx = -20 + i * 13;
+        part(2.9, 1.7, 5.5, bx, 9.0, 0, goldMat);
+        part(2.95, 0.8, 5.0, bx, 10.2, 0, blueMat);
+      }
+      part(40, 0.4, 8, 0, 0.2, 14, concreteMat);
+      for (let i = 0; i < 3; i++) part(4.5, 2.2, 3.5, -12 + i * 12, 1.3, 14, i % 2 ? goldMat : greenMat);
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'gateway') {
+      // AFCON video: gateway roundabout - central monument, eagle sculpture, welcome wall, circulating danfos.
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(30, 0.5, 30, 0, 0.25, 0, concreteMat);
+      part(8, 1.2, 8, 0, 1.1, 0, greenMat);
+      part(1.6, 12, 1.6, 0, 7.5, 0, concreteMat);
+      part(4.5, 3.0, 1.2, 0, 14.5, 0, goldMat);
+      part(14, 2.4, 1.0, 0, 1.7, 12, greenMat);
+      part(11, 1.2, 1.1, 0, 1.7, 12, goldMat);
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2;
+        part(2.9, 1.7, 5.5, Math.cos(a) * 20, 1.35, Math.sin(a) * 20, goldMat, -a);
+      }
+      for (let li = 0; li < 4; li++) { const lx = -14 + li * 9; part(0.3, 7, 0.3, lx, 3.5, -14, concreteMat); part(2.0, 0.3, 0.3, lx + 0.9, 6.9, -14, goldMat); }
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
     } else {
       // HERO hall/park kit: pavilion + marquee + plaza or lawn + palms + benches + crowd (0 new materials).
       const isPark = venue.style === 'park';
