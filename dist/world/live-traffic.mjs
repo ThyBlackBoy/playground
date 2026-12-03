@@ -300,14 +300,15 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
     if (jamGroup) group.remove(jamGroup);
     jamGroup = new THREE.Group();
     jamGroup.name = 'ThirdMainlandGoSlow';
-    const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
+    const jamGeo = new THREE.BoxGeometry(2.9, 2.4, 8.2);
+const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
     const jamDark = new THREE.MeshLambertMaterial({ color: 0x1a2834 });
     for (let i = 0; i < 14; i++) {
       const bx = focusPos.x - 60 + i * 9;
       const bz = focusPos.z + ((i % 2) ? 4.5 : -4.5);
       const by = terrain.height(bx, bz);
       if (by < 2) continue; // only on the deck, never in the lagoon
-      const bus = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.4, 8.2), (i % 3) ? jamMat : jamDark);
+      const bus = new THREE.Mesh(jamGeo, (i % 3) ? jamMat : jamDark);
       bus.position.set(bx, by + 1.5, bz);
       bus.rotation.y = Math.PI * 0.5 + Math.sin(i) * 0.06;
       jamGroup.add(bus);
