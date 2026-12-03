@@ -368,9 +368,11 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
 
     if (cars.length === 0) return;
 
+    // Go-slow honk bursts: jammed slow cars honk more (Lagos traffic symphony)
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
-      stepTrafficCar(c, dt, wetness, onHorn);
+      const jammed = c.speed < 2.5 && c.cruise > 6;
+      stepTrafficCar(c, dt, wetness, jammed ? onHorn : (Math.random() < 0.3 ? onHorn : null));
       const { x: wx, y: wy, z: wz } = c.root.position;
       const heading = c.root.rotation.y;
 
