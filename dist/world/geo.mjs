@@ -94,10 +94,15 @@ export const NIGERIA_STATES = Object.freeze([
 ]);
 
 /** Converts WGS84 (lat, lng) into local tangent-plane meters (+X East, +Z South) around origin. */
-export function latLngToLocal(lat, lng, origin) {
+export function latLngToLocal(lat, lng, origin, out = null) {
   const cosLat = Math.cos((origin.lat * Math.PI) / 180);
   const x = (lng - origin.lng) * METERS_PER_DEG_LAT * cosLat;
   const z = -(lat - origin.lat) * METERS_PER_DEG_LAT;
+  if (out) {
+    out.x = x;
+    out.z = z;
+    return out;
+  }
   return { x, z };
 }
 

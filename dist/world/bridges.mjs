@@ -411,75 +411,89 @@ export function createBridges({ scene, terrain }) {
 
     group.add(bGroup);
     meshes.push(bGroup);
-    return { bGroup, pts };
+    return { bGroup, pts, deckDatum };
   }
 
   /** Builds the iconic Y-split A-frame cable-stayed pylon & fan cables for Lekki-Ikoyi Link Bridge (Photo #1). */
-  function buildLekkiPylon(origin, pts, deckY) {
+  function buildLekkiPylon(origin, pts, deckTop, deckY = 12.0) {
     if (!pts || pts.length < 3) return;
     const mid = pts[1];
     const yaw = Math.atan2(pts[2].x - pts[0].x, pts[2].z - pts[0].z);
-    const baseY = Math.max(terrain.height(mid.x, mid.z), 0);
-    const deckTop = baseY + deckY;
-    const pylonH = 62;
+    // Always anchor the pylon foundation at water/ground datum below deckTop (never on top of bridgeAwareHeight!)
+    const baseY = Math.max(0, deckTop - deckY);
+    const localDeckY = deckTop - baseY;
+    const pylonH = localDeckY + 50;
 
     const pGroup = new THREE.Group();
     pGroup.position.set(mid.x, baseY, mid.z);
     pGroup.rotation.y = yaw;
 
-    // Massive concrete lagoon foundation pier
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(24, 6, 12), concreteMat);
+    // Massive concrete lagoon foundation pier UNDER the bridge deck (y = 0..6, well below the y = 12 roadway!)
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(28, 6, 12), concreteMat);
     plinth.position.y = 3;
     pGroup.add(plinth);
 
-    // Iconic angled A-frame legs converging into Y-split crown!
+    // Iconic angled A-frame legs straddling OUTSIDE the 18 m bridge deck (clear drive-through!)
     for (const side of [-1, 1]) {
-      const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(2.6, 44, 3.6), concreteMat);
-      lowerLeg.position.set(side * 6.5, 24, 0);
-      lowerLeg.rotation.z = side * 0.24;
+      const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(2.6, 48, 3.6), concreteMat);
+      lowerLeg.position.set(side * 9.8, 26, 0);
+      lowerLeg.rotation.z = side * 0.22;
       pGroup.add(lowerLeg);
 
-      const upperCrown = new THREE.Mesh(new THREE.BoxGeometry(2.2, 20, 3.2), concreteMat);
-      upperCrown.position.set(side * 2.4, 52, 0);
-      upperCrown.rotation.z = -side * 0.16;
+      const upperCrown = new THREE.Mesh(new THREE.BoxGeometry(2.2, 22, 3.2), concreteMat);
+      upperCrown.position.set(side * 2.8, 56, 0);
+      upperCrown.rotation.z = side * 0.14;
       pGroup.add(upperCrown);
 
       // Night LED architectural uplight strips (Gold + Nigerian Emerald Green!)
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.45, 42, 3.8), side < 0 ? pylonLedGold : pylonLedGreen);
-      led.position.set(side * 6.5, 24, 0);
-      led.rotation.z = side * 0.24;
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.45, 46, 3.8), side < 0 ? pylonLedGold : pylonLedGreen);
+      led.position.set(side * 9.8, 26, 0);
+      led.rotation.z = side * 0.22;
       pGroup.add(led);
     }
 
-    // 48 bright white steel stay cables fanning from upper pylon down to deck anchors.
-    // Thicker 0.20 m rods read as connected lines from 500 m away (0.11 m alias out).
+    // 48 bright steel stay cables fanning symmetrically from upper pylon to LEFT & RIGHT outer edges of the deck.
     const cableGeo = new THREE.CylinderGeometry(0.20, 0.20, 1, 6);
     const totalCables = 48;
     const cableInst = new THREE.InstancedMesh(cableGeo, steelMat, totalCables);
-    // Deck anchor sockets: small steel blocks where each stay meets the deck,
-    // so the cable visibly terminates instead of floating past the edge.
-    const anchorInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.8, 0.55), steelMat, totalCables);
+    // Deck anchor sockets: steel blocks mounted on the left & right outer parapet edges.
+    const anchorInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.65, 0.9, 0.65), steelMat, totalCables);
     const dummy = new THREE.Object3D();
     const up = new THREE.Vector3(0, 1, 0);
     const dir = new THREE.Vector3();
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    // Exact unit directions for the two actual curved spans leaving the pylon (pts[1]->pts[0] and pts[1]->pts[2])
+    const d0x = pts[0].x - mid.x, d0z = pts[0].z - mid.z;
+    const l0 = Math.max(1, Math.hypot(d0x, d0z));
+    const u0x = d0x / l0, u0z = d0z / l0;
+    const d2x = pts[2].x - mid.x, d2z = pts[2].z - mid.z;
+    const l2 = Math.max(1, Math.hypot(d2x, d2z));
+    const u2x = d2x / l2, u2z = d2z / l2;
     let idx = 0;
     for (const endDir of [-1, 1]) {
+      const ux = endDir < 0 ? u0x : u2x;
+      const uz = endDir < 0 ? u0z : u2z;
+      // Right-hand perpendicular to span direction in world XZ (aligns with ±X of deck width = 18 m -> ±8.85 m parapet)
+      const rx = endDir < 0 ? -uz : uz;
+      const rz = endDir < 0 ? ux : -ux;
       for (let c = 0; c < 12; c++) {
-        // Fan anchors march along the DECK (local +Z), not the pylon axis:
-        // the pylon sits at pts[1] but the deck runs through it, so stays land
-        // on the roadway centreline on both sides of the tower.
-        const anchorZ = endDir * (14 + c * 13.5);
-        const topY = pylonH - 4 - c * 1.9;
+        const distAlong = 16 + c * 13.5;
+        const topY = pylonH - 2 - c * 1.9;
         for (const side of [-1, 1]) {
-          const p0 = new THREE.Vector3(side * 1.6, topY, 0);
-          const p1 = new THREE.Vector3(side * 8.2, deckTop - baseY + 0.6, anchorZ);
+          // Exact world offset from pylon center to outer parapet edge of the actual bridge span
+          const wx = ux * distAlong + rx * (side * 8.85);
+          const wz = uz * distAlong + rz * (side * 8.85);
+          // Transform world offset into pGroup local coordinates (inverse rotation.y = -yaw)
+          const lx = wx * cosY - wz * sinY;
+          const lz = wx * sinY + wz * cosY;
+          const p0 = new THREE.Vector3(side * 2.2, topY, 0);
+          const p1 = new THREE.Vector3(lx, localDeckY + 0.35, lz);
           dir.subVectors(p1, p0);
           const len = dir.length();
           dummy.position.addVectors(p0, p1).multiplyScalar(0.5);
           dummy.quaternion.setFromUnitVectors(up, dir.normalize());
-          // Extend each stay 4% past the deck anchor so it visibly plugs INTO the deck.
-          dummy.scale.set(1, len * 1.04, 1);
-          dummy.position.y -= 0.02 * len;
+          dummy.scale.set(1, len, 1);
           dummy.updateMatrix();
           cableInst.setMatrixAt(idx, dummy.matrix);
           dummy.position.copy(p1);
@@ -524,7 +538,7 @@ export function createBridges({ scene, terrain }) {
     const lekki = buildWaypointBridge(origin, LEKKI_IKOYI_WAYPOINTS, {
       width: 18, deckY: 12.0, rampLen: 75, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: true
     });
-    if (lekki) buildLekkiPylon(origin, lekki.pts, 12.0);
+    if (lekki) buildLekkiPylon(origin, lekki.pts, lekki.deckDatum, 12.0);
 
     // 3. Nationwide Iconic Nigerian Bridges (Second Niger Bridge, Lokoja Niger Bridge, Makurdi Benue Bridge)
     buildWaypointBridge(origin, SECOND_NIGER_BRIDGE, {

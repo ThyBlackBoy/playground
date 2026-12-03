@@ -29,7 +29,7 @@ function getKitMat() {
 
 export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'third-mainland-bridge', city: 'lagos', name: 'Third Mainland Bridge', district: 'Lagos Lagoon · Adekunle', category: 'Landmark', lat: 6.4848, lng: 3.3962, style: 'billboard', reply: 'Cruising the iconic Third Mainland Bridge & Adekunle Interchange over Lagos Lagoon!' },
-  { id: 'lekki-ikoyi-bridge', city: 'lagos', name: 'Lekki–Ikoyi Link Bridge', district: 'Ikoyi–Lekki Waterfront', category: 'Landmark', lat: 6.4472, lng: 3.4576, style: 'billboard', reply: 'Beneath the cable-stayed Y-pylon of Lekki-Ikoyi Link Bridge!' },
+  { id: 'lekki-ikoyi-bridge', city: 'lagos', name: 'Lekki–Ikoyi Link Bridge', district: 'Ikoyi–Lekki Waterfront', category: 'Landmark', lat: 6.4450, lng: 3.4535, style: 'billboard', reply: 'Beneath the cable-stayed Y-pylon of Lekki-Ikoyi Link Bridge!' },
   { id: 'ikeja-city-mall', city: 'lagos', name: 'Ikeja City Mall (Shoprite)', district: 'Alausa · Ikeja', category: 'Shopping', lat: 6.6143, lng: 3.3582, style: 'hall', reply: 'Shopping, cinema & food court at Ikeja City Mall (ICM), Alausa!' },
   { id: 'allen-avenue-ikeja', city: 'lagos', name: 'Allen Avenue & Ikeja GRA', district: 'Ikeja Mainland', category: 'Business', lat: 6.6018, lng: 3.3515, style: 'tower', reply: 'Cruising Allen Avenue, banks, plazas & leafy Ikeja GRA!' },
   { id: 'alausa-secretariat', city: 'lagos', name: 'Alausa Secretariat', district: 'Ikeja · Lagos State HQ', category: 'Civic', lat: 6.6176, lng: 3.3571, style: 'dome', reply: 'Lagos State Government Secretariat & gardens at Alausa, Ikeja!' },
