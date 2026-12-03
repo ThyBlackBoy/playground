@@ -33,6 +33,7 @@ export function renderPassportHub({
   gameplay,
   aerialPack,
   vehiclePack,
+  minigames,
   time,
   onTeleportBookmark,
   onToast,
@@ -69,7 +70,9 @@ export function renderPassportHub({
   mRow.className = 'np-row';
   for (const [lbl, fn] of [
     ['🚌 Danfo Job', () => { gameplay?.startMission?.('danfo', window.__gw?.getPlayerPos?.()); setOpen(false); }],
-    ['📦 Sky Courier', () => { gameplay?.startMission?.('courier', window.__gw?.getPlayerPos?.()); setOpen(false); }]
+    ['📦 Sky Courier', () => { gameplay?.startMission?.('courier', window.__gw?.getPlayerPos?.()); setOpen(false); }],
+    ['📸 Photo Hunt', () => { minigames?.startGame?.('landmark-hunt'); setOpen(false); }],
+    ['⚽ Street Ball', () => { minigames?.startGame?.('football-rush'); setOpen(false); }]
   ]) {
     const b = document.createElement('button');
     b.className = 'np-item active'; b.style.flex = '1'; b.style.justifyContent = 'center'; b.style.padding = '6px';

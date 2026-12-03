@@ -596,7 +596,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     else if (activeApp === 'outfits') renderOutfits();
     else if (activeApp === 'spots') renderSpots();
     else if (activeApp === 'passport') renderPassportHub({
-      screenEl, appHeader, gameplay: gameplayPack, aerialPack, vehiclePack, time,
+      screenEl, appHeader, gameplay: gameplayPack, aerialPack, vehiclePack, time, minigames: miniGames,
       onTeleportBookmark, onToast, setOpen, renderBody
     });
     else if (activeApp === 'pro') renderProExpansionApp({
