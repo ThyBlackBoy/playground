@@ -341,7 +341,8 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     } else {
       for (const m of msgs) {
         const d = document.createElement('div'); d.className = 'np-msg';
-        d.innerHTML = `<b>${m.sender_name || 'Explorer'}:</b> ${m.body}`;
+        const em = m.emote ? m.emote + ' ' : '';
+        d.innerHTML = `<b>${m.sender_name || 'Explorer'}:</b> ${em}${m.body}`;
         log.appendChild(d);
       }
     }
@@ -349,10 +350,10 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     log.scrollTop = log.scrollHeight;
 
     const emRow = document.createElement('div'); emRow.className = 'np-row';
-    for (const [em, txt] of [['👋', '👋 Waves hello!'], ['💃', '💃 Afrobeat dance!'], ['🔥', '🔥 Lagos vibes!'], ['🚤', '🚤 Pull up to the beach!']]) {
+    for (const [em, txt, code] of [['👋', 'Waves hello!', 'wave'], ['💃', 'Afrobeat dance!', 'dance'], ['🔥', 'Lagos vibes!', 'cheer'], ['🚤', 'Pull up to the beach!', 'point']]) {
       const b = document.createElement('button');
       b.className = 'np-item'; b.style.flex = '1'; b.style.justifyContent = 'center'; b.style.padding = '5px'; b.textContent = em;
-      b.addEventListener('click', () => { multiplayer?.sendChatMessage(txt, em); onToast?.(txt); renderBody(); });
+      b.addEventListener('click', () => { multiplayer?.sendEmote?.(code); multiplayer?.sendChatMessage(em + ' ' + txt, em); onToast?.(em + ' ' + txt); renderBody(); });
       emRow.appendChild(b);
     }
     screenEl.appendChild(emRow);
