@@ -308,7 +308,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     for (const p of multiplayer?.onlinePeers || []) {
       const b = document.createElement('button');
       b.className = 'np-item';
-      b.innerHTML = `<span>🟢 ${p.display_name}<span class="np-sub">Live in ${multiplayer.roomCode} · ${p.home_state || 'Nigeria'}</span></span><span>Join GPS</span>`;
+      b.innerHTML = `<span>🟢 ${p.display_name}<span class="np-sub">${p.activity || ('Live in ' + multiplayer.roomCode + ' · ' + (p.home_state || 'Nigeria'))}</span></span><span>Join GPS</span>`;
       b.addEventListener('click', () => {
         if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
           onTeleportBookmark?.({ name: `${p.display_name}'s Spot`, lat: p.lat, lng: p.lng });
