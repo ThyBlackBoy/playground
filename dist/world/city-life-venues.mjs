@@ -1,3 +1,4 @@
+import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 // Lagos Life & PH Life (Port Harcourt Life) — Authentic City Districts,
 // Real-GPS Iconic Venues, and Authored 3D Landmark Hubs.
 //
@@ -99,6 +100,7 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'abuja-aso', city: 'abuja', name: 'Aso Rock & National Assembly', district: 'Three Arms Zone', category: 'Civic', lat: 9.0833, lng: 7.5361, style: 'dome', reply: 'Aso Rock watching over the Three Arms Zone!' },
   { id: 'enugu-coal', city: 'enugu', name: 'Enugu GRA & Polo Park', district: 'Enugu', category: 'Shopping', lat: 6.4584, lng: 7.4951, style: 'hall', reply: 'Coal City hills and Polo Park shopping, Enugu!' },
   { id: 'ibadan-cocoa', city: 'oyo', name: 'Cocoa House & Dugbe', district: 'Ibadan', category: 'Business', lat: 7.38786, lng: 3.87926, style: 'landmark', reply: 'The first skyscraper - Cocoa House, Ibadan!' },
+  { ...ABEOKUTA_ROUTE, city: 'ogun', district: 'Itoku Adire Market', category: 'Market', style: 'adire', reply: 'Itoku traders display indigo adire cloth. Follow the trail onward to the Olumo Rock lookout.' },
   { id: 'abeokuta-olumo', city: 'ogun', name: 'Kuto Market', district: 'Abeokuta', category: 'Market', lat: 7.13918, lng: 3.35038, style: 'market', reply: 'Food traders and produce stalls at Kuto Market, Abeokuta.' },
   { id: 'benin-ring', city: 'edo', name: 'Ring Road & Oba Palace', district: 'Benin City', category: 'Civic', lat: 6.3328, lng: 5.6222, style: 'dome', reply: 'Bronze heritage at Oba Palace!' },
   { id: 'calabar-tinapa', city: 'cross-river', name: 'Tinapa & Marina Resort', district: 'Calabar', category: 'Beach', lat: 4.9615, lng: 8.3165, style: 'beach', reply: 'Carnival city waterfront at Tinapa!' },
@@ -267,7 +269,46 @@ export function createCityLifeVenues({ scene, terrain }) {
     g.position.set(x, y, z);
     g.name = venue.id;
 
-    if (venue.style === 'festival-bank') {
+    if (venue.style === 'adire') {
+      const parts = [];
+      const indigo = [0x182949, 0x344a78, 0x27386e, 0x3d5b8a];
+      const cream = 0xe0cda8;
+      const box = (w, h, d, x, y, z, color) => {
+        const geo = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+        const colors = new Float32Array(geo.attributes.position.count * 3);
+        const tint = new THREE.Color(color);
+        for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i);
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        parts.push(geo);
+      };
+      // Two sheltered trading rows face a clear lane through the market.
+      for (const side of [-1, 1]) {
+        for (let stall = 0; stall < 7; stall++) {
+          const z = (stall - 3) * 5;
+          const shade = indigo[stall % indigo.length];
+          box(5.2, 3.1, 0.24, side * 10, 1.55, z, cream);
+          box(0.24, 3.1, 4.8, side * 12.5, 1.55, z, cream);
+          box(5.5, 0.28, 5.1, side * 10.1, 3.2, z, 0x87564a);
+          box(0.14, 3, 0.14, side * 7.4, 1.5, z + 2.35, 0x59433d);
+          box(1.3, 0.85, 3.5, side * 8, 0.43, z, 0x7b5136);
+          box(0.06, 1.5, 2.8, side * 7.3, 2.18, z, shade);
+          for (let row = 0; row < 3; row++) {
+            for (let col = 0; col < 6; col++) {
+              const offset = (row % 2) * 0.08;
+              box(0.02, 0.11, 0.12, side * 7.26, 1.66 + row * 0.43,
+                z - 1.05 + col * 0.42 + offset, cream);
+            }
+          }
+          box(0.48, 1.3, 0.42, side * 9.2, 0.75, z + 0.7, indigo[(stall + 1) % 4]);
+          box(0.34, 0.32, 0.34, side * 9.2, 1.55, z + 0.7, 0x653d2c);
+        }
+      }
+      const mesh = new THREE.Mesh(mergeGeometries(parts, false), getKitMat());
+      parts.forEach((part) => part.dispose());
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    } else if (venue.style === 'festival-bank') {
       // Spectator and weigh-in areas inspired by the Argungu festival photos.
       const parts = [];
       const box = (w, h, d, px, py, pz, mat) => {

@@ -1,3 +1,4 @@
+import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 // Real-world GPS projection, Web Mercator tile math, Nigeria biome lookup,
 // and curated catalog of real Nigerian landmarks & state capitals.
 //
@@ -32,6 +33,7 @@ export const NIGERIA_PLACES = Object.freeze([
   { id: 'elegushi-lagos', name: 'Elegushi & Lekki Coast', region: 'Lagos Coast', lat: 6.4250, lng: 3.5150, dropAlt: 300, kind: 'landmark' },
   { id: 'abuja-mosque', name: 'Abuja National Mosque', region: 'FCT · Central District', lat: 9.0609, lng: 7.4898, dropAlt: 360, kind: 'city' },
   { id: 'aso-rock', name: 'Aso Rock', region: 'FCT · Abuja', lat: 9.0833, lng: 7.5361, dropAlt: 440, kind: 'landmark' },
+  ABEOKUTA_ROUTE,
   { id: 'olumo-rock', name: 'Olumo Rock', region: 'Abeokuta, Ogun State', lat: 7.1672, lng: 3.3426, dropAlt: 360, kind: 'landmark' },
   { id: 'unilag-akoka', name: 'UNILAG Akoka Campus', region: 'Lagos Mainland · Student Zone', lat: 6.5158, lng: 3.3892, dropAlt: 340, kind: 'landmark' },
   { id: 'lasu-ojo', name: 'LASU Ojo Campus', region: 'Lagos Mainland · Student Zone', lat: 6.4641, lng: 3.2033, dropAlt: 340, kind: 'landmark' },

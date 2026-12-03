@@ -1,3 +1,4 @@
+import { OLUMO, OLUMO_CLIMB, OLUMO_STAIR_WIDTH, sampleOlumoClimb } from '../abeokuta-route.mjs';
 // Authored 3D Nigerian Hero Landmarks anchored to real WGS84 GPS coordinates.
 //
 // Modeled directly from Nigeria_Game_References.zip:
@@ -569,84 +570,76 @@ mesh.castShadow = true; mesh.receiveShadow = true;
 return mesh;
 }
 function buildOlumoRock(mat) {
-const parts = [];
-const ROCK = 0x8a8d90;
-const DARKR = 0x6f7276;
-const LEAF = 0x3f7a3a;
-const SAND = 0xd6bd8d;
-const CONC = 0xe4dfd4;
+  const parts = [];
+  const concrete = 0xd0c2ac;
+  const red = 0x9d3b32;
+  const rock = 0x777478;
+  const add = (geometry, color) => parts.push(stripUvAndPaint(geometry, color));
+  const box = (w, h, d, x, y, z, color) => add(
+    new THREE.BoxGeometry(w, h, d).translate(x, y, z), color
+  );
 
-// Sandy forecourt plaza
-const plaza = new THREE.CylinderGeometry(58, 58, 1.5, 24);
-plaza.translate(0, 0.7, 0);
-parts.push(stripUvAndPaint(plaza, SAND));
+  for (const [x, y, z, rx, ry, rz, color] of [
+    [0, 1, 0, 46, 24, 35, rock], [24, 2, -20, 28, 19, 22, 0x625e63],
+    [-19, 2, 20, 22, 13, 18, 0x918986], [25, 0, 20, 19, 11, 14, 0x847d78]
+  ]) {
+    const face = new THREE.SphereGeometry(1, 18, 12).scale(rx, ry, rz).translate(x, y, z);
+    add(face, color);
+  }
+  for (const [x, z, h] of [[-55, 27, 13], [-55, -6, 23]]) {
+    box(5.5, h, 6, x, h / 2, z, concrete);
+    box(2.5, h - 2, 0.14, x, h / 2, z + 3.08, 0x304552);
+    box(6.2, 0.65, 6.7, x, h, z, red);
+  }
+  box(4.2, 0.45, 27, -55, 9.8, 10.5, concrete);
+  box(4.8, 0.3, 28, -55, 12.7, 10.5, red);
+  box(11, 0.45, 10, -52, 0.05, 47, concrete);
+  const entrance = new THREE.TorusGeometry(4.5, 0.32, 5, 18, Math.PI)
+    .rotateY(Math.PI / 2).translate(-110, 3, 63);
+  add(entrance, concrete);
+  for (const z of [58.5, 67.5]) {
+    box(0.65, 3.2, 0.65, -110, 1.6, z, concrete);
+    for (let i = 0; i < 12; i++) {
+      box(0.1, 2.1, 0.1, -109 + i * 1.05, 1.05, z, 0x343237);
+    }
+  }
+  box(9, 3.2, 5, -61, 1.6, 51, concrete);
+  box(10, 0.7, 6, -61, 3.45, 51, red);
 
-// Main granite dome + shoulder dome
-const dome = new THREE.SphereGeometry(38, 22, 14);
-dome.scale(1.25, 0.62, 1.0);
-dome.translate(0, 2, 0);
-parts.push(stripUvAndPaint(dome, ROCK));
-const shoulder = new THREE.SphereGeometry(20, 16, 10);
-shoulder.scale(1.1, 0.55, 1.0);
-shoulder.translate(36, 1, -22);
-parts.push(stripUvAndPaint(shoulder, DARKR));
+  for (let i = 1; i < OLUMO_CLIMB.length; i++) {
+    const [ax, ay, az] = OLUMO_CLIMB[i - 1];
+    const [bx, by, bz] = OLUMO_CLIMB[i];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const length = Math.hypot(dx, dz);
+    const rise = by - ay;
+    const count = Math.max(1, Math.ceil(rise / 0.19));
+    const yaw = Math.atan2(dx, dz);
+    for (let j = 0; j < count; j++) {
+      const t = (j + 0.5) / count;
+      add(new THREE.BoxGeometry(OLUMO_STAIR_WIDTH, 0.42, (length + 0.08) / count)
+        .rotateY(yaw).translate(ax + dx * t, ay + rise * t - 0.21, az + dz * t), concrete);
+    }
+    for (const side of [-1, 1]) {
+      const ox = side * Math.cos(yaw) * OLUMO_STAIR_WIDTH / 2;
+      const oz = -side * Math.sin(yaw) * OLUMO_STAIR_WIDTH / 2;
+      add(new THREE.BoxGeometry(0.12, 0.12, Math.hypot(length, rise))
+        .rotateX(-Math.atan2(rise, length)).rotateY(yaw)
+        .translate((ax + bx) / 2 + ox, (ay + by) / 2 + 1.05, (az + bz) / 2 + oz), red);
+      const posts = Math.ceil(length / 3);
+      for (let j = 0; j <= posts; j++) {
+        const t = j / posts;
+        box(0.12, 1.1, 0.12, ax + dx * t + ox, ay + rise * t + 0.55, az + dz * t + oz, red);
+      }
+    }
+  }
 
-// Dark crevice streaks on the climbing face
-for (const cx of [-8, 0, 8]) {
-const crev = new THREE.BoxGeometry(1.2, 14, 0.6);
-crev.rotateZ(0.15);
-crev.translate(cx, 12, 33.6);
-parts.push(stripUvAndPaint(crev, DARKR));
-}
-
-// Green vegetation patches clinging to the dome
-for (let i = 0; i < 12; i++) {
-const a = (i / 12) * Math.PI * 2 + 0.3;
-const ex = Math.cos(a) * 30;
-const ez = Math.sin(a) * 24;
-const k = 1 - (ex * ex) / (47.5 * 47.5) - (ez * ez) / (38 * 38);
-const ey = 2 + 23.6 * Math.sqrt(Math.max(0.05, k)) - 0.8;
-const blob = new THREE.SphereGeometry(2 + ((i * 5) % 3), 8, 6);
-blob.scale(1.3, 0.55, 1.3);
-blob.translate(ex, ey, ez);
-parts.push(stripUvAndPaint(blob, LEAF));
-}
-
-// Tourist stair ramp from plaza to the shoulder
-const stair = new THREE.BoxGeometry(3.2, 0.8, 44);
-stair.rotateX(0.40);
-stair.translate(0, 9.5, 35);
-parts.push(stripUvAndPaint(stair, CONC));
-for (const sx of [-1.8, 1.8]) {
-const rail = new THREE.BoxGeometry(0.25, 1.1, 44);
-rail.rotateX(0.40);
-rail.translate(sx, 10.6, 35);
-parts.push(stripUvAndPaint(rail, DARKR));
-}
-
-// Ticket pavilion at the stair foot
-for (const [px, pz] of [[9, 54], [19, 54], [9, 62], [19, 62]]) {
-const post = new THREE.CylinderGeometry(0.3, 0.3, 5, 6);
-post.translate(px, 2.5, pz);
-parts.push(stripUvAndPaint(post, CONC));
-}
-const roof = new THREE.BoxGeometry(14, 1.0, 12);
-roof.translate(14, 5.5, 58);
-parts.push(stripUvAndPaint(roof, LEAF));
-
-// Shade trees around the base
-for (let i = 0; i < 6; i++) {
-const a = (i / 6) * Math.PI * 2 + 0.5;
-const tree = new THREE.SphereGeometry(2.5 + (i % 3), 8, 6);
-tree.scale(1, 0.8, 1);
-tree.translate(Math.cos(a) * 50, 3.2, Math.sin(a) * 50);
-parts.push(stripUvAndPaint(tree, LEAF));
-}
-
-const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
-mesh.castShadow = true;
-mesh.receiveShadow = true;
-return mesh;
+  const geometry = mergeGeometries(parts, false);
+  parts.forEach((part) => part.dispose());
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 // AI-model paint: free image-to-3D geometry ships with NO texture/material,
@@ -736,7 +729,7 @@ const HERO_SPECS = [
 { id: 'ikoyi-tower', name: 'Ikoyi Glass Sail Tower', lat: 6.4549, lng: 3.4346, build: buildIkoyiGlassTower, aiH: 95 },
 { id: 'kano-palace', name: "Kano Emir's Palace", lat: 11.9964, lng: 8.5167, build: buildKanoPalaceGate, aiH: 18 },
 { id: 'cocoa-house', name: 'Cocoa House · Ibadan', lat: 7.38786, lng: 3.87926, build: buildCocoaHouse, aiH: 105 },
-{ id: 'olumo-rock', name: 'Olumo Rock · Abeokuta', lat: 7.1672, lng: 3.3426, build: buildOlumoRock, aiH: 45 },
+{ id: 'olumo-rock', name: 'Olumo Rock · Abeokuta', ...OLUMO, build: buildOlumoRock },
 { id: 'unilag-gate', name: 'UNILAG Main Gate', lat: 6.5158, lng: 3.3892, build: buildUnilagGate, aiH: 32 },
 { id: 'lasu-gate', name: 'LASU Main Gate', lat: 6.4641, lng: 3.2033, build: buildLasuGate, aiH: 28 },
 { id: 'covenant-gate', name: 'Covenant Canaanland Gate', lat: 6.6718, lng: 3.1580, build: buildCovenantGate, aiH: 30 }
@@ -755,7 +748,10 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
     metalness: 0.22
   });
 
+  const baseHeight = elevation.height;
   let activeMeshes = [];
+  let olumoMesh = null;
+  let generation = 0;
   let resyncTimer = 0;
 
   function clear() {
@@ -764,6 +760,8 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
       group.remove(m);
     }
     activeMeshes = [];
+    olumoMesh = null;
+    generation++;
   }
 
   async function syncForOrigin(origin) {
@@ -773,23 +771,38 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
       return;
     }
     group.visible = true;
+    const ticket = generation;
     for (const spec of HERO_SPECS) {
-      const dist = haversineMeters(origin.lat, origin.lng, spec.lat, spec.lng);
-      if (dist > HERO_LOAD_RADIUS_M) continue;
+      if (haversineMeters(origin.lat, origin.lng, spec.lat, spec.lng) > HERO_LOAD_RADIUS_M) continue;
       const { x, z } = latLngToLocal(spec.lat, spec.lng, origin);
-      const y = elevation.height(x, z);
-      const ai = await tryAiModel(spec.id, x, y, z, 0, spec.aiH || 30, 0);
-      if (ai) { paintAiModel(ai, spec.id, heroMat); group.add(ai); activeMeshes.push(ai); continue; }
-      const mesh = spec.build(heroMat);
-      mesh.position.set(x, y, z);
-      group.add(mesh);
-      activeMeshes.push(mesh);
+      const y = baseHeight(x, z);
+      if (spec.id === 'olumo-rock') {
+        olumoMesh = spec.build(heroMat);
+        olumoMesh.name = spec.id;
+        olumoMesh.position.set(x, y, z);
+        group.add(olumoMesh);
+        activeMeshes.push(olumoMesh);
+        continue;
+      }
+      void tryAiModel(spec.id, x, y, z, 0, spec.aiH || 30, 0).catch(() => null).then((ai) => {
+        if (generation !== ticket) return;
+        const mesh = ai ?? spec.build(heroMat);
+        if (ai) paintAiModel(ai, spec.id, heroMat);
+        mesh.position.set(x, baseHeight(x, z), z);
+        group.add(mesh);
+        activeMeshes.push(mesh);
+      });
     }
   }
 
   return {
     group,
     syncForOrigin,
+    sampleWalkableHeight(x, z, refY) {
+      if (!olumoMesh) return -Infinity;
+      const p = olumoMesh.position;
+      return p.y + sampleOlumoClimb(x - p.x, z - p.z, refY - p.y);
+    },
     deactivate() {
       clear();
       group.visible = false;
@@ -801,7 +814,7 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
       resyncTimer = 0;
       for (let i = 0; i < activeMeshes.length; i++) {
         const m = activeMeshes[i];
-        m.position.y = elevation.height(m.position.x, m.position.z);
+        m.position.y = baseHeight(m.position.x, m.position.z);
       }
     },
     dispose() {

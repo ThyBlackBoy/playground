@@ -57,6 +57,7 @@ export function createFeaturesHub({
   rendererCore,
   debug,
   liveTiles,
+  heroLandmarks,
   terrain,
   rig,
   loco,
@@ -180,7 +181,7 @@ export function createFeaturesHub({
     const base = rawTerrainHeight(x, z);
     const refY = loco && loco.root ? loco.root.position.y + 1.5 : base + 20;
     const deck = bridges.sampleDeckHeight(x, z, refY);
-    return deck > base ? deck : base;
+    return Math.max(base, deck, heroLandmarks.sampleWalkableHeight(x, z, refY));
   }
 
   const wardrobe = createWardrobe({
@@ -304,7 +305,7 @@ export function createFeaturesHub({
       return { lat: 9.1306, lng: 7.2336, name: 'Zuma Rock' };
     },
     onTeleportBookmark: (bm) => {
-      triggerRealNigeriaSkyDrop({ lat: bm.lat, lng: bm.lng, name: bm.name });
+      triggerRealNigeriaSkyDrop(bm);
       hud.showToast(`Sky-Dropping into ${bm.name}…`);
     },
     onStartRings: startSkyRingsTrial,
@@ -410,7 +411,7 @@ export function createFeaturesHub({
     lastOriginKey = key;
     terrain.height = rawTerrainHeight;
     bridges.rebuildForOrigin(terrain.origin);
-    terrain.height = bridges.spanCount > 0 ? bridgeAwareHeight : rawTerrainHeight;
+    terrain.height = terrain.realMode ? bridgeAwareHeight : rawTerrainHeight;
     extraLandmarks.rebuildForOrigin(terrain.origin);
     cityLife.rebuildForOrigin(terrain.origin);
     if (terrain.realMode && terrain.origin) {

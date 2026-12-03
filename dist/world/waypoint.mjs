@@ -212,7 +212,8 @@ halos.push(halo);
     x: 0,
     z: 0,
     distM: 0,
-    bearingDeg: 0
+    bearingDeg: 0,
+    arrivalRadius: 28
   };
 
   let dirty = false;
@@ -227,6 +228,7 @@ halos.push(halo);
     state.name = target.name || 'Waypoint';
     state.lat = target.lat;
     state.lng = target.lng;
+    state.arrivalRadius = target.arrivalRadius ?? 28;
     dirty = true;
     sinceRebuild = REBUILD_INTERVAL;
     group.visible = true;
@@ -293,7 +295,7 @@ halos.push(halo);
     state.distM = distM;
     state.bearingDeg = ((Math.atan2(mx, -mz) / DEG) + 360) % 360;
 
-    if (distM <= 28) {
+    if (state.arrivalRadius > 0 && distM <= state.arrivalRadius) {
       // Reached destination!
       state.arrived = true;
       clear();

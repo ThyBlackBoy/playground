@@ -1,3 +1,4 @@
+import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 // Nationwide Assigned Nigerian Street Life (All 36 States + FCT + Sandbox):
 //   1. Map-Anchored & Procedural Open-Air Nigerian Markets (4 distinct stalls + wares + Traders & Shoppers)
 //   2. Typical Nigerian Roadside Stores, Provision Shops & Blue POS Kiosks with Assigned Shopkeepers
@@ -31,7 +32,8 @@ export const NIGERIA_MARKETS = Object.freeze([
   { state: 'Lagos', name: 'UNILAG Akoka & Jaja Hall · Student Row', lat: 6.5158, lng: 3.3892 },
   { state: 'Lagos', name: 'LASU Ojo & Iyana-Iba Student Market', lat: 6.4641, lng: 3.2033 },
   { state: 'Ogun', name: 'Covenant Canaanland & Sango Student Hub', lat: 6.6718, lng: 3.1580 },
-  { state: 'Ogun', name: 'Kuto & Itoku Adire Market · Abeokuta', lat: 7.1452, lng: 3.3482 },
+  { ...ABEOKUTA_ROUTE, state: 'Ogun', name: 'Itoku Adire Market' },
+  { state: 'Ogun', name: 'Kuto Market · Abeokuta', lat: 7.1452, lng: 3.3482 },
   { state: 'Ondo', name: 'Oja Oba Market · Akure', lat: 7.2525, lng: 5.1950 },
   { state: 'Osun', name: 'Oja Oba · Osogbo', lat: 7.7712, lng: 4.5568 },
   { state: 'Ekiti', name: 'Oja Oba · Ado-Ekiti', lat: 7.6235, lng: 5.2225 },

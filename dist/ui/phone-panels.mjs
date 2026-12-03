@@ -399,7 +399,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     for (const v of beaches) {
       const b = document.createElement('button'); b.className = 'np-item';
       b.innerHTML = `<span>🏖️ ${v.name}<span class="np-sub">${v.district}</span></span><span>Go ▶</span>`;
-      b.addEventListener('click', () => { onTeleportBookmark?.({ name: v.name, lat: v.lat, lng: v.lng }); setOpen(false); });
+      b.addEventListener('click', () => { onTeleportBookmark?.({ id: v.id, name: v.name, lat: v.lat, lng: v.lng, dropAlt: v.dropAlt }); setOpen(false); });
       screenEl.appendChild(b);
     }
   }

@@ -1,3 +1,4 @@
+import { ABEOKUTA_ROUTE, ABEOKUTA_WALK, OLUMO, OLUMO_CLIMB, OLUMO_GATE } from './world/abeokuta-route.mjs';
 // Entry point for Great Wide Naija — Real Nigeria Overview Map, Live GPS Tile Streaming,
 // Sky-Drop Freefall / Wingsuit / Parachute, Zuma Rock, Ikeja Street & Drivable Danfo/Keke.
 
@@ -10,7 +11,7 @@ import { createTerrain, SEED, ZUMA_ANCHOR } from './world/terrain.mjs';
 import { createElevationService } from './world/real-elevation.mjs';
 import { createLiveNigeriaTiles } from './world/live-tiles.mjs';
 import { createWaypointBeacon } from './world/waypoint.mjs';
-import { localToLatLng } from './world/geo.mjs';
+import { latLngToLocal, localToLatLng } from './world/geo.mjs';
 import { createSky } from './world/sky.mjs';
 import { createWeatherSystem } from './world/weather.mjs';
 import { createWindGrass } from './world/grass.mjs';
@@ -279,6 +280,56 @@ function triggerSkyDrop({ x, z, dropAlt = 340, yaw = 0, name = 'Drop Zone' }) {
 const bridgeRun = { id: 'lagos-bridge-run', name: 'Lagos Bridge Run', lat: 6.507193, lng: 3.404237, dropAlt: 740 };
 const bridgeFinish = { name: 'Adekunle approach', lat: 6.490919, lng: 3.390576 };
 let bridgeRunSeconds = null;
+let abeokutaStage = null;
+let abeokutaTurn = 0;
+
+function setAbeokutaStage(stage) {
+  abeokutaStage = stage;
+  if (stage === 'market') {
+    beacon.set({ ...ABEOKUTA_ROUTE, name: 'Itoku Adire Market', arrivalRadius: 0 });
+  } else if (stage === 'gate') {
+    abeokutaTurn = 0;
+    beacon.set(ABEOKUTA_WALK[abeokutaTurn]);
+    hud.showToast('Itoku reached. Follow the beacon to the Olumo Rock entrance.', 5);
+  } else if (stage === 'stairs') {
+    const rock = latLngToLocal(OLUMO.lat, OLUMO.lng, terrain.origin);
+    const [x, , z] = OLUMO_CLIMB[0];
+    const gps = localToLatLng(rock.x + x, rock.z + z, terrain.origin);
+    beacon.set({ ...gps, name: 'Red-railed stairway', arrivalRadius: 4 });
+    hud.showToast('Through the entrance, find the red-railed stairs and climb to the lookout.', 6);
+  } else if (stage === 'complete') {
+    beacon.clear();
+    hud.showToast('Abeokuta Lookout Trail complete!', 6);
+  }
+}
+
+function updateAbeokutaTrail(position) {
+  if (!abeokutaStage || abeokutaStage === 'complete' || aerial.state.active || activeVehicle) return;
+  const target = abeokutaStage === 'market' ? ABEOKUTA_ROUTE : abeokutaStage === 'gate' ? OLUMO_GATE : OLUMO;
+  const point = latLngToLocal(target.lat, target.lng, terrain.origin);
+  if (abeokutaStage === 'market' && Math.hypot(position.x - point.x, position.z - point.z) < 62) {
+    setAbeokutaStage('gate');
+  } else if (abeokutaStage === 'gate' && Math.hypot(position.x - point.x, position.z - point.z) < 26) {
+    setAbeokutaStage('stairs');
+  } else if (abeokutaStage === 'gate') {
+    const next = ABEOKUTA_WALK[abeokutaTurn];
+    if (!next) return;
+    const turn = latLngToLocal(next.lat, next.lng, terrain.origin);
+    if (Math.hypot(position.x - turn.x, position.z - turn.z) < 19) {
+      abeokutaTurn++;
+      beacon.set(ABEOKUTA_WALK[abeokutaTurn] ?? { ...OLUMO_GATE, arrivalRadius: 0 });
+    }
+  } else if (abeokutaStage === 'stairs') {
+    const [x, , z] = OLUMO_CLIMB.at(-1);
+    const summitX = point.x + x;
+    const summitZ = point.z + z;
+    const support = heroLandmarks.sampleWalkableHeight(summitX, summitZ, position.y + 1.5);
+    if (Math.hypot(position.x - summitX, position.z - summitZ) < 3
+      && Number.isFinite(support) && Math.abs(position.y - support) < 1.5) {
+      setAbeokutaStage('complete');
+    }
+  }
+}
 const resultPanel = document.createElement('div');
 resultPanel.style.cssText = 'position:fixed;bottom:18%;left:50%;transform:translateX(-50%);z-index:20;background:#142320;color:white;padding:12px;border-radius:8px;text-align:center';
 resultPanel.hidden = true;
@@ -307,7 +358,9 @@ document.body.append(resultPanel);
 function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeria' }) {
   resultPanel.hidden = true;
   const racing = id === bridgeRun.id;
-  if (bridgeRunSeconds !== null) beacon.clear();
+  const abeokuta = id === ABEOKUTA_ROUTE.id;
+  if (bridgeRunSeconds !== null || abeokutaStage) beacon.clear();
+  abeokutaStage = null;
   bridgeRunSeconds = racing ? 0 : null;
   parkedAtLiveRoad = false;
   if (activeVehicle) exitVehicle();
@@ -326,7 +379,7 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
   lagoonBoat.root.position.set(-14, terrain.height(-14, 14), 14);
 
   loco.root.visible = true;
-  aerial.startSkyDrop({ x: 0, z: 0, altitude: dropAlt, yaw: racing ? -0.69 : 0, gentle: true });
+  aerial.startSkyDrop({ x: 0, z: abeokuta ? -295 : 0, altitude: dropAlt, yaw: racing ? -0.69 : 0, gentle: true });
   camRig.setMode('TP', true);
   sky.update(0, time.state, loco.root.position);
   if (racing) {
@@ -340,11 +393,17 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
     return;
   }
   camRig.snapOrbitalIntro(loco.root.position, aerial.state);
+  if (abeokuta) {
+    setAbeokutaStage('market');
+    hud.showToast('Glide to Itoku Adire Market. Press Space to open your chute.', 5);
+    return;
+  }
   hud.showToast(`Live Sky-Drop over ${name} (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)! Shift/Q: Wingsuit · Space: Chute`);
 }
 
 function returnToZumaSandbox() {
-  if (bridgeRunSeconds !== null) beacon.clear();
+  if (bridgeRunSeconds !== null || abeokutaStage) beacon.clear();
+  abeokutaStage = null;
   bridgeRunSeconds = null;
   resultPanel.hidden = true;
   if (activeVehicle) exitVehicle();
@@ -649,6 +708,7 @@ if (input.consumeTeleport()) {
   }
 
   const focusPos = activeVehicle ? activeVehicle.root.position : loco.root.position;
+  updateAbeokutaTrail(focusPos);
   time.update(dt);
 
   if (_prevFocusValid && dt > 0) {
@@ -709,7 +769,7 @@ if (input.consumeTeleport()) {
 }
 
 const features = createFeaturesHub({
-  scene, rendererCore, debug, liveTiles, terrain, rig, loco, aerial, camRig, time, hud, vehicles, sandboxRoads: street.roadSegments, sound,
+  scene, rendererCore, debug, liveTiles, heroLandmarks, terrain, rig, loco, aerial, camRig, time, hud, vehicles, sandboxRoads: street.roadSegments, sound,
   onSolidsChanged: () => { featureSolidsDirty = true; },
   triggerRealNigeriaSkyDrop, getActiveVehicle: () => activeVehicle, isRafPaused: () => rafPaused
 });
@@ -772,7 +832,9 @@ installVerifyHooks({
   setRafPaused: (p) => { rafPaused = Boolean(p); }
 });
 
-if (new URLSearchParams(location.search).get('run') === bridgeRun.id) triggerRealNigeriaSkyDrop(bridgeRun);
+const requestedRun = new URLSearchParams(location.search).get('run');
+if (requestedRun === bridgeRun.id) triggerRealNigeriaSkyDrop(bridgeRun);
+else if (requestedRun === ABEOKUTA_ROUTE.id) triggerRealNigeriaSkyDrop(ABEOKUTA_ROUTE);
 
 let lastTime = performance.now();
 function animate(now) {
