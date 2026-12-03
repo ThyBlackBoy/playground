@@ -14,7 +14,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const PONLAI_GRADE_SHADER = {
@@ -106,7 +105,6 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
   let gtaoPass = null;
   let bloomPass = null;
   let gradePass = null;
-  let smaaPass = null;
   let outputPass = null;
   let broken = false;
 
@@ -144,15 +142,11 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     gradePass.uniforms.uResolution.value.set(width, height);
     composer.addPass(gradePass);
 
-    // Pass 5: Subpixel Morphological Anti-Aliasing (SMAA) for crisp building & foliage silhouettes (§6)
-    smaaPass = new SMAAPass();
-    composer.addPass(smaaPass);
-
-    // Pass 6: ACES Filmic Tone Mapping & sRGB Output
+    // Pass 5: ACES Filmic Tone Mapping & sRGB Output
+    // (Hardware 4x MSAA on _msaaTarget handles anti-aliasing cleanly without SMAAPass's black edge artifacts.)
     outputPass = new OutputPass();
     composer.addPass(outputPass);
 
-    // Size all passes (including SMAAPass internal edges/weights render targets) once attached.
     composer.setSize(width, height);
   } catch (err) {
     console.warn('[PonlaiPipeline] Falling back to direct WebGL render:', err);
@@ -185,7 +179,6 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
       enabled = false;
       if (gtaoPass) gtaoPass.enabled = false;
       if (bloomPass) bloomPass.enabled = false;
-      if (smaaPass) smaaPass.enabled = false;
     } else if (id === 'high') {
       enabled = true;
       ensureGtaoPass();
@@ -195,14 +188,12 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
         bloomPass.threshold = 0.95;
         bloomPass.strength = 0.18;
       }
-      if (smaaPass) smaaPass.enabled = true;
       dynScale = 1.0;
     } else {
-      // Medium (Balanced — crisp PonlaiGradePass + SMAA without heavy 5-pass Bloom)
+      // Medium (Balanced — crisp PonlaiGradePass + 4x MSAA without heavy 5-pass Bloom)
       enabled = true;
       if (gtaoPass) gtaoPass.enabled = false;
       if (bloomPass) bloomPass.enabled = false;
-      if (smaaPass) smaaPass.enabled = true;
     }
     setSize(width, height);
   }
@@ -266,7 +257,6 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
       composer?.dispose?.();
       gtaoPass?.dispose?.();
       bloomPass?.dispose?.();
-      smaaPass?.dispose?.();
     }
   };
 }
