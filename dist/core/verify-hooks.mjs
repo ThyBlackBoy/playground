@@ -481,6 +481,20 @@ export function installVerifyHooks({
       if (getActiveVehicle()) exitVehicle();
       worldMap.setOpen(false);
       const v = canonicalViews[index % canonicalViews.length];
+      if (v.heroGps) {
+        triggerRealNigeriaSkyDrop({ lat: v.heroGps.lat, lng: v.heroGps.lng, dropAlt: 300, name: v.heroGps.name });
+        features?.setCanonicalMode?.(true);
+        time.setHarmattan(v.harmattan);
+        time.setHour(v.hour);
+        sky.resetCloudDrift?.();
+        sky.update(0, time.state, loco.root.position);
+        loco.update(1 / 60, { forward: 0, right: 0, run: false, jump: false }, camRig.state.yaw);
+        camRig.state.yaw = v.yaw;
+        camRig.state.pitch = v.pitch;
+        camRig.snapImmediate(loco.root.position, loco.state);
+        rendererCore.update();
+        return v.name;
+      }
       if (v.skyMode) {
         features?.setCanonicalMode?.(true);
         triggerSkyDrop({ x: v.pos.x, z: v.pos.z, dropAlt: v.dropAlt || 240, yaw: v.yaw });

@@ -724,6 +724,7 @@ const CANONICAL_VIEWS = [
   { name: 'chute-landing-suleja', pos: { x: zuma.villageSpawn.x + 24, z: zuma.villageSpawn.z + 45 }, yaw: 3.14, dropAlt: 65, hour: 17.5, harmattan: false, skyMode: 'CHUTE' },
   { name: 'zuma-from-3km', pos: { x: ZUMA_ANCHOR.x, z: ZUMA_ANCHOR.z + 2950 }, yaw: 0, pitch: 0.04, hour: 17.5, harmattan: false, mode: 'TP' },
   { name: 'lagos-street-tp', pos: street.streetSpawn, yaw: street.streetSpawn.yaw, pitch: 0.12, hour: 17.5, harmattan: false, mode: 'TP' },
+ { name: 'oshodi-hero-zone', heroGps: { lat: 6.5538, lng: 3.3421, name: 'Oshodi Interchange' }, yaw: 0.4, pitch: 0.18, hour: 17.5, harmattan: false, mode: 'TP' },
   { name: 'harmattan-zuma-dusk', pos: zuma.villageSpawn, yaw: 0.12, pitch: -0.12, hour: 17.85, harmattan: true, mode: 'TP' }
 ];
 
