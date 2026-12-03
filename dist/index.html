@@ -98,6 +98,7 @@
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
     }
     #mapOverlay[hidden] { display: none; }
+    body:has(#mapOverlay:not([hidden])) #gwLiveMinimap { display: none !important; }
     #mapContainer { position: absolute; inset: 0; width: 100%; height: 100%; }
     #mapFallbackCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .map-top-bar {

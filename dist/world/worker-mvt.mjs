@@ -4,7 +4,7 @@
 // and 15,000-building Overture Maps tiles) onto separate CPU cores + maintains a
 // 48-tile LRU decoded cache so revisiting areas is instant (0 ms network, 0 ms decode).
 
-import { readMapResponse } from './map-response.mjs';
+import { readMapTile } from './map-response.mjs';
 
 const MAX_CACHE = 96;
 const decodedCache = new Map(); // cacheKey -> layers
@@ -23,16 +23,7 @@ self.onmessage = async (ev) => {
   }
 
   try {
-    const res = await fetch(url);
-    if (res.status === 204) {
-      self.postMessage({ id, ok: true, layers: null });
-      return;
-    }
-    if (!res.ok) {
-      self.postMessage({ id, ok: false, error: `HTTP ${res.status}` });
-      return;
-    }
-    const layers = await readMapResponse(res, url, layerNames);
+    const layers = await readMapTile(url, layerNames);
     if (cacheKey) {
       decodedCache.set(cacheKey, layers);
       if (decodedCache.size > MAX_CACHE) {

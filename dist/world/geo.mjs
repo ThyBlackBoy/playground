@@ -23,6 +23,8 @@ export const NIGERIA_PLACES = Object.freeze([
   { id: 'vi-lagos', name: 'Victoria Island (VI)', region: 'Lagos Island', lat: 6.4281, lng: 3.4219, dropAlt: 340, kind: 'city' },
   { id: 'ikoyi-lagos', name: 'Ikoyi & Banana Island', region: 'Lagos Island', lat: 6.4549, lng: 3.4346, dropAlt: 340, kind: 'city' },
   { id: 'marina-lagos', name: 'Lagos Marina CBD · NECOM', region: 'Lagos Island', lat: 6.4531, lng: 3.3895, dropAlt: 340, kind: 'landmark' },
+  { id: 'banana-island', name: 'Banana Island', region: 'Ikoyi, Lagos', lat: 6.4668, lng: 3.4446, dropAlt: 290, kind: 'city', overviewZoom: 15.1 },
+  { id: 'lekki-phase-one', name: 'Lekki Phase 1', region: 'Lagos State', lat: 6.4443, lng: 3.4743, dropAlt: 300, kind: 'city', overviewZoom: 15.1 },
   { id: 'lekki-bridge', name: 'Lekki–Ikoyi Link Bridge', region: 'Lagos Lagoon', lat: 6.4478, lng: 3.4492, dropAlt: 340, kind: 'landmark' },
   { id: 'lagos-bridge-run', name: 'Lagos Bridge Run', region: 'Adekunle approach', lat: 6.507193, lng: 3.404237, dropAlt: 740, kind: 'landmark' },
   { id: 'third-mainland', name: 'Third Mainland Bridge', region: 'Lagos Lagoon', lat: 6.507193, lng: 3.404237, dropAlt: 360, kind: 'landmark' },

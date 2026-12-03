@@ -14,7 +14,7 @@ import { latLngToLocal } from './geo.mjs';
 
 // Routed carriageway and ramp traces, ? OpenStreetMap contributors via OSRM.
 // https://www.openstreetmap.org/copyright
-const THIRD_MAINLAND_WAYPOINTS = [
+export const THIRD_MAINLAND_WAYPOINTS = [
   { lat: 6.463237, lng: 3.394176 },
   { lat: 6.463478, lng: 3.393924 },
   { lat: 6.464609, lng: 3.392986 },

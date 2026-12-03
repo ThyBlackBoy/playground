@@ -1,3 +1,63 @@
+import { getOvertureSource } from '../world/overture-source.mjs';
+import { NIGERIA_BOUNDS } from '../world/geo.mjs';
+
+const BUILDINGS_ATTRIBUTION = '? <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps</a> contributors';
+const FALLBACK_LAYER = 'gwn-3d-buildings';
+const DETAIL_LAYER = 'gwn-detailed-buildings';
+const MIN_DETAIL_ZOOM = 13.5;
+let protocol;
+
+const fallbackHeight = [
+  'match', ['get', 'class'], 'commercial', 12, 'industrial', 9,
+  'civic', 9, 'apartments', 11, 5.8
+];
+
+async function attachDetailedBuildings(map) {
+  const { archive, Protocol, url } = await getOvertureSource();
+  await archive.getHeader();
+  if (!protocol) {
+    protocol = new Protocol();
+    window.maplibregl.addProtocol('pmtiles', protocol.tile);
+  }
+  protocol.add(archive);
+  const { minLng, minLat, maxLng, maxLat } = NIGERIA_BOUNDS;
+  map.addSource('overture-buildings', {
+    type: 'vector', url: `pmtiles://${url}`,
+    bounds: [minLng, minLat, maxLng, maxLat], minzoom: 13,
+    attribution: BUILDINGS_ATTRIBUTION
+  });
+  const baseHeight = ['max', 0, ['to-number', ['get', 'min_height'], 0]];
+  const height = ['max', ['+', baseHeight, 1], ['to-number', ['coalesce', ['get', 'height'], fallbackHeight], fallbackHeight]];
+  const roofColor = ['match', ['slice', ['to-string', ['get', 'id']], -1],
+    ['0', '2', 'a', 'c'], '#a97865',
+    ['1', '7', 'b'], '#a39a86',
+    ['5', '6', 'e'], '#8f99a0', '#c6c6c2'];
+  map.addLayer({
+    id: DETAIL_LAYER, type: 'fill-extrusion', source: 'overture-buildings',
+    'source-layer': 'building', minzoom: MIN_DETAIL_ZOOM,
+    filter: ['!=', ['get', 'is_underground'], true],
+    paint: {
+      'fill-extrusion-color': ['interpolate', ['linear'], ['zoom'],
+        13.5, ['case', ['>=', height, 20], '#a0abbd', '#b0b5c1'],
+        15.5, ['case', ['>=', height, 20], '#a0abbd', roofColor]],
+      'fill-extrusion-height': height, 'fill-extrusion-base': baseHeight,
+      'fill-extrusion-vertical-gradient': true
+    }
+  }, 'om-water-labels');
+  // Keep the base buildings visible until the detailed source has loaded data.
+  const sync = () => {
+    if (!map.isSourceLoaded('overture-buildings')) return;
+    const showDetail = map.getZoom() >= MIN_DETAIL_ZOOM &&
+      map.querySourceFeatures('overture-buildings', { sourceLayer: 'building' }).length > 0;
+    const next = showDetail ? 'none' : 'visible';
+    if (map.getLayoutProperty(FALLBACK_LAYER, 'visibility') !== next) {
+      map.setLayoutProperty(FALLBACK_LAYER, 'visibility', next);
+    }
+  };
+  map.on('moveend', sync);
+  map.on('idle', sync);
+}
+
 // Apple Maps-Grade Vector Cartography Layers for Great Wide Naija (OpenFreeMap OpenMapTiles).
 //
 // Layers full landuse, beaches, airport runways, complete road hierarchy, 3D extruded buildings,
@@ -19,7 +79,8 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       type: 'vector',
       tiles: tj.tiles,
       minzoom: tj.minzoom || 0,
-      maxzoom: tj.maxzoom || 14
+      maxzoom: tj.maxzoom || 14,
+      attribution: '? <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ? <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>'
     });
 
     // 1. Natural landcover, parks, urban landuse & airport runways
@@ -92,7 +153,7 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       type: 'fill',
       source: 'openmaptiles',
       'source-layer': 'water',
-      paint: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 2, '#3474b0', 7, '#5fa8de', 12, '#7ec2f0'] }
+      paint: { 'fill-color': ['interpolate', ['linear'], ['zoom'], 2, '#3474b0', 7, '#73a9c5', 12, '#95bfcc'] }
     }, 'ng-state-borders');
 
     mapInstance.addLayer({
@@ -118,6 +179,7 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       type: 'line',
       source: 'openmaptiles',
       'source-layer': 'transportation',
+      filter: ['!=', ['get', 'class'], 'ferry'],
       minzoom: 8,
       paint: {
         'line-color': '#c7c3ba',
@@ -130,12 +192,13 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       type: 'line',
       source: 'openmaptiles',
       'source-layer': 'transportation',
+      filter: ['!=', ['get', 'class'], 'ferry'],
       minzoom: 5.5,
       paint: {
         'line-color': [
           'match', ['get', 'class'],
-          'motorway', '#f5a623',
-          'trunk', '#f7b940',
+          'motorway', '#d9a964',
+          'trunk', '#e3bf82',
           'primary', '#ffd873',
           'secondary', '#fff3c4',
           'rail', '#9aa2ab',
@@ -153,8 +216,8 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       'source-layer': 'building',
       minzoom: 12.2,
       paint: {
-        'fill-extrusion-color': '#e4e2dc',
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 7],
+        'fill-extrusion-color': '#c9c7bf',
+        'fill-extrusion-height': ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], fallbackHeight], fallbackHeight],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': 0.92,
         'fill-extrusion-vertical-gradient': true
@@ -254,6 +317,10 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       },
       paint: { 'text-color': '#182028', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.8 }
     });
+    attachDetailedBuildings(mapInstance).catch(() => {});
+    import('./map-landmarks.mjs').then(({ attachMapLandmarks }) => {
+      if (!mapInstance.getLayer('gwn-landmark-models')) attachMapLandmarks(mapInstance);
+    }).catch(() => {});
   } catch {
     // Offline fallback: 3D globe & 36 states + FCT polygons remain crisp and interactive
   }

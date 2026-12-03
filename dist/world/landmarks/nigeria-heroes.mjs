@@ -721,7 +721,7 @@ async function tryAiModel(id, gx, gy, gz, w, h, d) {
   aiCache.set(id, null);
   return null;
 }
-const HERO_SPECS = [
+export const HERO_SPECS = [
 { id: 'abuja-mosque', name: 'Abuja National Mosque', lat: 9.0609, lng: 7.4898, build: buildAbujaMosque, aiH: 80 },
 { id: 'lekki-bridge', name: 'Lekki–Ikoyi Link Bridge', lat: 6.4478, lng: 3.4492, build: buildLekkiBridgePylon, aiH: 90 },
 { id: 'national-theatre', name: 'National Theatre Lagos', lat: 6.4766, lng: 3.3688, build: buildNationalTheatre, aiH: 55 },

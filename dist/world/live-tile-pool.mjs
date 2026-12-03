@@ -1,7 +1,7 @@
 // Tile residency, background MVT worker pool, and LRU eviction queue (§1 split, zero behaviour change).
 
 import { lagosTiles } from '../maps/lagos/coverage.mjs';
-import { readMapResponse } from './map-response.mjs';
+import { readMapTile } from './map-response.mjs';
 import { computeDesiredLod, evictTilesToBudget } from './tile-lod.mjs';
 import { MVT_ZOOM } from './live-tile-builder.mjs';
 
@@ -36,7 +36,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
 
   function decodeTileOffThread(url, layerNames, cacheKey) {
     if (mvtWorkers.length === 0) {
-      return fetch(url).then((response) => readMapResponse(response, url, layerNames));
+      return readMapTile(url, layerNames);
     }
     return new Promise((resolve, reject) => {
       const id = nextReqId++;
@@ -123,7 +123,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
 
   function triggerOvertureUpgrade(key, tx, ty, layers, originSnapshot) {
     if (lagosTiles.has(tx + '/' + ty) || !getPreset().enableOverture || lastFlightSpeed >= 22) return;
-    const ovUrl = new URL(`/api/overture-buildings/${MVT_ZOOM}/${tx}/${ty}.pbf`, window.location.origin).href;
+    const ovUrl = `overture:${MVT_ZOOM}/${tx}/${ty}`;
     decodeTileOffThread(ovUrl, ['building'], `ov:${MVT_ZOOM}/${tx}/${ty}`)
       .then((ovLayers) => {
         if (!ovLayers || activeOrigin !== originSnapshot || !wanted.has(key)) return;

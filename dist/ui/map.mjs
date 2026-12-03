@@ -26,6 +26,7 @@ function buildNigeriaMapStyle(statesData, worldData) {
     version: 8,
     glyphs: MAP_GLYPHS_URL,
     projection: { type: 'globe' },
+    light: { anchor: 'map', color: '#fff5df', intensity: 0.48, position: [1.4, 225, 42] },
     sky: {
       'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 0.72, 7, 0]
     },
@@ -237,9 +238,15 @@ export function createWorldMap({
     if (fly && map && mapLoaded) {
       map.flyTo({
         center: [selected.lng, selected.lat],
-        zoom: target.isState ? 8.2 : target.id ? Math.max(map.getZoom(), 12.2) : map.getZoom(),
+        zoom: target.isState ? 8.2 : target.id ? Math.max(map.getZoom(), target.overviewZoom ?? 14.2) : map.getZoom(),
+        pitch: target.isState ? 0 : target.id ? 56 : map.getPitch(),
+        bearing: target.isState ? 0 : target.id ? -24 : map.getBearing(),
         duration: 850
       });
+      if (target.isState || target.id) {
+        tilted = !target.isState;
+        if (tiltBtn) tiltBtn.textContent = tilted ? 'Flat map' : '3D Tilt';
+      }
     }
   }
 
@@ -275,7 +282,7 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
   if (placesBar) {
     placesBar.innerHTML = '';
     const featuredIds = [
-      'zuma-rock', 'ikeja-lagos', 'unilag-akoka', 'lasu-ojo', 'covenant-ota', 'olumo-rock', 'lekki-bridge', 'abuja-mosque',
+      'banana-island', 'lekki-phase-one', 'zuma-rock', 'ikeja-lagos', 'unilag-akoka', 'lasu-ojo', 'covenant-ota', 'olumo-rock', 'lekki-bridge', 'abuja-mosque',
       'abeokuta-lookout', 'port-harcourt', 'kano-city', 'ibadan-cocoa', 'obudu-plateau'
     ];
     for (const id of featuredIds) {
