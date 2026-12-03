@@ -496,6 +496,78 @@ return mesh;
 /** 8. Olumo Rock Abeokuta (7.1482N, 3.3438E) — photo-matched Dec 2026 from
  *  ref-photos/olumo.jpg: granite dome with green patches, tourist stair ramp,
  *  ticket pavilion, forecourt plaza. */
+
+/** C0. UNILAG Akoka main gate (6.5158N, 3.3892E) - photo-matched from the Wikimedia Commons front-gate photo: twin beige pylons, green sign band, barrier arms, Senate tower, Jaja Hall slab, lecture theatre. */
+
+function buildUnilagGate(mat) {
+const parts = [];
+const WALL = 0xe8dcc0;
+const TRIM = 0xf4efe4;
+const GREEN = 0x0e7c47;
+const GOLD = 0xc79b2e;
+const GLASS = 0x3d6b8a;
+const ROOF = 0x9c4f33;
+const DARK = 0x3a3f45;
+const court = new THREE.BoxGeometry(120, 1.0, 60); court.translate(0, 0.5, 30);
+parts.push(stripUvAndPaint(court, TRIM));
+const lawnL = new THREE.BoxGeometry(34, 1.1, 26); lawnL.translate(-38, 0.55, 8);
+parts.push(stripUvAndPaint(lawnL, GREEN));
+const lawnR = new THREE.BoxGeometry(34, 1.1, 26); lawnR.translate(38, 0.55, 8);
+parts.push(stripUvAndPaint(lawnR, GREEN));
+for (const px of [-9, 9]) {
+const py = new THREE.BoxGeometry(3.2, 11, 3.2); py.translate(px, 5.5, 30);
+parts.push(stripUvAndPaint(py, WALL));
+const cap = new THREE.BoxGeometry(3.8, 0.8, 3.8); cap.translate(px, 11.4, 30);
+parts.push(stripUvAndPaint(cap, TRIM));
+}
+const band = new THREE.BoxGeometry(21.5, 2.6, 3.6); band.translate(0, 9.6, 30);
+parts.push(stripUvAndPaint(band, GREEN));
+const bandTrim = new THREE.BoxGeometry(21.8, 0.5, 3.8); bandTrim.translate(0, 11.0, 30);
+parts.push(stripUvAndPaint(bandTrim, GOLD));
+for (const px of [-13.5, 13.5]) {
+const hut = new THREE.BoxGeometry(4, 3.4, 4); hut.translate(px, 1.7, 30);
+parts.push(stripUvAndPaint(hut, WALL));
+const hutRoof = new THREE.BoxGeometry(4.6, 0.5, 4.6); hutRoof.translate(px, 3.6, 30);
+parts.push(stripUvAndPaint(hutRoof, ROOF));
+const arm = new THREE.BoxGeometry(7.5, 0.25, 0.25); arm.translate(px * 0.55, 1.6, 30);
+parts.push(stripUvAndPaint(arm, DARK));
+}
+const senate = new THREE.BoxGeometry(26, 30, 14); senate.translate(0, 15, -18);
+parts.push(stripUvAndPaint(senate, WALL));
+for (let f = 0; f < 6; f++) {
+const strip = new THREE.BoxGeometry(26.4, 1.4, 14.4); strip.translate(0, 5 + f * 4.4, -18);
+parts.push(stripUvAndPaint(strip, GLASS));
+}
+const senRoof = new THREE.BoxGeometry(27, 1.2, 15); senRoof.translate(0, 30.6, -18);
+parts.push(stripUvAndPaint(senRoof, TRIM));
+const jaja = new THREE.BoxGeometry(52, 12, 10); jaja.translate(-42, 6, -24);
+parts.push(stripUvAndPaint(jaja, TRIM));
+const jajaRoof = new THREE.BoxGeometry(53, 1.0, 11); jajaRoof.translate(-42, 12.5, -24);
+parts.push(stripUvAndPaint(jajaRoof, ROOF));
+for (let w = 0; w < 10; w++) {
+const win = new THREE.BoxGeometry(1.6, 2.2, 0.4); win.translate(-64 + w * 5, 6.5, -18.8);
+parts.push(stripUvAndPaint(win, GLASS));
+}
+const drum = new THREE.CylinderGeometry(11, 12, 8, 20); drum.translate(34, 4, -16);
+parts.push(stripUvAndPaint(drum, WALL));
+const cap2 = new THREE.SphereGeometry(12, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.45);
+cap2.translate(34, 7.5, -16);
+parts.push(stripUvAndPaint(cap2, ROOF));
+const pole = new THREE.CylinderGeometry(0.2, 0.2, 14, 6); pole.translate(0, 7, 12);
+parts.push(stripUvAndPaint(pole, DARK));
+const flag = new THREE.BoxGeometry(3.4, 2.0, 0.15); flag.translate(1.9, 12.6, 12);
+parts.push(stripUvAndPaint(flag, GREEN));
+for (let t = 0; t < 8; t++) {
+const tx = -52 + t * 15;
+const trunk = new THREE.CylinderGeometry(0.5, 0.7, 7, 6); trunk.translate(tx, 3.5, 2);
+parts.push(stripUvAndPaint(trunk, DARK));
+const crown = new THREE.SphereGeometry(2.6, 8, 6); crown.scale(1, 0.75, 1); crown.translate(tx, 7.6, 2);
+parts.push(stripUvAndPaint(crown, GREEN));
+}
+const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+mesh.castShadow = true; mesh.receiveShadow = true;
+return mesh;
+}
 function buildOlumoRock(mat) {
 const parts = [];
 const ROCK = 0x8a8d90;
@@ -664,7 +736,10 @@ const HERO_SPECS = [
 { id: 'ikoyi-tower', name: 'Ikoyi Glass Sail Tower', lat: 6.4549, lng: 3.4346, build: buildIkoyiGlassTower, aiH: 95 },
 { id: 'kano-palace', name: "Kano Emir's Palace", lat: 11.9964, lng: 8.5167, build: buildKanoPalaceGate, aiH: 18 },
 { id: 'cocoa-house', name: 'Cocoa House · Ibadan', lat: 7.3775, lng: 3.9470, build: buildCocoaHouse, aiH: 105 },
-{ id: 'olumo-rock', name: 'Olumo Rock · Abeokuta', lat: 7.1482, lng: 3.3438, build: buildOlumoRock, aiH: 45 }
+{ id: 'olumo-rock', name: 'Olumo Rock · Abeokuta', lat: 7.1482, lng: 3.3438, build: buildOlumoRock, aiH: 45 },
+{ id: 'unilag-gate', name: 'UNILAG Main Gate', lat: 6.5158, lng: 3.3892, build: buildUnilagGate, aiH: 32 },
+{ id: 'lasu-gate', name: 'LASU Main Gate', lat: 6.4641, lng: 3.2033, build: buildLasuGate, aiH: 28 },
+{ id: 'covenant-gate', name: 'Covenant Canaanland Gate', lat: 6.6718, lng: 3.1580, build: buildCovenantGate, aiH: 30 }
 ];
 
 export function createNigeriaHeroLandmarks({ scene, elevation }) {
@@ -734,4 +809,121 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
       scene.remove(group);
     }
   };
+}
+
+/** C1. LASU Ojo main gate (6.4641N, 3.2033E) - blue/white arch gate, faculty slabs with blue bands, auditorium dome. */
+
+function buildLasuGate(mat) {
+const parts = [];
+const WALL = 0xf0ede4;
+const BLUE = 0x1f5fa8;
+const GOLD = 0xc79b2e;
+const GLASS = 0x3d6b8a;
+const ROOF = 0x2f4f6e;
+const DARK = 0x3a3f45;
+const GREEN = 0x2f8a4e;
+const court = new THREE.BoxGeometry(120, 1.0, 56); court.translate(0, 0.5, 28);
+parts.push(stripUvAndPaint(court, WALL));
+const pitch = new THREE.BoxGeometry(56, 1.1, 34); pitch.translate(0, 0.55, -34);
+parts.push(stripUvAndPaint(pitch, GREEN));
+for (const px of [-11, 11]) {
+const tw = new THREE.BoxGeometry(4.5, 14, 4.5); tw.translate(px, 7, 30);
+parts.push(stripUvAndPaint(tw, BLUE));
+const tc = new THREE.BoxGeometry(5.1, 0.8, 5.1); tc.translate(px, 14.4, 30);
+parts.push(stripUvAndPaint(tc, GOLD));
+}
+const span = new THREE.BoxGeometry(26.5, 3.0, 4.8); span.translate(0, 12.5, 30);
+parts.push(stripUvAndPaint(span, BLUE));
+const spanT = new THREE.BoxGeometry(26.8, 0.5, 5.0); spanT.translate(0, 14.2, 30);
+parts.push(stripUvAndPaint(spanT, GOLD));
+for (let i = 0; i < 3; i++) {
+const fx = -34 + i * 34;
+const blk = new THREE.BoxGeometry(26, 11, 12); blk.translate(fx, 5.5, -8);
+parts.push(stripUvAndPaint(blk, WALL));
+const band2 = new THREE.BoxGeometry(26.6, 1.6, 12.6); band2.translate(fx, 8.5, -8);
+parts.push(stripUvAndPaint(band2, BLUE));
+const rf = new THREE.BoxGeometry(27, 1.0, 13); rf.translate(fx, 11.5, -8);
+parts.push(stripUvAndPaint(rf, ROOF));
+for (let w = 0; w < 5; w++) {
+const win = new THREE.BoxGeometry(2.0, 1.8, 0.4); win.translate(fx - 9 + w * 4.5, 4.5, -1.8);
+parts.push(stripUvAndPaint(win, GLASS));
+}
+}
+const drum2 = new THREE.CylinderGeometry(13, 14, 9, 20); drum2.translate(0, 4.5, -32);
+parts.push(stripUvAndPaint(drum2, WALL));
+const dome2 = new THREE.SphereGeometry(13.5, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+dome2.translate(0, 9, -32);
+parts.push(stripUvAndPaint(dome2, BLUE));
+const pole2 = new THREE.CylinderGeometry(0.2, 0.2, 14, 6); pole2.translate(-20, 7, 18);
+parts.push(stripUvAndPaint(pole2, DARK));
+const flag2 = new THREE.BoxGeometry(3.4, 2.0, 0.15); flag2.translate(-18.1, 12.6, 18);
+parts.push(stripUvAndPaint(flag2, BLUE));
+for (let t = 0; t < 8; t++) {
+const tx = -52 + t * 15;
+const trunk = new THREE.CylinderGeometry(0.5, 0.7, 7, 6); trunk.translate(tx, 3.5, 44);
+parts.push(stripUvAndPaint(trunk, DARK));
+const crown = new THREE.SphereGeometry(2.6, 8, 6); crown.scale(1, 0.75, 1); crown.translate(tx, 7.6, 44);
+parts.push(stripUvAndPaint(crown, GREEN));
+}
+const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+mesh.castShadow = true; mesh.receiveShadow = true;
+return mesh;
+}
+
+/** C2. Covenant Canaanland gate (6.6718N, 3.1580E) - stone eagle pillars, glass chapel pyramid, faculty tower. */
+
+function buildCovenantGate(mat) {
+const parts = [];
+const STONE = 0xd9c9a8;
+const TRIM = 0xf2ede2;
+const GOLD = 0xc79b2e;
+const GLASS = 0x7fb2d9;
+const GREEN = 0x2f8a4e;
+const DARK = 0x3a3f45;
+const court = new THREE.BoxGeometry(130, 1.0, 60); court.translate(0, 0.5, 30);
+parts.push(stripUvAndPaint(court, TRIM));
+const lawn = new THREE.BoxGeometry(90, 1.1, 20); lawn.translate(0, 0.55, 2);
+parts.push(stripUvAndPaint(lawn, GREEN));
+for (const px of [-12, 12]) {
+const py = new THREE.BoxGeometry(4.5, 13, 4.5); py.translate(px, 6.5, 30);
+parts.push(stripUvAndPaint(py, STONE));
+const cap3 = new THREE.BoxGeometry(5.1, 0.9, 5.1); cap3.translate(px, 13.4, 30);
+parts.push(stripUvAndPaint(cap3, GOLD));
+const eagle = new THREE.SphereGeometry(1.4, 8, 6); eagle.scale(1, 1.4, 1); eagle.translate(px, 15.2, 30);
+parts.push(stripUvAndPaint(eagle, GOLD));
+}
+const span3 = new THREE.BoxGeometry(28.5, 2.6, 4.6); span3.translate(0, 11.5, 30);
+parts.push(stripUvAndPaint(span3, STONE));
+const spanT3 = new THREE.BoxGeometry(28.8, 0.5, 4.8); spanT3.translate(0, 13.0, 30);
+parts.push(stripUvAndPaint(spanT3, GOLD));
+const chap = new THREE.ConeGeometry(16, 18, 4); chap.rotateY(Math.PI / 4); chap.translate(0, 9, -22);
+parts.push(stripUvAndPaint(chap, GLASS));
+const chapBase = new THREE.BoxGeometry(24, 4, 24); chapBase.translate(0, 2, -22);
+parts.push(stripUvAndPaint(chapBase, TRIM));
+const tower = new THREE.BoxGeometry(20, 26, 12); tower.translate(-38, 13, -20);
+parts.push(stripUvAndPaint(tower, TRIM));
+for (let r = 0; r < 5; r++) {
+const rib = new THREE.BoxGeometry(1.2, 22, 0.5); rib.translate(-45 + r * 3.6, 12, -13.8);
+parts.push(stripUvAndPaint(rib, GLASS));
+}
+const towerRoof = new THREE.BoxGeometry(21, 1.2, 13); towerRoof.translate(-38, 26.6, -20);
+parts.push(stripUvAndPaint(towerRoof, STONE));
+const hostel = new THREE.BoxGeometry(34, 13, 10); hostel.translate(36, 6.5, -20);
+parts.push(stripUvAndPaint(hostel, STONE));
+const hostelRoof = new THREE.BoxGeometry(35, 1.0, 11); hostelRoof.translate(36, 13.5, -20);
+parts.push(stripUvAndPaint(hostelRoof, GOLD));
+for (let w = 0; w < 7; w++) {
+const win = new THREE.BoxGeometry(1.8, 2.0, 0.4); win.translate(24 + w * 4, 6.5, -14.8);
+parts.push(stripUvAndPaint(win, GLASS));
+}
+for (let t = 0; t < 8; t++) {
+const tx = -56 + t * 16;
+const trunk = new THREE.CylinderGeometry(0.5, 0.7, 7, 6); trunk.translate(tx, 3.5, 48);
+parts.push(stripUvAndPaint(trunk, DARK));
+const crown = new THREE.SphereGeometry(2.6, 8, 6); crown.scale(1, 0.75, 1); crown.translate(tx, 7.6, 48);
+parts.push(stripUvAndPaint(crown, GREEN));
+}
+const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+mesh.castShadow = true; mesh.receiveShadow = true;
+return mesh;
 }

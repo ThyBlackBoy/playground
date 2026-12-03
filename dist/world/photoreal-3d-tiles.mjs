@@ -1,4 +1,4 @@
-// Optional Google Photorealistic 3D Tiles Streamer (Zero-Overhead Until Enabled).
+// Optional 3D Cities Streamer: free Cesium ion token (OSM Buildings), legacy Google key supported.
 //
 // Lets the player optionally enter their own Google Maps Platform API key in the in-game Phone
 // to stream real aerial-scanned 3D photogrammetry cities (Lagos, Abuja, Port Harcourt, etc.)
@@ -7,9 +7,12 @@
 
 import * as THREE from 'three';
 
-const STORAGE_KEY_API = 'gwn_google_3dtiles_key';
+const STORAGE_KEY_API = 'gwn_cities3d_key';
+const STORAGE_KEY_LEGACY_GOOGLE = 'gwn_google_3dtiles_key';
+const CESIUM_OSM_BUILDINGS_ASSET = 96188;
 const STORAGE_KEY_ON = 'gwn_google_3dtiles_on';
-const TILES_CDN = 'https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.7/+esm';
+const TILES_CDN = 'https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.13/+esm';
+const TILES_PLUGINS_CDN = 'https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.13/src/three/plugins/+esm';
 
 const WGS84_A = 6378137.0;
 const WGS84_F = 1 / 298.257223563;
@@ -39,14 +42,21 @@ function makeEcefToLocalMatrix(latDeg, lngDeg, altM = 0) {
 
 export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToast } = {}) {
   const group = new THREE.Group();
-  group.name = 'GooglePhotoreal3DTiles';
+  group.name = 'Cities3DTiles';
   group.visible = false;
   scene.add(group);
 
   let apiKey = '';
+  // One-time migration: keep any previously saved Google key working as GOOGLE:<key>.
   let enabled = false;
   try {
     apiKey = localStorage.getItem(STORAGE_KEY_API) || '';
+    if (!apiKey) {
+      try {
+        const legacy = localStorage.getItem(STORAGE_KEY_LEGACY_GOOGLE) || '';
+        if (legacy) { apiKey = 'GOOGLE:' + legacy; localStorage.setItem(STORAGE_KEY_API, apiKey); }
+      } catch (e) {}
+    }
     enabled = localStorage.getItem(STORAGE_KEY_ON) === '1' && Boolean(apiKey);
   } catch {}
 
@@ -72,12 +82,21 @@ export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToa
   async function initRenderer() {
     if (tilesRenderer || loadingModule || !apiKey) return;
     loadingModule = true;
-    status = 'Loading Google 3D Tiles...';
+    status = 'Loading 3D Cities (Cesium ion)...';
     try {
       const mod = await import(/* @vite-ignore */ TILES_CDN);
       const { TilesRenderer } = mod;
-      const rootUrl = `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(apiKey)}`;
-      const tr = new TilesRenderer(rootUrl);
+      let tr = null;
+      if (apiKey.startsWith('GOOGLE:')) {
+        const gkey = apiKey.slice('GOOGLE:'.length);
+        const rootUrl = `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(gkey)}`;
+        tr = new TilesRenderer(rootUrl);
+      } else {
+        const plug = await import(/* @vite-ignore */ TILES_PLUGINS_CDN);
+        const { CesiumIonAuthPlugin } = plug;
+        tr = new TilesRenderer();
+        tr.registerPlugin(new CesiumIonAuthPlugin({ apiToken: apiKey, assetId: CESIUM_OSM_BUILDINGS_ASSET, autoRefreshToken: true }));
+      }
       tr.setCamera(camera);
       tr.setResolutionFromRenderer(camera, renderer);
       // Higher near-camera photogrammetry detail (§5: errorTarget 6, maxDepth 20)
@@ -89,11 +108,11 @@ export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToa
       tr.addEventListener?.('dispose-model', () => { loadedModelCount = Math.max(0, loadedModelCount - 1); });
       group.add(tr.group);
       tilesRenderer = tr;
-      status = 'Google Photoreal 3D Active';
-      onToast?.('🌍 Google Photorealistic 3D Tiles connected!');
+      status = '3D Cities Active (Cesium ion OSM Buildings)';
+      onToast?.('3D Cities connected - free Cesium ion stream!');
     } catch (err) {
-      status = 'Failed — check API key';
-      onToast?.('Google 3D Tiles failed to load (check API key / billing)');
+      status = 'Failed - check token';
+      onToast?.('3D Cities failed to load (check Cesium ion token)');
       enabled = false;
     } finally {
       loadingModule = false;
@@ -102,14 +121,15 @@ export function createPhotoreal3DTiles({ scene, camera, renderer, terrain, onToa
 
   function setConfig({ key, active }) {
     if (typeof key === 'string') {
-      apiKey = key.trim();
+      const t = key.trim();
+      apiKey = (/^AIza/.test(t) && !t.startsWith('GOOGLE:')) ? ('GOOGLE:' + t) : t;
       try { localStorage.setItem(STORAGE_KEY_API, apiKey); } catch {}
     }
     const want = Boolean(active && apiKey);
     enabled = want;
     try { localStorage.setItem(STORAGE_KEY_ON, enabled ? '1' : '0'); } catch {}
     teardown();
-    status = enabled ? 'Connecting...' : 'Off (PBR OpenFreeMap Active)';
+    status = enabled ? 'Connecting (Cesium ion)...' : 'Off (PBR OpenFreeMap Active)';
     if (enabled && terrain?.realMode) initRenderer();
   }
 

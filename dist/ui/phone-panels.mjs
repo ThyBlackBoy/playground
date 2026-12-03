@@ -131,7 +131,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
       const pBtn = document.createElement('button');
       pBtn.type = 'button';
       pBtn.className = `np-item${photoreal3D.enabled ? ' active' : ''}`;
-      pBtn.innerHTML = `<span>🌍 Photoreal 3D Cities<span class="np-sub">${photoreal3D.status}</span></span><span>${photoreal3D.enabled ? 'ON' : 'Setup'}</span>`;
+      pBtn.innerHTML = `<span>🌍 3D Cities (Free Cesium)<span class="np-sub">${photoreal3D.status}</span></span><span>${photoreal3D.enabled ? 'ON' : 'Setup'}</span>`;
       pBtn.addEventListener('click', () => {
         if (photoreal3D.enabled) {
           photoreal3D.setConfig({ active: false });
@@ -139,7 +139,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
           renderBody();
           return;
         }
-        const key = window.prompt('Enter your Google Maps Platform API key (free $200/mo tier) to stream Photorealistic 3D Cities:', photoreal3D.apiKey || '');
+        const key = window.prompt('Enter your free Cesium ion token to stream 3D Cities worldwide (no credit card; old Google keys still work):', photoreal3D.apiKey || '');
         if (key && key.trim()) {
           photoreal3D.setConfig({ key: key.trim(), active: true });
           renderBody();
