@@ -387,6 +387,29 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     tileGroup.add(m);
   }
 
+  // 4B. POI sign boards: real OSM names (Shoprite, GTBank, Eko Hotel) as gold plaques
+  const poiLayer = layers.poi;
+  if (poiLayer && poiLayer.features.length > 0 && lod === 0) {
+    const ext = poiLayer.extent || 4096;
+    let poiCount = 0;
+    for (const f of poiLayer.features) {
+      if (poiCount >= 8) break;
+      const nm = f.props.name || f.props['name:en'];
+      if (!nm || nm.length > 26) continue;
+      const kind = String(f.props.class || f.props.subclass || '');
+      if (!/shop|bank|hotel|mall|restaurant|station|market/i.test(kind + ' ' + nm) && poiCount >= 4) continue;
+      const gx = f.paths && f.paths[0] ? f.paths[0][0] : (f.x ?? null);
+      const gy = f.paths && f.paths[0] ? f.paths[0][1] : (f.y ?? null);
+      if (gx == null || gy == null) continue;
+      const pt = tileCoordToLocal(gx, gy, ext, bounds, origin);
+      const py = elevation.height(pt.x, pt.z);
+      const plaque = new THREE.BoxGeometry(Math.min(10, 3 + nm.length * 0.42), 1.1, 0.4);
+      plaque.translate(pt.x, py + 6.5, pt.z);
+      paintGeo(plaque, 0xf2b705);
+      roofGeos.push(plaque);
+      poiCount++;
+    }
+  }
   // 5. Park/Landcover-Weighted Wind-Animated Nigerian Trees (skipped at LOD2)
   appendTileVegetation({
     tx, ty, layers, bounds, origin, elevation, biome, lagosDist,

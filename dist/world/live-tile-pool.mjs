@@ -145,7 +145,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
     loadedTiles.set(key, { loading: true, tx, ty, lod, lastUsed: performance.now() });
 
     const tileKey = tx + '/' + ty;
-    const names = ['building', 'transportation', 'water', 'landcover', 'park'];
+    const names = ['building', 'transportation', 'water', 'landcover', 'park', 'poi'];
     try {
       let layers;
       if (lagosTiles.has(tileKey)) {
