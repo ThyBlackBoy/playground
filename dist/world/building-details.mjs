@@ -47,11 +47,14 @@ export function appendBuildingRoofDetails({
   seedIdx,
   isLod0,
   isNorthSahel,
+  forceGable,
+  forceFlat,
   wallGeos,
   roofGeos
 }) {
-  // 1. Pitched / hipped corrugated roofs on residential buildings (except flat-roof Sahelian north)
-  if (!isNorthSahel && h <= 11.2 && w >= 4.2 && d >= 4.2 && w <= 34 && d <= 34 && (seedIdx % 3 !== 0)) {
+''  // 1. Pitched / hipped corrugated roofs (OSM class forces gable for houses/churches, flat for trade/civic)
+  if (forceFlat && !forceGable) { /* flat commercial slab: fall through to rooftop details */ }
+  else if ((!isNorthSahel || forceGable) && h <= (forceGable ? 16 : 11.2) && w >= 4.2 && d >= 4.2 && w <= 34 && d <= 34 && (forceGable || seedIdx % 3 !== 0)) {
     const pitchH = Math.min(3.4, Math.max(1.3, Math.min(w, d) * 0.24));
     const hip = new THREE.ConeGeometry(0.72, pitchH, 4, 1);
     hip.rotateY(Math.PI * 0.25);

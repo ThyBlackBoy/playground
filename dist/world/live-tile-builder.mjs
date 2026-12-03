@@ -143,7 +143,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         if (w < limits.minFootprintM || d < limits.minFootprintM || w > 160 || d > 160) continue;
         const cx = (minX + maxX) * 0.5;
         const cz = (minZ + maxZ) * 0.5;
-        candidates.push({ cx, cz, w, d, pts, hRaw, area: w * d, dist: Math.hypot(cx, cz) });
+        candidates.push({ cx, cz, w, d, pts, hRaw, cls: (f.props.class || ''), area: w * d, dist: Math.hypot(cx, cz) });
       }
     }
     if (lod === 2) candidates.sort((a, b) => (b.hRaw * 20 + b.area) - (a.hRaw * 20 + a.area));
@@ -171,9 +171,22 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         ? heightRange[0] + Math.pow(hHash, 1.35) * (heightRange[1] - heightRange[0]) * 0.45 * heightRange[2]
         : 4.5 + ((i * 7) % 5) * 1.4;
       const h = Math.max(3.8, Math.min(85, c.hRaw > 1 ? c.hRaw : fallbackH));
-      const isGlass = h >= glassThreshold;
-      const wallHex = isGlass ? 0xffffff : applyWallFinishTint(wallPal[i % wallPal.length], fHash);
-      const roofHex = pickWeightedRoof(rHash);
+      const cls = c.cls || '';
+      // OSM class-driven identity (from Google Maps / field photos of Nigerian blocks):
+      // church/mosque/cathedral get pale walls + rust gable; school/hospital get long blocks;
+      // commercial/retail/office/hotel get glass sooner; industrial gets metal shed roof.
+      const isSacred = /church|mosque|cathedral|chapel/i.test(cls);
+      const isCivic = /school|hospital|civic|stadium|grandstand|train_station/i.test(cls);
+      const isTrade = /commercial|retail|office|hotel|supermarket/i.test(cls);
+      const isShed = /industrial|parking|shed/i.test(cls);
+      const glassAt = isTrade ? Math.min(glassThreshold, 14) : isCivic ? Math.min(glassThreshold, 18) : glassThreshold;
+      const isGlass = h >= glassAt && !isSacred && !isShed;
+      let wallHex = isGlass ? 0xffffff : applyWallFinishTint(wallPal[i % wallPal.length], fHash);
+      if (isSacred) wallHex = 0xf2ede2;
+      else if (isShed) wallHex = 0x9aa1a8;
+      let roofHex = pickWeightedRoof(rHash);
+      if (isSacred) roofHex = 0x8f3b2c;
+      else if (isShed) roofHex = 0x6b7280;
       const variantIdx = pickBuildingFacadeVariant(tx, ty, i, h, glassThreshold);
 
       // Probability/coverage mask (§5): when Photoreal 3D Tiles cover this area, keep procedural
@@ -183,7 +196,9 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
         const pitched = appendBuildingRoofDetails({
           cx: c.cx, cz: c.cz, w: c.w, d: c.d, gy, h, roofHex, wallHex,
-          seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos
+          seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos,
+          forceGable: isSacred || /house|bungalow|detached|residential/i.test(cls),
+          forceFlat: isTrade || isCivic
         });
         if (poly) {
           encodeFacadeVariantUV(poly.wallGeo, variantIdx);
