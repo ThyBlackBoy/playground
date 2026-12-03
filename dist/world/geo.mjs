@@ -78,7 +78,7 @@ export const NIGERIA_STATES = Object.freeze([
   { id: 'state-cross-river', iso: 'NG-CR', name: 'Cross River', capital: 'Calabar', zone: 'South-South', lat: 5.8702, lng: 8.5988 },
   { id: 'state-delta', iso: 'NG-DE', name: 'Delta', capital: 'Asaba', zone: 'South-South', lat: 5.7040, lng: 6.1300 },
   { id: 'state-ebonyi', iso: 'NG-EB', name: 'Ebonyi', capital: 'Abakaliki', zone: 'South-East', lat: 6.2649, lng: 8.0137 },
-  { id: 'state-edo', iso: 'NG-ED', name: 'Edo', capital: 'Benin City', zone: 'South-South', lat: 6.5244, lng: 5.8987 },
+  { id: 'state-edo', iso: 'NG-ED', name: 'Edo', capital: 'Benin City', zone: 'South-South', lat: 6.33815, lng: 5.62575 },
   { id: 'state-ekiti', iso: 'NG-EK', name: 'Ekiti', capital: 'Ado-Ekiti', zone: 'South-West', lat: 7.6211, lng: 5.2214 },
   { id: 'state-enugu', iso: 'NG-EN', name: 'Enugu', capital: 'Enugu', zone: 'South-East', lat: 6.4584, lng: 7.5464 },
   { id: 'state-fct', iso: 'NG-FC', name: 'FCT Abuja', capital: 'Abuja', zone: 'North-Central', lat: 9.0609, lng: 7.4898 },
