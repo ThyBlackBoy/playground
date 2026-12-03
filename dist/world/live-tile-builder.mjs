@@ -125,7 +125,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     const ext = bLayer.extent || 4096;
     const candidates = [];
     for (const f of bLayer.features) {
-      const hRaw = Number(f.props.render_height || f.props.height || 0);
+      const hRaw = Number(f.props.render_height || f.props.height || (f.props.levels ? f.props.levels * 3.1 : 0) || (f.props['building:levels'] ? f.props['building:levels'] * 3.1 : 0));
       for (const ring of f.paths) {
         if (ring.length < 6) continue;
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
