@@ -307,6 +307,25 @@ function buildIkoyiGlassTower(mat) {
   return mesh;
 }
 
+// AI-model drop-in slot: place {id}.glb in dist/assets/models/kits/ai/ and it
+// auto-loads at its GPS (scaled to footprint) INSTEAD of the procedural build.
+// Generate from Google Maps / field photos with any image-to-3D tool, export .glb.
+export const AI_MODEL_DIR = 'ai';
+const aiCache = new Map();
+async function tryAiModel(id, gx, gy, gz, w, h, d) {
+  if (aiCache.has(id)) return aiCache.get(id);
+  try {
+    const m = await import('../glb-assets.mjs');
+    const model = await m.loadKitModel(AI_MODEL_DIR + '/' + id + '.glb', { targetHeight: h, castShadow: true });
+    if (model) {
+      model.position.set(gx, gy, gz);
+      aiCache.set(id, model);
+      return model;
+    }
+  } catch {}
+  aiCache.set(id, null);
+  return null;
+}
 const HERO_SPECS = [
   { id: 'abuja-mosque', name: 'Abuja National Mosque', lat: 9.0609, lng: 7.4898, build: buildAbujaMosque },
   { id: 'lekki-bridge', name: 'Lekki–Ikoyi Link Bridge', lat: 6.4478, lng: 3.4492, build: buildLekkiBridgePylon },
@@ -340,7 +359,7 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
     activeMeshes = [];
   }
 
-  function syncForOrigin(origin) {
+  async function syncForOrigin(origin) {
     clear();
     if (!origin) {
       group.visible = false;
@@ -352,6 +371,8 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
       if (dist > HERO_LOAD_RADIUS_M) continue;
       const { x, z } = latLngToLocal(spec.lat, spec.lng, origin);
       const y = elevation.height(x, z);
+      const ai = await tryAiModel(spec.id, x, y, z, 0, spec.aiH || 30, 0);
+      if (ai) { group.add(ai); activeMeshes.push(ai); continue; }
       const mesh = spec.build(heroMat);
       mesh.position.set(x, y, z);
       group.add(mesh);
