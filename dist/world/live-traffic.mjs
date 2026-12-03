@@ -231,14 +231,16 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
       if (trafficLaneOverlapsBuilding(spawnPoint.x, spawnPoint.y, spawnPoint.z, 1.35)) continue;
       if (cars.some((car) => Math.hypot(car.root.position.x - spawnPoint.x, car.root.position.z - spawnPoint.z) < 12)) continue;
       const isBus = idx % 3 === 0;
+      const isKeke = !isBus && idx % 4 === 1;
       const car = {
         index: idx,
         root: { visible: true, position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } },
         turnSeed: (i * 0.713) % 1,
         hornCooldown: 0.2,
         speed: 0,
-        cruise: isBus ? 8.5 + (idx % 4) * 1.2 : 10.5 + (idx % 5) * 1.0,
+        cruise: isBus ? 8.5 + (idx % 4) * 1.2 : isKeke ? 7.0 + (idx % 3) * 0.8 : 10.5 + (idx % 5) * 1.0,
         isDanfo: isBus,
+        isKeke,
         collisionHalfW: isBus ? 1.02 : 0.88,
         collisionHalfL: isBus ? 2.45 : 2.15,
         scaleX: isBus ? 1.08 : 0.92,

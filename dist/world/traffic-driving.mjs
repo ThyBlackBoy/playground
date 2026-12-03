@@ -87,6 +87,14 @@ export function stepTrafficCar(car, dt, wetness, horn) {
       return;
     }
   }
+  // Keke weave: nimble trikes drift side-to-side through gaps
+  let weaveX = 0, weaveZ = 0;
+  if (car.isKeke) {
+    car.weavePhase = (car.weavePhase || 0) + dt * 1.7;
+    const weave = Math.sin(car.weavePhase) * 0.9;
+    weaveX = Math.cos(yaw) * weave * 0.4;
+    weaveZ = -Math.sin(yaw) * weave * 0.4;
+  }
   car.distance += Math.min(car.speed * dt, Math.max(0, free));
   while (car.distance >= car.edge.len && car.next) {
     car.previous = car.edge;
@@ -98,9 +106,9 @@ export function stepTrafficCar(car, dt, wetness, horn) {
   car.distance = Math.min(car.distance, car.edge.len);
 
   sampleTrafficLane(car.edge, car.distance, car.previous, car.next, lanePoint);
-  pos.x = lanePoint.x;
+  pos.x = lanePoint.x + weaveX;
   pos.y = lanePoint.y;
-  pos.z = lanePoint.z;
+  pos.z = lanePoint.z + weaveZ;
   const turnDelta = Math.atan2(Math.sin(car.edge.yaw - yaw), Math.cos(car.edge.yaw - yaw));
   car.root.rotation.y += turnDelta * (1 - Math.exp(-8 * dt));
 }
