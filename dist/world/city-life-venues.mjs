@@ -173,7 +173,11 @@ export const PH_LIFE_VENUES = Object.freeze([
   { id: 'abonnema-wharf', city: 'ph', name: 'Abonnema Wharf', district: 'Waterside', category: 'Waterfront', lat: 4.7695, lng: 6.9958, style: 'jetty', reply: 'River canoes & cool Delta breeze along Abonnema Wharf!' },
   { id: 'bonny-jetty', city: 'ph', name: 'Bonny Jetty & Nembe Waterside', district: 'Waterside', category: 'Waterfront', lat: 4.7568, lng: 7.0226, style: 'jetty', reply: 'Speedboats boarding for Bonny Island at Nembe Waterside Jetty!' },
   { id: 'ph-refinery', city: 'ph', name: 'Port Harcourt Refinery', district: 'Alesa-Eleme', category: 'Work', lat: 4.7732, lng: 7.0998, style: 'tower', reply: 'Industrial energy hub of Rivers State at Alesa-Eleme!' },
-  { id: 'ph-airport', city: 'ph', name: 'Port Harcourt Int\'l Airport', district: 'Omagwa Transit Hub', category: 'Transit', lat: 5.0155, lng: 6.9496, style: 'airport', reply: 'Garden City runway ready! Open Phone (N) to fly back to Lagos MMA.' }
+  { id: 'ph-airport', city: 'ph', name: 'Port Harcourt Int\'l Airport', district: 'Omagwa Transit Hub', category: 'Transit', lat: 5.0155, lng: 6.9496, style: 'airport', reply: 'Garden City runway ready! Open Phone (N) to fly back to Lagos MMA.' },
+  { id: 'rivers-bonny', city: 'rivers', name: 'Bonny Island NLNG Terminal', district: 'Bonny Rivers State', category: 'Waterfront', lat: 4.4391, lng: 7.1717, style: 'jetty', reply: 'Gas terminals and Atlantic surf at Bonny Island, Rivers!' },
+  { id: 'rivers-opobo', city: 'rivers', name: 'Opobo Waterfront King Jaja', district: 'Opobo Rivers State', category: 'Market', lat: 4.5142, lng: 7.5411, style: 'market', reply: 'Historic trading port of King Jaja of Opobo!' },
+  { id: 'rivers-degema', city: 'rivers', name: 'Degema Sombreiro River', district: 'Degema Rivers State', category: 'Waterfront', lat: 4.7567, lng: 6.7711, style: 'stilt', reply: 'Creek stilt villages along the Sombreiro, Degema!' },
+  { id: 'rivers-omoku', city: 'rivers', name: 'Omoku Egbema Oil Hub', district: 'Omoku Rivers State', category: 'Business', lat: 5.3422, lng: 6.6583, style: 'tower', reply: 'Oil-city commerce at Omoku, Rivers State!' },
 ]);
 
 export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES, ...STATE_HOTSPOT_VENUES]);
