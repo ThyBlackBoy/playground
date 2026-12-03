@@ -193,12 +193,13 @@ export function createEnvironmentPhysics({ scene, terrain, loco, vehicles, getAc
     // 3. Water Wading & Rain-Puddle Splash Rings under player feet
     const inWater = Boolean(loco.state?.inWater);
     const inRain = Math.max(timeState?.seasonWeights?.rainy || 0, localRain) > 0.35;
-    if ((inWater || (inRain && pSpd > 2.2)) && loco.state?.grounded) {
+    if ((inWater || inRain) && loco.state?.grounded) {
       rippleTimer += safeDt;
       if (rippleTimer >= (pSpd > 0.5 ? 0.16 : 0.55)) {
         rippleTimer = 0;
         spawnRipple(pPos.x, pPos.y, pPos.z);
         if (inWater && pSpd > 0.8) playImpactTone(340, 0.09, 0.04, 'sine');
+        else if (inRain && pSpd > 1.2) playImpactTone(520, 0.06, 0.025, 'sine');
       }
     }
 
