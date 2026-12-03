@@ -9,6 +9,7 @@ import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 
 const LAMP_COUNT = 28;
 const HEADLIGHT_COUNT = 12;
+const NEON_COUNT = 16;
 
 export function createNightLights({ scene, terrain }) {
   const group = new THREE.Group();
@@ -30,6 +31,12 @@ export function createNightLights({ scene, terrain }) {
   const headBeams = new THREE.InstancedMesh(beamGeo, coneMat, HEADLIGHT_COUNT);
   headBeams.frustumCulled = false;
   group.add(headBeams);
+  // Neon venue signs: gold/cyan/magenta glow strips on hero zones at night (0 new materials)
+  const neonGeo = new THREE.BoxGeometry(6.0, 0.5, 0.3);
+  const neonMat = getCachedToonMaterial('propSign', { color: 0x22d3ee });
+  const neonStrips = new THREE.InstancedMesh(neonGeo, neonMat, NEON_COUNT);
+  neonStrips.frustumCulled = false;
+  group.add(neonStrips);
 
   const _dummy = new THREE.Object3D();
   let lastCenterX = 1e9;
@@ -112,6 +119,18 @@ export function createNightLights({ scene, terrain }) {
         }
       }
     }
+    // Neon strips ring the player block at sign height
+    for (let n = 0; n < NEON_COUNT; n++) {
+      const a = (n / NEON_COUNT) * Math.PI * 2;
+      const nx = focusPos.x + Math.cos(a) * (18 + (n % 3) * 9);
+      const nz = focusPos.z + Math.sin(a) * (18 + (n % 3) * 9);
+      _dummy.position.set(nx, terrain.height(nx, nz) + 7.5 + (n % 4), nz);
+      _dummy.rotation.set(0, -a, 0);
+      _dummy.scale.setScalar(nightFactor);
+      _dummy.updateMatrix();
+      neonStrips.setMatrixAt(n, _dummy.matrix);
+    }
+    neonStrips.instanceMatrix.needsUpdate = true;
     while (bIdx < HEADLIGHT_COUNT) {
       _dummy.position.set(0, -500, 0);
       _dummy.scale.setScalar(0.001);
@@ -129,6 +148,7 @@ export function createNightLights({ scene, terrain }) {
       scene.remove(group);
       orbGeo.dispose();
       beamGeo.dispose();
+      neonGeo.dispose();
     }
   };
 }
