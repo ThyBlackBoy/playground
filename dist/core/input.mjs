@@ -7,7 +7,7 @@ const MOVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight', 'Space', 'KeyV', 'KeyE', 'KeyT', 'KeyM', 'KeyQ',
-  'KeyF', 'KeyC', 'ControlLeft', 'ControlRight', 'KeyG', 'KeyH', 'BracketLeft', 'BracketRight', 'KeyP'
+  'KeyF', 'KeyC', 'ControlLeft', 'ControlRight', 'KeyG', 'KeyH', 'BracketLeft', 'BracketRight', 'KeyP', 'KeyJ', 'KeyN'
 ]);
 
 export function createInput({ target = window, canvas = null } = {}) {
@@ -21,6 +21,7 @@ export function createInput({ target = window, canvas = null } = {}) {
     toggleViewPending: false,
     interactPending: false,
     teleportPending: false,
+    heroHopPending: false,
     mapTogglePending: false,
     wingsuitTogglePending: false,
     chuteTogglePending: false,
@@ -77,6 +78,7 @@ export function createInput({ target = window, canvas = null } = {}) {
       if (e.code === 'KeyV') state.toggleViewPending = true;
       if (e.code === 'KeyE') state.interactPending = true;
       if (e.code === 'KeyT') state.teleportPending = true;
+      if (e.code === 'KeyJ') state.heroHopPending = true;
       if (e.code === 'KeyM' || e.code === 'Escape') state.mapTogglePending = e.code === 'KeyM' ? true : state.mapTogglePending;
       if (e.code === 'KeyQ' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         state.wingsuitTogglePending = true;
@@ -204,6 +206,11 @@ export function createInput({ target = window, canvas = null } = {}) {
     consumeTeleport() {
       const v = state.teleportPending;
       state.teleportPending = false;
+ return v;
+ },
+ consumeHeroHop() {
+ const v = state.heroHopPending;
+ state.heroHopPending = false;
       return v;
     },
     clear() {

@@ -408,6 +408,15 @@ const worldMap = createWorldMap({
 
 viewBadgeBtn?.addEventListener('click', () => worldMap.toggle());
 
+const HERO_SKY_STOPS = [
+  { label: 'Oshodi Interchange', lat: 6.5538, lng: 3.3421, dropAlt: 300 },
+  { label: 'Ikeja GRA Allen Avenue', lat: 6.6018, lng: 3.3515, dropAlt: 300 },
+  { label: 'Third Mainland Bridge', lat: 6.4848, lng: 3.3962, dropAlt: 340 },
+  { label: 'Lekki-Ikoyi Link Bridge', lat: 6.4472, lng: 3.4576, dropAlt: 300 },
+  { label: 'Balogun Market', lat: 6.4549, lng: 3.3886, dropAlt: 280 },
+  { label: 'Elegushi Beach', lat: 6.4228, lng: 3.4905, dropAlt: 280 },
+];
+let heroStopIdx = 0;
 const TELEPORT_STOPS = [
   { label: 'Zuma Village (Suleja)', pos: zuma.villageSpawn, pitch: -0.14 },
   { label: 'Zuma Rock Shoulder Overlook', pos: zuma.shoulderSpawn, pitch: 0.08 },
@@ -480,7 +489,13 @@ function stepSimulation(dt) {
       hud.showToast(camRig.state.mode === 'FP' ? 'Cockpit / Helmet First-Person View (V)' : 'Third-Person Chase View (V)');
     }
   }
-  if (input.consumeTeleport()) {
+  if (input.consumeHeroHop()) {
+ heroStopIdx = (heroStopIdx + 1) % HERO_SKY_STOPS.length;
+ const hs = HERO_SKY_STOPS[heroStopIdx];
+ triggerRealNigeriaSkyDrop({ lat: hs.lat, lng: hs.lng, dropAlt: hs.dropAlt, name: hs.label });
+ hud.showToast('Sky-drop over ' + hs.label + ' - J for next hero zone!');
+}
+if (input.consumeTeleport()) {
     if (terrain.realMode) returnToZumaSandbox();
     if (activeVehicle) exitVehicle();
     if (aerial.state.active) {
