@@ -1,7 +1,7 @@
 // Dynamic Night City Lights, Glowing Streetlamps & Vehicle Headlights (Feature #2).
 //
 // Zero new materials (reuses cached `propLamp` & `danfoYellow` toon-rim materials),
-// 2 InstancedMesh draw calls total, and completely hidden (0 draws) during daytime
+// batched with instancing and completely hidden (0 draws) during daytime
 // so canonical golden-hour verification views stay 100% unchanged.
 
 import * as THREE from 'three';
@@ -9,7 +9,6 @@ import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 
 const LAMP_COUNT = 28;
 const HEADLIGHT_COUNT = 12;
-const NEON_COUNT = 16;
 
 export function createNightLights({ scene, terrain }) {
   const group = new THREE.Group();
@@ -17,7 +16,7 @@ export function createNightLights({ scene, terrain }) {
   group.visible = false;
   scene.add(group);
 
-  // Reuse existing cached material keys so materialCount stays <= 28
+  // Reuse existing cached materials for the street fixtures.
   const lampMat = getCachedToonMaterial('danfoYellow', { color: PALETTE.goldAccent });
   const coneMat = getCachedToonMaterial('propLamp', { color: PALETTE.goldAccent });
 
@@ -26,39 +25,67 @@ export function createNightLights({ scene, terrain }) {
   lampOrbs.frustumCulled = false;
   group.add(lampOrbs);
 
+  const poleGeo = new THREE.CylinderGeometry(0.07, 0.13, 6.4, 5);
+  poleGeo.translate(0, -3.2, 0);
+  const poles = new THREE.InstancedMesh(poleGeo, coneMat, LAMP_COUNT);
+  poles.frustumCulled = false;
+  group.add(poles);
+
   const beamGeo = new THREE.ConeGeometry(1.6, 5.5, 8, 1, true);
   beamGeo.rotateX(Math.PI * 0.5);
   const headBeams = new THREE.InstancedMesh(beamGeo, coneMat, HEADLIGHT_COUNT);
   headBeams.frustumCulled = false;
   group.add(headBeams);
-  // Neon venue signs: gold/cyan/magenta glow strips on hero zones at night (0 new materials)
-  const neonGeo = new THREE.BoxGeometry(6.0, 0.5, 0.3);
-  const neonMat = getCachedToonMaterial('propSign', { color: 0x22d3ee });
-  const neonStrips = new THREE.InstancedMesh(neonGeo, neonMat, NEON_COUNT);
-  neonStrips.frustumCulled = false;
-  group.add(neonStrips);
-
   const _dummy = new THREE.Object3D();
   let lastCenterX = 1e9;
   let lastCenterZ = 1e9;
   let lastScale = -1;
+  let lastRoadRevision = -1;
 
-  function placeStreetLamps(cx, cz, scale) {
-    const gridStep = 26;
-    const baseX = Math.round(cx / gridStep) * gridStep;
-    const baseZ = Math.round(cz / gridStep) * gridStep;
+  function placeStreetLamps(cx, cz, scale, liveTiles) {
     let idx = 0;
-    for (let gx = -2; gx <= 2 && idx < LAMP_COUNT; gx++) {
-      for (let gz = -2; gz <= 2 && idx < LAMP_COUNT; gz++) {
-        if (gx === 0 && gz === 0) continue;
-        const wx = baseX + gx * gridStep;
-        const wz = baseZ + gz * gridStep;
-        const wy = terrain.height(wx, wz) + 6.4;
-        _dummy.position.set(wx, wy, wz);
+    if (terrain.realMode) {
+      const nearby = liveTiles.getAllRoadSpots()
+        .filter((spot) => spot.rw >= 5 && Math.hypot(spot.x - cx, spot.z - cz) < 220)
+        .sort((a, b) => (a.x - cx) ** 2 + (a.z - cz) ** 2 - (b.x - cx) ** 2 - (b.z - cz) ** 2);
+      const occupied = new Set();
+      for (const spot of nearby) {
+        const key = `${Math.floor(spot.x / 26)},${Math.floor(spot.z / 26)}`;
+        if (occupied.has(key)) continue;
+        occupied.add(key);
+        const shoulder = spot.rw * 0.5 + 0.8;
+        _dummy.position.set(
+          spot.x + Math.cos(spot.yaw) * shoulder, spot.y + 6.4,
+          spot.z - Math.sin(spot.yaw) * shoulder
+        );
         _dummy.rotation.set(0, 0, 0);
         _dummy.scale.setScalar(scale);
         _dummy.updateMatrix();
-        lampOrbs.setMatrixAt(idx++, _dummy.matrix);
+        lampOrbs.setMatrixAt(idx, _dummy.matrix);
+        _dummy.scale.setScalar(1);
+        _dummy.updateMatrix();
+        poles.setMatrixAt(idx++, _dummy.matrix);
+        if (idx === LAMP_COUNT) break;
+      }
+      poles.count = idx;
+      poles.instanceMatrix.needsUpdate = true;
+    } else {
+      poles.count = 0;
+      const gridStep = 26;
+      const baseX = Math.round(cx / gridStep) * gridStep;
+      const baseZ = Math.round(cz / gridStep) * gridStep;
+      for (let gx = -2; gx <= 2 && idx < LAMP_COUNT; gx++) {
+        for (let gz = -2; gz <= 2 && idx < LAMP_COUNT; gz++) {
+          if (gx === 0 && gz === 0) continue;
+          const wx = baseX + gx * gridStep;
+          const wz = baseZ + gz * gridStep;
+          const wy = terrain.height(wx, wz) + 6.4;
+          _dummy.position.set(wx, wy, wz);
+          _dummy.rotation.set(0, 0, 0);
+          _dummy.scale.setScalar(scale);
+          _dummy.updateMatrix();
+          lampOrbs.setMatrixAt(idx++, _dummy.matrix);
+        }
       }
     }
     while (idx < LAMP_COUNT) {
@@ -70,7 +97,7 @@ export function createNightLights({ scene, terrain }) {
     lampOrbs.instanceMatrix.needsUpdate = true;
   }
 
-  function update(dt, focusPos, timeState, vehicles) {
+  function update(dt, focusPos, timeState, vehicles, liveTiles) {
     const hour = timeState ? timeState.hour : 17.5;
     // Night glow kicks in smoothly after 18:15 or before 06:00 (0.0 at 17:30 canonical views!)
     let nightFactor = 0;
@@ -89,8 +116,10 @@ export function createNightLights({ scene, terrain }) {
     const orbScale = 0.65 + nightFactor * 0.75;
     const dx = focusPos.x - lastCenterX;
     const dz = focusPos.z - lastCenterZ;
-    if (dx * dx + dz * dz > 14 * 14 || Math.abs(orbScale - lastScale) > 0.05) {
-      placeStreetLamps(focusPos.x, focusPos.z, orbScale);
+    const roadRevision = terrain.realMode ? liveTiles.roadRevision : -1;
+    if (roadRevision !== lastRoadRevision || dx * dx + dz * dz > 14 * 14 || Math.abs(orbScale - lastScale) > 0.05) {
+      placeStreetLamps(focusPos.x, focusPos.z, orbScale, liveTiles);
+      lastRoadRevision = roadRevision;
       lastCenterX = focusPos.x;
       lastCenterZ = focusPos.z;
       lastScale = orbScale;
@@ -119,18 +148,6 @@ export function createNightLights({ scene, terrain }) {
         }
       }
     }
-    // Neon strips ring the player block at sign height
-    for (let n = 0; n < NEON_COUNT; n++) {
-      const a = (n / NEON_COUNT) * Math.PI * 2;
-      const nx = focusPos.x + Math.cos(a) * (18 + (n % 3) * 9);
-      const nz = focusPos.z + Math.sin(a) * (18 + (n % 3) * 9);
-      _dummy.position.set(nx, terrain.height(nx, nz) + 7.5 + (n % 4), nz);
-      _dummy.rotation.set(0, -a, 0);
-      _dummy.scale.setScalar(nightFactor);
-      _dummy.updateMatrix();
-      neonStrips.setMatrixAt(n, _dummy.matrix);
-    }
-    neonStrips.instanceMatrix.needsUpdate = true;
     while (bIdx < HEADLIGHT_COUNT) {
       _dummy.position.set(0, -500, 0);
       _dummy.scale.setScalar(0.001);
@@ -148,7 +165,10 @@ export function createNightLights({ scene, terrain }) {
       scene.remove(group);
       orbGeo.dispose();
       beamGeo.dispose();
-      neonGeo.dispose();
+      poleGeo.dispose();
+      poles.dispose();
+      lampOrbs.dispose();
+      headBeams.dispose();
     }
   };
 }

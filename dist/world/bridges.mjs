@@ -231,6 +231,23 @@ export function createBridges({ scene, terrain }) {
     color: 0xff9d2e, transparent: true, opacity: 0.22, depthWrite: false
   });
 
+  const poolPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i++) {
+    const r = Math.hypot((i % 32 - 15.5) / 16, (Math.floor(i / 32) - 15.5) / 16);
+    poolPixels.fill(255, i * 4, i * 4 + 3);
+    poolPixels[i * 4 + 3] = Math.round(255 * Math.max(0, 1 - r) ** 2);
+  }
+  const poolTexture = new THREE.DataTexture(poolPixels, 32, 32);
+  poolTexture.magFilter = THREE.LinearFilter;
+  poolTexture.minFilter = THREE.LinearFilter;
+  poolTexture.needsUpdate = true;
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: poolTexture, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false
+  });
+
+  let nightStrength = 0;
+  const nightMeshes = [];
   let spans = [];
   const meshes = [];
   const _ptA = { x: 0, z: 0 };
@@ -242,6 +259,7 @@ export function createBridges({ scene, terrain }) {
       m.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); });
     }
     meshes.length = 0;
+    nightMeshes.length = 0;
     spans = [];
   }
 
@@ -369,6 +387,8 @@ export function createBridges({ scene, terrain }) {
         const glow = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.45, len + 2).rotateX(-Math.PI * 0.5), waterGlowMat);
         glow.position.set(mx, 0.35, mz);
         glow.rotation.y = yaw;
+        glow.visible = nightStrength > 0.02;
+        nightMeshes.push(glow);
         bGroup.add(glow);
       }
     }
@@ -380,7 +400,7 @@ export function createBridges({ scene, terrain }) {
       bGroup.add(mesh);
     }
 
-    // Instanced streetlamp poles + warm golden lamp heads (only 2 draw calls for the whole bridge!)
+    // Batch the fixtures and their night-only light pools across the bridge.
     if (lampPositions.length > 0) {
       const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 7.6, 6);
       poleGeo.translate(0, 3.8, 0);
@@ -393,6 +413,11 @@ export function createBridges({ scene, terrain }) {
         new THREE.BoxGeometry(1.6, 0.09, 0.94).rotateZ(0.18).translate(0, 8.15, 0),
         solarGlass, lampPositions.length
       ) : null;
+      const poolGeo = new THREE.PlaneGeometry(width * 1.35, 36).rotateX(-Math.PI / 2);
+      const pools = new THREE.InstancedMesh(poolGeo, poolMat, lampPositions.length);
+      pools.visible = nightStrength > 0.02;
+      const poolColor = new THREE.Color(solar ? 0xd0e6ff : 0xffb84f);
+      nightMeshes.push(pools);
       const dummy = new THREE.Object3D();
       for (let i = 0; i < lampPositions.length; i++) {
         const lp = lampPositions[i];
@@ -402,10 +427,14 @@ export function createBridges({ scene, terrain }) {
         poleInst.setMatrixAt(i, dummy.matrix);
         headInst.setMatrixAt(i, dummy.matrix);
         panels?.setMatrixAt(i, dummy.matrix);
+        dummy.position.y = lp.y + 0.03;
+        dummy.updateMatrix();
+        pools.setMatrixAt(i, dummy.matrix);
+        pools.setColorAt(i, poolColor);
       }
       poleInst.instanceMatrix.needsUpdate = true;
       headInst.instanceMatrix.needsUpdate = true;
-      bGroup.add(poleInst, headInst);
+      bGroup.add(poleInst, headInst, pools);
       if (panels) bGroup.add(panels);
     }
 
@@ -590,6 +619,13 @@ export function createBridges({ scene, terrain }) {
     group,
     rebuildForOrigin,
     sampleDeckHeight,
+    setNightStrength(strength) {
+      if (strength === nightStrength) return;
+      nightStrength = strength;
+      poolMat.opacity = 0.9 * strength;
+      waterGlowMat.opacity = 0.22 * strength;
+      for (const mesh of nightMeshes) mesh.visible = strength > 0.02;
+    },
     get spanCount() { return spans.length; },
     dispose() {
       clearMeshes();
@@ -602,6 +638,8 @@ export function createBridges({ scene, terrain }) {
       pylonLedGold.dispose();
       pylonLedGreen.dispose();
       waterGlowMat.dispose();
+      poolMat.dispose();
+      poolTexture.dispose();
       scene.remove(group);
     }
   };

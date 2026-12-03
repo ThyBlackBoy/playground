@@ -98,8 +98,8 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'abuja-eagle', city: 'abuja', name: 'Eagle Square & CBD', district: 'Central Abuja', category: 'Civic', lat: 9.0580, lng: 7.4890, style: 'abuja-civic', reply: 'Eagle Square parades and the CBD towers of Abuja!' },
   { id: 'abuja-aso', city: 'abuja', name: 'Aso Rock & National Assembly', district: 'Three Arms Zone', category: 'Civic', lat: 9.0833, lng: 7.5361, style: 'dome', reply: 'Aso Rock watching over the Three Arms Zone!' },
   { id: 'enugu-coal', city: 'enugu', name: 'Enugu GRA & Polo Park', district: 'Enugu', category: 'Shopping', lat: 6.4584, lng: 7.4951, style: 'hall', reply: 'Coal City hills and Polo Park shopping, Enugu!' },
-  { id: 'ibadan-cocoa', city: 'oyo', name: 'Cocoa House & Dugbe', district: 'Ibadan', category: 'Business', lat: 7.3878, lng: 3.8794, style: 'tower', reply: 'The first skyscraper - Cocoa House, Ibadan!' },
-  { id: 'abeokuta-olumo', city: 'ogun', name: 'Olumo Rock & Kuto Market', district: 'Abeokuta', category: 'Market', lat: 7.1667, lng: 3.3489, style: 'market', reply: 'Granite views over Kuto market from Olumo Rock!' },
+  { id: 'ibadan-cocoa', city: 'oyo', name: 'Cocoa House & Dugbe', district: 'Ibadan', category: 'Business', lat: 7.38786, lng: 3.87926, style: 'landmark', reply: 'The first skyscraper - Cocoa House, Ibadan!' },
+  { id: 'abeokuta-olumo', city: 'ogun', name: 'Kuto Market', district: 'Abeokuta', category: 'Market', lat: 7.13918, lng: 3.35038, style: 'market', reply: 'Food traders and produce stalls at Kuto Market, Abeokuta.' },
   { id: 'benin-ring', city: 'edo', name: 'Ring Road & Oba Palace', district: 'Benin City', category: 'Civic', lat: 6.3328, lng: 5.6222, style: 'dome', reply: 'Bronze heritage at Oba Palace!' },
   { id: 'calabar-tinapa', city: 'cross-river', name: 'Tinapa & Marina Resort', district: 'Calabar', category: 'Beach', lat: 4.9615, lng: 8.3165, style: 'beach', reply: 'Carnival city waterfront at Tinapa!' },
   { id: 'owerri-concord', city: 'imo', name: 'Heroes Square & Concord', district: 'Owerri', category: 'Leisure', lat: 5.4836, lng: 7.0333, style: 'hall', reply: 'Hospitality capital boulevards of New Owerri!' },
@@ -112,7 +112,6 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'onitsha-main', city: 'anambra', name: 'Onitsha Main Market', district: 'Onitsha', category: 'Market', lat: 6.1560, lng: 6.7840, style: 'market', reply: 'The biggest market - Onitsha Main Market!' },
   { id: 'warri-effurun2', city: 'delta', name: 'Effurun Roundabout & DSC', district: 'Warri', category: 'Business', lat: 5.5544, lng: 5.7932, style: 'tower', reply: 'Oil City energy at Effurun roundabout!' },
   { id: 'akure-alagbaka', city: 'ondo', name: 'Alagbaka & Idanre Hills', district: 'Akure', category: 'Leisure', lat: 7.2571, lng: 5.2058, style: 'park', reply: 'Government avenues and Idanre Hills views, Akure!' },
-  { id: 'osogbo-grove', city: 'osun', name: 'Osun Grove & Oja Oba', district: 'Osogbo', category: 'Market', lat: 7.7524, lng: 4.5522, style: 'market', reply: 'Sacred grove trails and Oja Oba bustle, Osogbo!' },
   { id: 'ado-ekiti2', city: 'ekiti', name: 'Fajuyi Park & Ado Hills', district: 'Ado-Ekiti', category: 'Leisure', lat: 7.6211, lng: 5.2214, style: 'park', reply: 'Fountain city parks of Ado-Ekiti!' },
   { id: 'yenagoa-oxbow', city: 'bayelsa', name: 'Ox-Bow Lake & Peace Park', district: 'Yenagoa', category: 'Beach', lat: 4.9267, lng: 6.2676, style: 'beach', reply: 'Creek-city calm at Ox-Bow Lake, Yenagoa!' },
   { id: 'uyo-ibom', city: 'akwa', name: 'Ibom Plaza & Ibeno Beach', district: 'Uyo', category: 'Beach', lat: 5.0450, lng: 7.9350, style: 'beach', reply: 'Neat plazas of Uyo and Atlantic surf at Ibeno!' },
@@ -122,7 +121,6 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'kastina-gobarau', city: 'katsina', name: 'Gobarau Minaret & Emir Palace', district: 'Katsina', category: 'Civic', lat: 12.9908, lng: 7.6018, style: 'dome', reply: 'Ancient Gobarau minaret over Katsina!' },
   { id: 'minna-gurara', city: 'niger', name: 'Minna & Gurara Falls Road', district: 'Minna', category: 'Leisure', lat: 9.6139, lng: 6.5569, style: 'park', reply: 'Power State avenues toward Gurara Falls!' },
   { id: 'lafia-emu', city: 'nasarawa', name: 'Lafia Modern Market', district: 'Lafia', category: 'Market', lat: 8.4939, lng: 8.5153, style: 'market', reply: 'Solid minerals trade at Lafia modern market!' },
-  { id: 'argungu-fishing', city: 'kebbi', name: 'Argungu Fishing Festival Ground', district: 'Argungu', category: 'Beach', lat: 12.4539, lng: 4.1975, style: 'beach', reply: 'Festival riverbanks of Argungu, Kebbi!' },
   { id: 'dutse-rock', city: 'jigawa', name: 'Dutse Rock & Emir Palace', district: 'Dutse', category: 'Civic', lat: 11.7562, lng: 9.3389, style: 'dome', reply: 'Rock city heritage of Dutse!' },
   { id: 'jalingo-mambilla', city: 'taraba', name: 'Jalingo Market & Mambilla Gate', district: 'Jalingo', category: 'Market', lat: 8.8937, lng: 11.3596, style: 'market', reply: 'Highland gateway trade at Jalingo!' },
   { id: 'damaturu-potiskum', city: 'yobe', name: 'Damaturu Market & Potiskum Road', district: 'Damaturu', category: 'Market', lat: 11.7470, lng: 11.9608, style: 'market', reply: 'Sahel trade hub of Damaturu!' },
@@ -149,8 +147,8 @@ export const STATE_HOTSPOT_VENUES = Object.freeze([
   { id: 'jabi-lake-abuja', city: 'abuja', name: 'Jabi Lake & Mall', district: 'Abuja FCT', category: 'Beach', lat: 9.0765, lng: 7.4252, style: 'beach', reply: 'Lakefront boats, jetskis & sunset boardwalk at Jabi Lake, Abuja!' },
   { id: 'millennium-park-abuja', city: 'abuja', name: 'Millennium Park', district: 'Maitama · Abuja FCT', category: 'Leisure', lat: 9.0715, lng: 7.4988, style: 'park', reply: 'Lush green gardens & fountains at Millennium Park, Maitama!' },
   { id: 'kano-emir-palace', city: 'kano', name: 'Gidan Rumfa (Emir Palace)', district: 'Kano State', category: 'Civic', lat: 11.9958, lng: 8.5167, style: 'dome', reply: 'Historic Hausa mud-brick arches at the Emir of Kano Palace!' },
-  { id: 'olumo-rock-abeokuta', city: 'ogun', name: 'Olumo Rock', district: 'Abeokuta · Ogun State', category: 'Leisure', lat: 7.1667, lng: 3.3489, style: 'rock', reply: 'Panoramic granite views across Abeokuta from Olumo Rock!' },
-  { id: 'cocoa-house-ibadan', city: 'oyo', name: 'Cocoa House & Bodija', district: 'Ibadan · Oyo State', category: 'Business', lat: 7.3878, lng: 3.8794, style: 'tower', reply: 'West Africa\'s iconic first skyscraper — Cocoa House, Ibadan!' },
+  { id: 'olumo-rock-abeokuta', city: 'ogun', name: 'Olumo Rock', district: 'Abeokuta · Ogun State', category: 'Leisure', lat: 7.1672, lng: 3.3426, style: 'landmark', reply: 'Panoramic granite views across Abeokuta from Olumo Rock!' },
+  { id: 'cocoa-house-ibadan', city: 'oyo', name: 'Cocoa House', district: 'Ibadan · Oyo State', category: 'Business', lat: 7.38786, lng: 3.87926, style: 'landmark', reply: 'West Africa\'s iconic first skyscraper — Cocoa House, Ibadan!' },
   { id: 'second-niger-bridge', city: 'anambra', name: 'Second Niger Bridge', district: 'Onitsha · Anambra / Delta', category: 'Landmark', lat: 6.1312, lng: 6.7625, style: 'nig-bridge', reply: 'Crossing the majestic Second Niger Bridge linking Anambra and Delta!' },
   { id: 'ibeno-beach-akwa', city: 'akwa', name: 'Ibeno Beach & Godswill Stadium', district: 'Akwa Ibom State', category: 'Beach', lat: 4.5442, lng: 8.0055, style: 'beach', reply: 'West Africa\'s longest sandy coastline & Atlantic surf at Ibeno Beach!' },
   { id: 'calabar-marina', city: 'cross-river', name: 'Calabar Marina & Tinapa', district: 'Cross River State', category: 'Beach', lat: 4.9615, lng: 8.3165, style: 'beach', reply: 'Riverfront boardwalk, boats & carnival breeze at Calabar Marina!' },
@@ -166,7 +164,7 @@ export const STATE_HOTSPOT_VENUES = Object.freeze([
   { id: 'lokoja-confluence', city: 'kogi', name: 'Niger-Benue Confluence', district: 'Lokoja · Kogi State', category: 'Beach', lat: 7.8023, lng: 6.7333, style: 'beach', reply: 'Where the great Rivers Niger and Benue meet at Lokoja!' },
   { id: 'makurdi-benue', city: 'benue', name: 'Makurdi River Benue Bridge', district: 'Benue State', category: 'Landmark', lat: 7.7345, lng: 8.5340, style: 'billboard', reply: 'Food Basket of the Nation — sweeping views over River Benue!' },
   { id: 'akure-idanre', city: 'ondo', name: 'Akure Alagbaka & Idanre', district: 'Ondo State', category: 'Leisure', lat: 7.2571, lng: 5.2058, style: 'pleasure-park', reply: 'Sunshine State capital & majestic hills of Ondo!' },
-  { id: 'osogbo-grove', city: 'osun', name: 'Osun Sacred Grove & Osogbo', district: 'Osun State', category: 'Leisure', lat: 7.7524, lng: 4.5522, style: 'park', reply: 'UNESCO forest sanctuary & vibrant arts of Osogbo!' },
+  { id: 'osogbo-grove', city: 'osun', name: 'Osun-Osogbo Sacred Grove', district: 'Osogbo, Osun State', category: 'Heritage', lat: 7.75556, lng: 4.55222, style: 'grove', reply: 'A sacred forest along the Osun River, with shrines, paths and works of New Sacred Art.' },
   { id: 'ado-ekiti', city: 'ekiti', name: 'Ado-Ekiti Civic Centre', district: 'Ekiti State', category: 'Civic', lat: 7.6211, lng: 5.2214, style: 'hall', reply: 'Fountain of Knowledge — rolling green hills of Ado-Ekiti!' },
   { id: 'aba-ariaria', city: 'abia', name: 'Aba & Umuahia Hub', district: 'Abia State', category: 'Market', lat: 5.1066, lng: 7.3667, style: 'market', reply: 'Made-in-Nigeria craftsmanship & bustling commerce in Abia!' },
   { id: 'abakaliki-ebonyi', city: 'ebonyi', name: 'Abakaliki Centenary City', district: 'Ebonyi State', category: 'Civic', lat: 6.3249, lng: 8.1137, style: 'tower', reply: 'Salt of the Nation — modern flyovers & malls of Abakaliki!' },
@@ -177,7 +175,7 @@ export const STATE_HOTSPOT_VENUES = Object.freeze([
   { id: 'katsina-hub', city: 'katsina', name: 'Katsina Emirate & Gobarau', district: 'Katsina State', category: 'Civic', lat: 12.9908, lng: 7.6018, style: 'dome', reply: 'Historic Gobarau Minaret & northern heritage of Katsina!' },
   { id: 'minna-niger', city: 'niger', name: 'Minna & Gurara Falls Hub', district: 'Niger State', category: 'Leisure', lat: 9.6139, lng: 6.5569, style: 'park', reply: 'Power State — wide vistas from Minna to Zuma Rock!' },
   { id: 'lafia-nasarawa', city: 'nasarawa', name: 'Lafia City Hub', district: 'Nasarawa State', category: 'Civic', lat: 8.4939, lng: 8.5153, style: 'hall', reply: 'Home of Solid Minerals — gateway hills of Nasarawa!' },
-  { id: 'kebbi-argungu', city: 'kebbi', name: 'Birnin Kebbi & Argungu', district: 'Kebbi State', category: 'Beach', lat: 12.4539, lng: 4.1975, style: 'beach', reply: 'Land of Equity — legendary Argungu river festival grounds!' },
+  { id: 'kebbi-argungu', city: 'kebbi', name: 'Argungu Fishing Festival', district: 'Matan Fada, Kebbi State', category: 'Heritage', lat: 12.7574, lng: 4.5102, style: 'festival-bank', reply: 'At the Matan Fada River, fishers compete for the largest catch using hand nets and calabashes.' },
   { id: 'dutse-jigawa', city: 'jigawa', name: 'Dutse Rock City', district: 'Jigawa State', category: 'Civic', lat: 11.7562, lng: 9.3389, style: 'pleasure-park', reply: 'The New World — granite outcrops & clean avenues of Dutse!' },
   { id: 'jalingo-taraba', city: 'taraba', name: 'Jalingo & Mambilla Gateway', district: 'Taraba State', category: 'Leisure', lat: 8.8937, lng: 11.3596, style: 'park', reply: 'Nature\'s Gift to the Nation — lush highlands of Taraba!' },
   { id: 'damaturu-yobe', city: 'yobe', name: 'Damaturu Sahel Square', district: 'Yobe State', category: 'Civic', lat: 11.7470, lng: 11.9608, style: 'dome', reply: 'Pride of the Sahel — sunlit plains of Damaturu, Yobe!' },
@@ -267,35 +265,54 @@ export function createCityLifeVenues({ scene, terrain }) {
   function buildVenueMesh(venue, x, y, z) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
+    g.name = venue.id;
 
-    if (venue.style === 'rock') {
-      // HERO Olumo Rock: granite dome + stairway + viewing deck + plaza + crowd (0 new materials).
-      const partsR = [];
-      const partR = (w, h, d, x, y, z, mat) => {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        geo.translate(x, y, z);
+    if (venue.style === 'festival-bank') {
+      // Spectator and weigh-in areas inspired by the Argungu festival photos.
+      const parts = [];
+      const box = (w, h, d, px, py, pz, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d).translate(px, py, pz);
         paintKitGeo(geo, mat);
-        partsR.push(geo);
+        parts.push(geo);
       };
-      partR(24, 0.4, 20, 0, 0.2, 6, concreteMat);
-      partR(3.0, 14, 3.0, -6, 7, 0, concreteMat);
-      partR(3.0, 18, 3.0, 6, 9, -2, concreteMat);
-      partR(10, 1.0, 6, 0, 17.5, -1, concreteMat);
-      partR(10.6, 0.4, 6.6, 0, 18.2, -1, goldMat);
-      partR(1.2, 17, 4.0, -1.5, 8.5, 0, roofMat);
-      for (let st = 0; st < 8; st++) partR(2.4, 0.3, 1.2, -1.5, 1.0 + st * 1.9, 0, goldMat);
-      partR(1.1, 8, 1.1, 10, 4, 8, concreteMat);
-      partR(2.4, 1.6, 0.3, 10, 7.4, 8, greenMat);
-      for (let li = 0; li < 4; li++) { partR(0.5, 1.75, 0.5, -6 + li * 3.4, 0.9, 10 + (li % 2), li % 2 ? greenMat : goldMat); partR(0.6, 0.6, 0.6, -6 + li * 3.4, 1.95, 10 + (li % 2), blueMat); }
-      const mergedR = mergeGeometries(partsR, false);
-      for (const gg of partsR) gg.dispose();
-      const heroR = new THREE.Mesh(mergedR, getKitMat());
-      heroR.castShadow = true; heroR.receiveShadow = true;
-      g.add(heroR);
-      const domeR = new THREE.Mesh(new THREE.SphereGeometry(9.0, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), concreteMat);
-      domeR.position.set(0, 2.0, -6);
-      domeR.scale.y = 1.6;
-      g.add(domeR);
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          box(13, 0.35 + i * 0.4, 1.15, side * 10, 0.175 + i * 0.2, -6 - i * 1.1, concreteMat);
+        }
+        for (const dx of [-6, 6]) {
+          box(0.15, 4.8, 0.15, side * 10 + dx, 2.4, -9, roofMat);
+        }
+        box(13.5, 0.25, 5.4, side * 10, 4.8, -7.5, roofMat);
+      }
+      box(5, 0.45, 3.8, 0, 0.23, -4, concreteMat);
+      box(2.4, 0.15, 1.0, 0, 1.3, -4, roofMat);
+      for (const dx of [-1, 1]) box(0.12, 0.85, 0.12, dx, 0.85, -4, roofMat);
+      const merged = mergeGeometries(parts, false);
+      parts.forEach((geo) => geo.dispose());
+      g.add(new THREE.Mesh(merged, getKitMat()));
+    } else if (venue.style === 'grove') {
+      // Forest-edge approach inspired by the UNESCO site map. The sacred
+      // sculptures and shrine interiors need their own site references.
+      const pieces = [];
+      for (let i = 0; i < 26; i++) {
+        const tx = (i % 2 === 0 ? -1 : 1) * (5 + (i * 7 % 17));
+        const tz = (i * 11 % 39) - 20;
+        const base = terrain.height(x + tx, z + tz) - y;
+        const h = 6 + i % 5;
+        const trunk = new THREE.CylinderGeometry(0.2, 0.38, h, 5);
+        trunk.translate(tx, base + h * 0.5, tz);
+        const crown = new THREE.SphereGeometry(3 + i % 2, 7, 5);
+        crown.scale(1, 0.8, 1);
+        crown.translate(tx, base + h, tz);
+        paintKitGeo(trunk, roofMat);
+        paintKitGeo(crown, greenMat);
+        pieces.push(trunk, crown);
+      }
+      const trees = mergeGeometries(pieces, false);
+      pieces.forEach((geo) => geo.dispose());
+      g.add(new THREE.Mesh(trees, getKitMat()));
+    } else if (venue.style === 'landmark') {
+      // The dedicated national landmark renderer owns the geometry.
     } else if (venue.style === 'nig-bridge') {
       // HERO Second Niger Bridge: twin pylons + cable fans + deck + lamps (0 new materials).
       const partsN = [];
@@ -1153,7 +1170,7 @@ export function createCityLifeVenues({ scene, terrain }) {
 
     // Floating golden venue beacon diamond overhead so players spot Lagos/PH Life venues from the sky
     const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), goldMat);
-    beacon.position.y = venue.style === 'tower' || venue.style === 'pleasure-park' ? 32 : 13;
+    beacon.position.y = venue.style === 'landmark' ? 112 : venue.style === 'tower' || venue.style === 'pleasure-park' ? 32 : 13;
     beacon.userData.isBeacon = true;
     g.add(beacon);
 

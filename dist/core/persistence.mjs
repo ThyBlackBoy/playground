@@ -57,7 +57,7 @@ export function createPersistence() {
       { name: 'Victoria Island, Lagos', lat: 6.4281, lng: 3.4219 },
       { name: 'Lekki-Ikoyi Link Bridge', lat: 6.4474, lng: 3.4578 },
       { name: 'Abuja National Mosque', lat: 9.0609, lng: 7.4900 },
-      { name: 'Olumo Rock, Abeokuta', lat: 7.1667, lng: 3.3489 },
+      { name: 'Olumo Rock, Abeokuta', lat: 7.1672, lng: 3.3426 },
       { name: 'Obudu Mountain Resort', lat: 6.3822, lng: 9.3736 }
     ],
     bestRingTimes: {},

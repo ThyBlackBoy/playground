@@ -519,11 +519,13 @@ export function createCameraRig({
       state.yaw = aerialState.yaw + Math.PI;
     } else if (Math.abs(lookDelta.x || 0) > 0.5) {
       state.yaw -= lookDelta.x * 0.0045;
-      if (aerialState.mode === 'FLIGHT') {
-        aerialState.yaw = state.yaw + Math.PI;
-      }
     } else {
-      state.yaw += diff * (1 - Math.exp(-4.5 * slow * safeDt));
+      // Hold the chosen orbit while hovering. Blend back behind the flight
+      // direction as horizontal speed builds; looking never steers the body.
+      const follow = mode === 'FLIGHT'
+        ? clamp((Math.hypot(aerialState.vx, aerialState.vz) - 1) / 9, 0, 1)
+        : 1;
+      state.yaw += diff * (1 - Math.exp(-4.5 * follow * slow * safeDt));
     }
 
     if (helmet) {

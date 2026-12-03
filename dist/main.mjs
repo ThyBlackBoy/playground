@@ -314,6 +314,7 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
   setSandboxVisibility(false);
   terrain.setRealOrigin(lat, lng, name);
   liveTiles.activateRealNigeria(lat, lng, name);
+  features.onOriginChanged();
   heroLandmarks.syncForOrigin({ lat, lng, name });
   syncActiveColliders();
 

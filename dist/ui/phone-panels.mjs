@@ -16,6 +16,7 @@ export const APPS = [
   { id: 'beaches', icon: '🏖️', label: 'Beaches', bg: 'linear-gradient(135deg,#0284c7,#06b6d4)' },
   { id: 'games', icon: '🎮', label: 'Games', bg: 'linear-gradient(135deg,#e11d48,#f43f5e)' },
   { id: 'radio', icon: '🎵', label: 'Naija FM', bg: 'linear-gradient(135deg,#ea580c,#f59e0b)' },
+  { id: 'campuses', icon: '\u{1F393}', label: 'Campuses', bg: 'linear-gradient(135deg,#0e7c47,#34d399)' },
   { id: 'life', icon: '🏙️', label: 'City Life', bg: 'linear-gradient(135deg,#7c3aed,#c084fc)' },
   { id: 'air', icon: '🛩️', label: 'Rides', bg: 'linear-gradient(135deg,#dc2626,#fb7185)' },
   { id: 'outfits', icon: '👕', label: 'Fits', bg: 'linear-gradient(135deg,#d97706,#facc15)' },
@@ -48,6 +49,8 @@ export const PHONE_CSS = `
   .np-sub{font-size:10px;font-weight:600;color:#94a3b8;display:block;margin-top:1px}
   .np-item.active .np-sub{color:#d1fae5}
   .np-row{display:flex;gap:5px}
+  .np-life-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex-shrink:0}
+  .np-life-tabs .np-item{justify-content:center;padding:8px 4px}
   .np-input,.np-select{flex:1;border:1.5px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 9px;font-size:11.5px;font-weight:700;background:rgba(10,15,20,.85);color:#f8fafc;min-width:0}
   .np-sec{font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;color:#f2b705;padding:2px 4px 0}
   .np-nav{display:flex;align-items:center;justify-content:space-around;padding:6px 8px 2px;border-top:1px solid rgba(255,255,255,.08)}
@@ -440,11 +443,12 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
 
   function renderLife() {
     appHeader('🏙️ City Life & State Hubs', 'Real GPS');
-    const row = document.createElement('div'); row.className = 'np-row'; row.style.flexWrap = 'nowrap'; row.style.overflowX = 'auto';
+    const row = document.createElement('div'); row.className = 'np-life-tabs';
     for (const [id, lbl] of [['lagos', 'Lagos'], ['campus', 'Campus'], ['ogun', 'Ogun'], ['ph', 'PH'], ['states', 'States']]) {
       const b = document.createElement('button');
       b.className = `np-item${state.activeCity === id ? ' active' : ''}`;
-      b.style.flex = '1 1 0'; b.style.minWidth = '0'; b.style.justifyContent = 'center'; b.style.padding = '6px 2px'; b.style.fontSize = '10.5px'; b.textContent = lbl;
+      b.textContent = lbl;
+      b.setAttribute('aria-pressed', String(state.activeCity === id));
       b.addEventListener('click', () => { state.activeCity = id; renderBody(); });
       row.appendChild(b);
     }
@@ -453,6 +457,10 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
       : state.activeCity === 'campus' ? ALL_CITY_LIFE_VENUES.filter((v) => v.category === 'Campus')
       : state.activeCity === 'ogun' ? ALL_CITY_LIFE_VENUES.filter((v) => v.city === 'ogun')
       : state.activeCity === 'ph' ? PH_LIFE_VENUES : STATE_HOTSPOT_VENUES;
+    renderVenueDrops(list);
+  }
+
+  function renderVenueDrops(list) {
     for (const v of list) {
       const b = document.createElement('button'); b.className = 'np-item';
       b.innerHTML = `<span>${v.name}<span class="np-sub">${v.district} · ${v.category}</span></span><span>Drop ▶</span>`;
@@ -603,6 +611,10 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     else if (activeApp === 'games') renderGames();
     else if (activeApp === 'radio') renderRadio();
     else if (activeApp === 'life') renderLife();
+    else if (activeApp === 'campuses') {
+      appHeader('Campuses', 'Lagos & Ogun');
+      renderVenueDrops(ALL_CITY_LIFE_VENUES.filter((venue) => venue.category === 'Campus'));
+    }
     else if (activeApp === 'air') renderAir();
     else if (activeApp === 'outfits') renderOutfits();
     else if (activeApp === 'spots') renderSpots();

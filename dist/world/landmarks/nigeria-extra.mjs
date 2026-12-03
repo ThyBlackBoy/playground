@@ -1,7 +1,6 @@
 // Extra Authored Nigerian Landmarks & Wildlife (Feature #9).
 //
 // Adds:
-//  - Olumo Rock (Abeokuta) — terraced granite dome + lookout terrace
 //  - Obudu Mountain Cable Car (Cross River) — ridge pylons + animated moving cabin
 //  - Idanre Hills (Ondo) — twin dramatic inselberg peaks
 //  - Yankari Wildlife (Bauchi) — stylized grazing savanna elephants
@@ -14,7 +13,6 @@ import { getCachedToonMaterial, PALETTE } from '../../core/renderer.mjs';
 import { latLngToLocal } from '../geo.mjs';
 
 const EXTRA_SPOTS = [
-  { id: 'olumo', name: 'Olumo Rock', lat: 7.1667, lng: 3.3489 },
   { id: 'obudu', name: 'Obudu Mountain Cable Car', lat: 6.3822, lng: 9.3736 },
   { id: 'idanre', name: 'Idanre Hills', lat: 7.1060, lng: 5.1045 },
   { id: 'yankari', name: 'Yankari Game Reserve', lat: 9.7540, lng: 10.5060 },
@@ -56,26 +54,6 @@ export function createExtraNigerianLandmarks({ scene, terrain }) {
     brtBase = null;
     ferryBoat = null;
     ferryBase = null;
-  }
-
-  function buildOlumo(x, y, z) {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    const base = new THREE.Mesh(new THREE.DodecahedronGeometry(46, 1), rockMat);
-    base.scale.set(1.25, 0.85, 1.05);
-    base.position.y = 26;
-    g.add(base);
-    const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(30, 1), rockMat);
-    cap.scale.set(1.1, 0.9, 1.0);
-    cap.position.set(10, 56, -6);
-    g.add(cap);
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(5, 52, 5), concreteMat);
-    tower.position.set(-34, 26, 18);
-    g.add(tower);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(16, 1.4, 16), accentMat);
-    deck.position.set(10, 81, -6);
-    g.add(deck);
-    return g;
   }
 
   function buildObudu(x, y, z) {
@@ -177,8 +155,7 @@ export function createExtraNigerianLandmarks({ scene, terrain }) {
       if (Math.hypot(_pt.x, _pt.z) > 26000) continue;
       const y = terrain.height(_pt.x, _pt.z);
       let built = null;
-      if (spot.id === 'olumo') built = buildOlumo(_pt.x, y, _pt.z);
-      else if (spot.id === 'obudu') built = buildObudu(_pt.x, y, _pt.z);
+      if (spot.id === 'obudu') built = buildObudu(_pt.x, y, _pt.z);
       else if (spot.id === 'idanre') built = buildIdanre(_pt.x, y, _pt.z);
       else if (spot.id === 'yankari') built = buildYankari(_pt.x, y, _pt.z);
       else if (spot.id === 'lagos-transit') built = buildLagosTransit(_pt.x, y, _pt.z);

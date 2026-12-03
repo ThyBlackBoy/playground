@@ -427,7 +427,7 @@ function buildIkoyiGlassTower(mat) {
   return mesh;
 }
 
-/** 7. Cocoa House Ibadan (7.3775N, 3.9470E) — photo-matched Dec 2026 from
+/** 7. Cocoa House Ibadan (7.38786N, 3.87926E) — photo-matched Dec 2026 from
  *  ref-photos/cocoa-house.jpg: 25-storey curved cream slab, wraparound strip
  *  windows, corner louvre blades, roof masts, podium shops. */
 function buildCocoaHouse(mat) {
@@ -493,7 +493,7 @@ mesh.receiveShadow = true;
 return mesh;
 }
 
-/** 8. Olumo Rock Abeokuta (7.1482N, 3.3438E) — photo-matched Dec 2026 from
+/** 8. Olumo Rock Abeokuta (7.1672N, 3.3426E) — photo-matched Dec 2026 from
  *  ref-photos/olumo.jpg: granite dome with green patches, tourist stair ramp,
  *  ticket pavilion, forecourt plaza. */
 
@@ -735,8 +735,8 @@ const HERO_SPECS = [
 { id: 'necom-marina', name: 'NECOM House · Marina CBD', lat: 6.4531, lng: 3.3895, build: buildNecomMarinaTower, aiH: 165 },
 { id: 'ikoyi-tower', name: 'Ikoyi Glass Sail Tower', lat: 6.4549, lng: 3.4346, build: buildIkoyiGlassTower, aiH: 95 },
 { id: 'kano-palace', name: "Kano Emir's Palace", lat: 11.9964, lng: 8.5167, build: buildKanoPalaceGate, aiH: 18 },
-{ id: 'cocoa-house', name: 'Cocoa House · Ibadan', lat: 7.3775, lng: 3.9470, build: buildCocoaHouse, aiH: 105 },
-{ id: 'olumo-rock', name: 'Olumo Rock · Abeokuta', lat: 7.1482, lng: 3.3438, build: buildOlumoRock, aiH: 45 },
+{ id: 'cocoa-house', name: 'Cocoa House · Ibadan', lat: 7.38786, lng: 3.87926, build: buildCocoaHouse, aiH: 105 },
+{ id: 'olumo-rock', name: 'Olumo Rock · Abeokuta', lat: 7.1672, lng: 3.3426, build: buildOlumoRock, aiH: 45 },
 { id: 'unilag-gate', name: 'UNILAG Main Gate', lat: 6.5158, lng: 3.3892, build: buildUnilagGate, aiH: 32 },
 { id: 'lasu-gate', name: 'LASU Main Gate', lat: 6.4641, lng: 3.2033, build: buildLasuGate, aiH: 28 },
 { id: 'covenant-gate', name: 'Covenant Canaanland Gate', lat: 6.6718, lng: 3.1580, build: buildCovenantGate, aiH: 30 }

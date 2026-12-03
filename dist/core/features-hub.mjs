@@ -404,10 +404,11 @@ export function createFeaturesHub({
 
   function onOriginChanged() {
     const key = terrain.realMode && terrain.origin
-      ? `${terrain.origin.lat.toFixed(3)},${terrain.origin.lng.toFixed(3)}`
+      ? `${terrain.origin.lat},${terrain.origin.lng}`
       : 'sandbox';
     if (key === lastOriginKey) return;
     lastOriginKey = key;
+    terrain.height = rawTerrainHeight;
     bridges.rebuildForOrigin(terrain.origin);
     terrain.height = bridges.spanCount > 0 ? bridgeAwareHeight : rawTerrainHeight;
     extraLandmarks.rebuildForOrigin(terrain.origin);
@@ -464,7 +465,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     liveTiles?.setPhotorealCoverage?.(photoreal3D.hasActiveCoverage, dt);
     const spd = focusVel ? Math.hypot(focusVel.x || 0, focusVel.z || 0) : 0;
     if (slot4 === 0) {
-      nightLights.update(dt4, focusPos, time.state, vehicles);
+      bridges.setNightStrength(nightLights.update(dt4, focusPos, time.state, vehicles, liveTiles));
       contactShadows.update(focusPos, vehicles);
       aerialPack.update(dt4, focusPos);
       gameplayPack.update(dt4, focusPos, spd);
@@ -590,6 +591,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     streetProps,
     wildlife,
     phone,
+    onOriginChanged,
     update,
     setCanonicalMode,
     dispose() {

@@ -69,6 +69,7 @@ export function createNaijaPhone(deps) {
     updateStatusBar();
     radio.setYouTubeDockVisible?.(state.open && state.activeApp === 'radio');
     screenEl.innerHTML = '';
+    screenEl.scrollTop = 0;
     renderActiveApp?.(state.activeApp);
   }
 

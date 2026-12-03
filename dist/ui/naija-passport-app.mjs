@@ -8,7 +8,7 @@ export const TOP_15_WONDERS = Object.freeze([
   { name: 'Eko Atlantic City', lat: 6.4105, lng: 3.4125 },
   { name: 'National Theatre, Iganmu', lat: 6.4765, lng: 3.3692 },
   { name: 'Aso Rock & Abuja Mosque', lat: 9.0615, lng: 7.4900 },
-  { name: 'Olumo Rock, Abeokuta', lat: 7.1670, lng: 3.3422 },
+  { name: 'Olumo Rock, Abeokuta', lat: 7.1672, lng: 3.3426 },
   { name: 'Obudu Mountain Resort', lat: 6.3820, lng: 9.3738 },
   { name: 'Yankari Game Reserve', lat: 9.7540, lng: 10.5060 },
   { name: 'Kano Ancient City Walls', lat: 12.0022, lng: 8.5167 },
@@ -19,7 +19,7 @@ export const TOP_15_WONDERS = Object.freeze([
   { name: 'UNILAG Akoka Campus', lat: 6.5158, lng: 3.3892 },
   { name: 'LASU Ojo Campus', lat: 6.4641, lng: 3.2033 },
   { name: 'Covenant University, Ota', lat: 6.6718, lng: 3.1580 },
-  { name: 'Olumo Rock & Kuto Market', lat: 7.1670, lng: 3.3422 },
+  { name: 'Kuto Market', lat: 7.13918, lng: 3.35038 },
   { name: 'Ijebu-Ode Ojude Oba Ground', lat: 6.8250, lng: 3.9170 }
 ]);
 
