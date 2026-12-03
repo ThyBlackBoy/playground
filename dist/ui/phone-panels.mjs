@@ -306,10 +306,16 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     secOnline.textContent = `Friends & Players Here (${(multiplayer?.friends?.length || 0)} saved · ${(multiplayer?.onlinePeers?.length || 0)} nearby)`;
     screenEl.appendChild(secOnline);
 
+    const myGps = getCurrentGps?.();
     for (const p of multiplayer?.onlinePeers || []) {
       const b = document.createElement('button');
       b.className = 'np-item';
-      b.innerHTML = `<span>🟢 ${p.display_name}<span class="np-sub">${p.activity || ('Live in ' + multiplayer.roomCode + ' · ' + (p.home_state || 'Nigeria'))}</span></span><span>Join GPS</span>`;
+      let distTxt = '';
+      if (myGps && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Number.isFinite(myGps.lat)) {
+        const km = Math.hypot((p.lat - myGps.lat) * 111, (p.lng - myGps.lng) * 111 * Math.cos(myGps.lat * Math.PI / 180));
+        distTxt = km < 1 ? ' · ' + Math.round(km * 1000) + 'm away' : ' · ' + km.toFixed(1) + 'km away';
+      }
+      b.innerHTML = `<span>🟢 ${p.display_name}<span class="np-sub">${(p.activity || ('Live in ' + multiplayer.roomCode)) + distTxt}</span></span><span>Join GPS</span>`;
       b.addEventListener('click', () => {
         if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
           onTeleportBookmark?.({ name: `${p.display_name}'s Spot`, lat: p.lat, lng: p.lng });
