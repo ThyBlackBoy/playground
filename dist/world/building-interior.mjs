@@ -18,15 +18,18 @@ export function createBuildingInterior({ scene, loco, camRig, hud }) {
   const savedReturn = { x: 0, y: 0, z: 0, yaw: 0 };
   const roomOrigin = new THREE.Vector3(0, 620, 0); // High sunlit interior pocket with live sky view
 
+  let enterLabel = 'Nigerian Building';
   function ensureRoomBuilt() {
     if (roomGroup) return;
     roomGroup = new THREE.Group();
     roomGroup.name = 'proceduralBuildingInterior';
     roomGroup.visible = false;
 
+    const themeKey = /market/i.test(enterLabel) ? 'market' : /shrine|quilox|playhouse/i.test(enterLabel) ? 'shrine' : /shop|computer|village/i.test(enterLabel) ? 'shop' : null;
+    const theme = themeKey ? SHOP_THEMES[themeKey] : null;
     const floorMat = new THREE.MeshLambertMaterial({ color: 0xdfd3be });
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0xf4efe6 });
-    const accentMat = new THREE.MeshLambertMaterial({ color: 0x1e5c4a });
+    const wallMat = new THREE.MeshLambertMaterial({ color: theme ? theme.wall : 0xf4efe6 });
+    const accentMat = new THREE.MeshLambertMaterial({ color: theme ? theme.accent : 0x1e5c4a });
     const woodMat = new THREE.MeshLambertMaterial({ color: 0x7a4d2c });
     const metalMat = new THREE.MeshLambertMaterial({ color: 0x2b343d });
     const glassMat = new THREE.MeshBasicMaterial({ color: 0x9fd0f0, transparent: true, opacity: 0.22 });
@@ -88,8 +91,15 @@ export function createBuildingInterior({ scene, loco, camRig, hud }) {
     scene.add(roomGroup);
   }
 
+  const SHOP_THEMES = {
+    market: { wall: 0xf4e8d0, accent: 0xb45309, label: 'Market Stall' },
+    shrine: { wall: 0x1c1410, accent: 0xc92a3e, label: 'Afrobeats Shrine' },
+    shop: { wall: 0xe8f0f8, accent: 0x1e5c4a, label: 'Computer Village Shop' },
+  };
   function enter(label = 'Nigerian Building') {
     if (active) return false;
+    enterLabel = label;
+    roomGroup = null;
     ensureRoomBuilt();
     const p = loco.root.position;
     savedReturn.x = p.x;
