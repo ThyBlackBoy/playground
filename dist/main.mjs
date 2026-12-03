@@ -779,8 +779,10 @@ function animate(now) {
     lastTime = now;
     return;
   }
-  const dt = Math.min(MAX_DT, Math.max(0.001, (now - lastTime) / 1000));
+  const rawDt = Math.max(0.001, (now - lastTime) / 1000);
   lastTime = now;
+  // smoothed: ignore huge tab-switch gaps so physics never explodes on return
+  const dt = Math.min(MAX_DT, rawDt);
 
   const jsStart = performance.now();
   stepSimulation(dt);

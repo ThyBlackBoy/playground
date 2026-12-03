@@ -40,7 +40,7 @@ export const PALETTE = Object.freeze({
 
 export const MAX_MATERIAL_BUDGET = 28;
 const DEFAULT_EXPOSURE = 1.05;
-const MAX_PIXEL_RATIO = 2;
+const MAX_PIXEL_RATIO = 1.5; // smoothed: 2x->1.5x fill-rate, keeps screenshot scale near baseline
 
 const GROUND_DETAIL_DECL = `
 varying vec3 vGWWorldPos;
@@ -389,7 +389,7 @@ export function createRenderer({ canvas }) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = DEFAULT_EXPOSURE;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // smoothed: PCFSoft filtering is GPU-heavy, PCF looks same at 1024
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(PALETTE.skyHorizon);

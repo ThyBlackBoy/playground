@@ -94,7 +94,7 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
   );
   let enabled = true;
   let qualityId = 'medium';
-  let dynScale = 1.0;
+  let dynScale = 0.9; // smoothed: start at 90%, upscale only when headroom confirmed
   let emaMs = 16.7;
   let lastFrameMs = performance.now();
   let lastResizeMs = performance.now();
@@ -222,12 +222,12 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
 
     // Cooldown-gated dynamic resolution scaling (live gameplay only; wide hysteresis so background CPU spikes never pump resolution)
     const isDeterministicPaused = typeof window !== 'undefined' && Boolean(window.__gw?.isRafPaused?.());
-    if (!isDeterministicPaused && qualityId === 'medium' && (now - lastResizeMs) > 6000) {
-      if (emaMs > 38 && dynScale > 0.85) {
-        dynScale = Math.max(0.85, dynScale - 0.05);
+    if (!isDeterministicPaused && qualityId === 'medium' && (now - lastResizeMs) > 2000) {
+      if (emaMs > 26 && dynScale > 0.72) {
+        dynScale = Math.max(0.72, dynScale - 0.08);
         lastResizeMs = now;
         setSize(width, height);
-      } else if (emaMs < 14 && dynScale < 1.0) {
+      } else if (emaMs < 12 && dynScale < 1.0) {
         dynScale = Math.min(1.0, dynScale + 0.05);
         lastResizeMs = now;
         setSize(width, height);
