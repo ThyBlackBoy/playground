@@ -64,6 +64,21 @@ function buildVehicleTrimGeo() {
   const glass = new THREE.BoxGeometry(1.78, 0.42, 2.48);
   glass.translate(0, 0.68, -0.16);
   parts.push(paintPart(glass, 0x1a2834));
+  // Signature Lagos danfo green waist stripe (both flanks read at distance)
+  for (const sx of [-1, 1]) {
+    const stripe = new THREE.BoxGeometry(0.04, 0.2, 4.3);
+    stripe.translate(sx * 0.99, 0.18, 0);
+    parts.push(paintPart(stripe, 0x0e7c47));
+  }
+  // Roof rails + side mirrors (thin dark outlines like the reference web games)
+  for (const sx of [-0.7, 0.7]) {
+    const rail = new THREE.BoxGeometry(0.08, 0.06, 3.1);
+    rail.translate(sx, 1.0, -0.2);
+    parts.push(paintPart(rail, 0x22262a));
+    const mirror = new THREE.BoxGeometry(0.16, 0.14, 0.1);
+    mirror.translate(sx * 1.08, 0.62, 1.6);
+    parts.push(paintPart(mirror, 0x22262a));
+  }
   // Front & rear bumpers + grille
   const fBump = new THREE.BoxGeometry(1.98, 0.22, 0.16);
   fBump.translate(0, -0.18, 2.28);

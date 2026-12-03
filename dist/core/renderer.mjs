@@ -39,7 +39,7 @@ export const PALETTE = Object.freeze({
 });
 
 export const MAX_MATERIAL_BUDGET = 28;
-const DEFAULT_EXPOSURE = 1.05;
+const DEFAULT_EXPOSURE = 1.12;
 const MAX_PIXEL_RATIO = 1.5; // smoothed: 2x->1.5x fill-rate, keeps screenshot scale near baseline
 
 const GROUND_DETAIL_DECL = `

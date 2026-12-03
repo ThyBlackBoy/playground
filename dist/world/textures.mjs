@@ -180,10 +180,10 @@ export function getRoadTexture() {
     ctx.fillRect(W - 14, y, 14, 1);
   }
 
-  ctx.fillStyle = '#f4f6f8';
-  ctx.fillRect(23, 0, 4, H);
-  ctx.fillRect(W - 27, 0, 4, H);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#f7f9fb';
+  ctx.fillRect(20, 0, 6, H);
+  ctx.fillRect(W - 26, 0, 6, H);
+  ctx.fillStyle = '#f5c542';
   ctx.fillRect(W * 0.5 - 3, 12, 6, 86);
   ctx.fillRect(W * 0.5 - 3, 140, 6, 86);
 

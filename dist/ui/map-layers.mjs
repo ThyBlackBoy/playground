@@ -4,7 +4,7 @@ import { NIGERIA_BOUNDS } from '../world/geo.mjs';
 const BUILDINGS_ATTRIBUTION = '? <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps</a> contributors';
 const FALLBACK_LAYER = 'gwn-3d-buildings';
 const DETAIL_LAYER = 'gwn-detailed-buildings';
-const MIN_DETAIL_ZOOM = 13.5;
+const MIN_DETAIL_ZOOM = 12.2;
 let protocol;
 
 const fallbackHeight = [
@@ -23,7 +23,7 @@ async function attachDetailedBuildings(map) {
   const { minLng, minLat, maxLng, maxLat } = NIGERIA_BOUNDS;
   map.addSource('overture-buildings', {
     type: 'vector', url: `pmtiles://${url}`,
-    bounds: [minLng, minLat, maxLng, maxLat], minzoom: 13,
+    bounds: [minLng, minLat, maxLng, maxLat], minzoom: 12,
     attribution: BUILDINGS_ATTRIBUTION
   });
   const baseHeight = ['max', 0, ['to-number', ['get', 'min_height'], 0]];
@@ -38,7 +38,7 @@ async function attachDetailedBuildings(map) {
     filter: ['!=', ['get', 'is_underground'], true],
     paint: {
       'fill-extrusion-color': ['interpolate', ['linear'], ['zoom'],
-        13.5, ['case', ['>=', height, 20], '#a0abbd', '#b0b5c1'],
+        12.2, ['case', ['>=', height, 20], '#9fb0c4', '#b7bcc4'],
         15.5, ['case', ['>=', height, 20], '#a0abbd', roofColor]],
       'fill-extrusion-height': height, 'fill-extrusion-base': baseHeight,
       'fill-extrusion-vertical-gradient': true
@@ -208,18 +208,22 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       }
     }, 'ng-state-borders');
 
-    // 4. 3D Extruded Buildings at neighborhood/street zoom
+    // 4. 3D Extruded Buildings, visible from district zoom nationwide (height-exaggerated far, true near)
+    const gwnBldHeight = ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], fallbackHeight], fallbackHeight];
     mapInstance.addLayer({
       id: 'gwn-3d-buildings',
       type: 'fill-extrusion',
       source: 'openmaptiles',
       'source-layer': 'building',
-      minzoom: 12.2,
+      minzoom: 10.6,
       paint: {
-        'fill-extrusion-color': '#c9c7bf',
-        'fill-extrusion-height': ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], fallbackHeight], fallbackHeight],
+        'fill-extrusion-color': ['match', ['get', 'class'],
+          'commercial', '#cfd6dd', 'retail', '#d3d5d2', 'office', '#c3ccd4', 'hotel', '#d8cfc0',
+          'industrial', '#b9bec4', 'school', '#ddd5c2', 'hospital', '#e0d4d2', 'church', '#e3dccf',
+          'residential', '#d6cfc2', 'apartments', '#cfc9bd', 'house', '#d8cdb8', '#c9c7bf'],
+        'fill-extrusion-height': ['*', gwnBldHeight, ['interpolate', ['linear'], ['zoom'], 10.6, 2.1, 12.5, 1.35, 14, 1.0]],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.92,
+        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 10.6, 0.96, 14, 0.92],
         'fill-extrusion-vertical-gradient': true
       }
     });
@@ -250,7 +254,7 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
         'symbol-placement': 'line',
         'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 11, 9.5, 15, 12.5],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 11, 8.5, 15, 11.0],
         'text-max-angle': 30
       },
       paint: { 'text-color': '#2b3238', 'text-halo-color': 'rgba(255,255,255,0.92)', 'text-halo-width': 1.6 }
@@ -261,11 +265,11 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       type: 'symbol',
       source: 'openmaptiles',
       'source-layer': 'poi',
-      minzoom: 12.5,
+      minzoom: 12.0,
       layout: {
         'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 12.5, 9.5, 16, 11.5],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12.5, 8.0, 16, 10.0],
         'text-max-width': 9,
         'text-optional': true
       },
@@ -296,7 +300,7 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       layout: {
         'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 13],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 8.5, 14, 11.0],
         'text-transform': 'uppercase',
         'text-letter-spacing': 0.06
       },
@@ -313,7 +317,7 @@ export async function attachLiveOpenFreeMapLayers(mapInstance) {
       layout: {
         'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
         'text-font': ['Noto Sans Bold'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 10.5, 9, 13.5, 13, 16]
+        'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 9.0, 9, 11.5, 13, 14]
       },
       paint: { 'text-color': '#182028', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.8 }
     });

@@ -175,14 +175,22 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       const isCivic = /school|hospital|civic|stadium|grandstand|train_station/i.test(cls);
       const isTrade = /commercial|retail|office|hotel|supermarket/i.test(cls);
       const isShed = /industrial|parking|shed/i.test(cls);
+      // Luxury island estates (Lekki / VI / Ikoyi / Banana Island): photo-referenced
+      // modern duplexes — white plaster, parapet flat roofs, balcony slabs, glass
+      // railings — instead of rust pitched roofs.
+      const isLuxEstate = Boolean(lagosDist) && /luxury|estate|glass/i.test(lagosDist.style || '')
+        && /house|bungalow|detached|residential|apartments/i.test(cls)
+        && c.w >= 6 && c.d >= 6 && c.w <= 42 && c.d <= 42;
       const glassAt = isTrade ? Math.min(glassThreshold, 14) : isCivic ? Math.min(glassThreshold, 18) : glassThreshold;
       const isGlass = h >= glassAt && !isSacred && !isShed;
       let wallHex = isGlass ? 0xffffff : applyWallFinishTint(wallPal[i % wallPal.length], fHash);
       if (isSacred) wallHex = 0xf2ede2;
       else if (isShed) wallHex = 0x9aa1a8;
+      else if (isLuxEstate) wallHex = 0xf7f5ef;
       let roofHex = pickWeightedRoof(rHash);
       if (isSacred) roofHex = 0x8f3b2c;
       else if (isShed) roofHex = 0x6b7280;
+      else if (isLuxEstate) roofHex = 0x3b4856;
       const variantIdx = pickBuildingFacadeVariant(tx, ty, i, h, glassThreshold);
 
       // Probability/coverage mask (§5): when Photoreal 3D Tiles cover this area, keep procedural
@@ -192,9 +200,11 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         const poly = limits.exactPolygons && c.pts.length <= 28 ? buildExactPolygonBuilding(c.pts, gy, h, wallHex, roofHex) : null;
         const pitched = appendBuildingRoofDetails({
           cx: c.cx, cz: c.cz, w: c.w, d: c.d, gy, h, roofHex, wallHex,
-          seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6, wallGeos, roofGeos,
-          forceGable: isSacred || /house|bungalow|detached|residential/i.test(cls),
-          forceFlat: isTrade || isCivic
+          seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6,
+          isLuxEstate: typeof isLuxEstate !== 'undefined' ? isLuxEstate : false,
+          wallGeos, roofGeos,
+          forceGable: (isSacred || /house|bungalow|detached|residential/i.test(cls)) && !isLuxEstate,
+          forceFlat: isTrade || isCivic || isLuxEstate
         });
         if (poly) {
           encodeFacadeVariantUV(poly.wallGeo, variantIdx);

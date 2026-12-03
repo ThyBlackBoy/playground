@@ -4,7 +4,7 @@ import { THIRD_MAINLAND_WAYPOINTS } from '../world/bridges.mjs';
 import { latLngToLocal } from '../world/geo.mjs';
 import { HERO_SPECS } from '../world/landmarks/nigeria-heroes.mjs';
 
-const MIN_ZOOM = 12.5;
+const MIN_ZOOM = 11.0;
 
 function buildBridge() {
   const origin = THIRD_MAINLAND_WAYPOINTS[0];

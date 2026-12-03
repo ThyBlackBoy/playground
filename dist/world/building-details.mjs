@@ -49,6 +49,7 @@ export function appendBuildingRoofDetails({
   isNorthSahel,
   forceGable,
   forceFlat,
+  isLuxEstate = false,
   wallGeos,
   roofGeos
 }) {
@@ -61,6 +62,21 @@ export function appendBuildingRoofDetails({
     hip.scale(w + 0.55, 1, d + 0.55);
     hip.translate(cx, gy + h + pitchH * 0.5 - 0.15, cz);
     roofGeos.push(paintNonIndexed(hip, roofHex));
+    return true;
+  }
+
+  // 1B. Luxury island duplex/villa finish (Lekki / VI / Ikoyi): white parapet ring +
+  // balcony slab + glass railing strip + rooftop pergola (0 extra draw calls, estate look from photos)
+  if (isLuxEstate && w >= 6 && d >= 6 && w <= 42 && d <= 42) {
+    const lip = new THREE.BoxGeometry(w + 0.35, 1.1, d + 0.35);
+    lip.translate(cx, gy + h + 0.35, cz);
+    roofGeos.push(paintNonIndexed(lip, 0xf7f5ef));
+    const slab = new THREE.BoxGeometry(Math.min(w * 0.62, 9), 0.5, Math.min(d * 0.4, 3.4));
+    slab.translate(cx, gy + h * 0.62, cz + d * 0.5 + 0.9);
+    wallGeos.push(paintNonIndexed(slab, 0xefede7));
+    const rail = new THREE.BoxGeometry(Math.min(w * 0.62, 9), 0.55, 0.14);
+    rail.translate(cx, gy + h * 0.62 + 0.5, cz + d * 0.5 + 2.5);
+    roofGeos.push(paintNonIndexed(rail, 0x9fc3d8));
     return true;
   }
 
