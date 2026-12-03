@@ -85,7 +85,7 @@ export function buildRegionalStreetEdges({ roads, style, water, buildings, eleva
     const len = Math.hypot(dx, dz);
     if (len < 4.5) continue;
     const halfWidth = road.rw / 2;
-    const paved = urban && road.rw >= 6;
+    const paved = urban || road.rw >= 5;
     const width = paved ? style.width : 0.58;
     const sections = Math.ceil((len - 3) / 5);
     const blocked = (point) => {
