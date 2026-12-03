@@ -149,6 +149,12 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
       onRemoteChange?.();
     }
     p.meta = { ...p.meta, ...payload };
+    // Emote hop: bounce the avatar when a friend emotes
+    if (payload.emote && p.mesh) {
+      p.meta.emote = payload.emote;
+      p.meta.emoteAt = Date.now();
+      p.mesh.position.y += 0.6;
+    }
     if (payload.activity && p.mesh) {
       const old = p.mesh.children[0];
       if (old && old.isSprite) {
@@ -218,6 +224,12 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
         messages.push(payload);
         if (messages.length > 40) messages.shift();
         onChatMessage?.(payload, messages);
+      })
+      .on('broadcast', { event: 'emote' }, ({ payload }) => {
+        if (!payload?.emote) return;
+        const p = peers.get(payload.id);
+        if (p) { p.meta.emote = payload.emote; p.meta.emoteAt = Date.now(); }
+        onRemoteChange?.();
       })
       .on('presence', { event: 'leave' }, ({ key }) => {
         removePeer(key);
