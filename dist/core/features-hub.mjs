@@ -450,7 +450,8 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     }
     if (!isRafPaused?.()) {
       mobileControls.update();
-      minimap.update(dt, {
+      // smoothed: minimap redraw at ~20Hz is plenty, saves canvas cost
+      if ((envTick % 3) === 0) minimap.update(dt * 3, {
         terrain,
         focusPos,
         headingYaw: aerial.state.active ? aerial.state.yaw : camRig.state.yaw + Math.PI,
