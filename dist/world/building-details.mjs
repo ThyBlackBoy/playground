@@ -53,7 +53,7 @@ export function appendBuildingRoofDetails({
   wallGeos,
   roofGeos
 }) {
-''  // 1. Pitched / hipped corrugated roofs (OSM class forces gable for houses/churches, flat for trade/civic)
+  // 1. Pitched / hipped corrugated roofs (OSM class forces gable for houses/churches, flat for trade/civic)
   if (forceFlat && !forceGable) { /* flat commercial slab: fall through to rooftop details */ }
   else if ((!isNorthSahel || forceGable) && h <= (forceGable ? 16 : 11.2) && w >= 4.2 && d >= 4.2 && w <= 34 && d <= 34 && (forceGable || seedIdx % 3 !== 0)) {
     const pitchH = Math.min(3.4, Math.max(1.3, Math.min(w, d) * 0.24));
@@ -71,11 +71,14 @@ export function appendBuildingRoofDetails({
     const lip = new THREE.BoxGeometry(w + 0.35, 1.1, d + 0.35);
     lip.translate(cx, gy + h + 0.35, cz);
     roofGeos.push(paintNonIndexed(lip, 0xf7f5ef));
-    const slab = new THREE.BoxGeometry(Math.min(w * 0.62, 9), 0.5, Math.min(d * 0.4, 3.4));
-    slab.translate(cx, gy + h * 0.62, cz + d * 0.5 + 0.9);
+    if (!isLod0 || h < 6) return true;
+    const balconyWidth = Math.min(w * 0.62, 9);
+    const balconyDepth = Math.min(d * 0.4, 3.4);
+    const slab = new THREE.BoxGeometry(balconyWidth, 0.38, balconyDepth);
+    slab.translate(cx, gy + h * 0.62, cz + d * 0.5 + balconyDepth / 2 - 0.25);
     wallGeos.push(paintNonIndexed(slab, 0xefede7));
-    const rail = new THREE.BoxGeometry(Math.min(w * 0.62, 9), 0.55, 0.14);
-    rail.translate(cx, gy + h * 0.62 + 0.5, cz + d * 0.5 + 2.5);
+    const rail = new THREE.BoxGeometry(balconyWidth, 0.72, 0.14);
+    rail.translate(cx, gy + h * 0.62 + 0.55, cz + d * 0.5 + balconyDepth - 0.32);
     roofGeos.push(paintNonIndexed(rail, 0x9fc3d8));
     return true;
   }

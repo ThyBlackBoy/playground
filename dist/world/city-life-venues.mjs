@@ -1,3 +1,4 @@
+import { buildIjagunCampus } from './ijagun-campus.mjs';
 import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 // Lagos Life & PH Life (Port Harcourt Life) — Authentic City Districts,
 // Real-GPS Iconic Venues, and Authored 3D Landmark Hubs.
@@ -7,7 +8,7 @@ import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
-import { latLngToLocal } from './geo.mjs';
+import { IJAGUN_DROP, latLngToLocal } from './geo.mjs';
 
 // Oshodi hero-zone kit: one vertex-coloured merged mesh per venue (1 draw call).
 // paintKitGeo tints a part-geometry with its material colour so the whole kit
@@ -250,12 +251,14 @@ export function createCityLifeVenues({ scene, terrain }) {
   const blueMat = getCachedToonMaterial('roofPaint', { color: PALETTE.roofPaint });
   const roofMat = getCachedToonMaterial('zumaHero', { color: PALETTE.roofRust });
 
+  const campusColliders = [];
   let built = [];
   let activeVenues = [];
   const _pt = { x: 0, z: 0 };
   const _promptObj = { id: '', prompt: '', reply: '' };
 
   function clear() {
+    campusColliders.length = 0;
     for (const m of built) {
       group.remove(m);
       m.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -269,7 +272,9 @@ export function createCityLifeVenues({ scene, terrain }) {
     g.position.set(x, y, z);
     g.name = venue.id;
 
-    if (venue.style === 'adire') {
+    if (venue.id === 'tasued-ijebuode') {
+      buildIjagunCampus(g, terrain, getKitMat(), campusColliders);
+    } else if (venue.style === 'adire') {
       const parts = [];
       const indigo = [0x182949, 0x344a78, 0x27386e, 0x3d5b8a];
       const cream = 0xe0cda8;
@@ -1272,6 +1277,7 @@ _promptObj.venue = best.venue;
   return {
     group,
     rebuildForOrigin,
+    appendColliders(out) { out.push(...campusColliders); },
     update,
     findNearestInteractable,
     get activeCount() { return activeVenues.length; },

@@ -17,6 +17,8 @@ export const NIGERIA_BOUNDS = Object.freeze({
 });
 
 // Iconic real-world Nigerian drop zones (true WGS84 lat/lng coordinates)
+export const IJAGUN_DROP = Object.freeze({ lat: 6.78772, lng: 3.92883 });
+
 export const NIGERIA_PLACES = Object.freeze([
   { id: 'zuma-rock', name: 'Zuma Rock', region: 'Suleja, Niger State', lat: 9.1306, lng: 7.2336, dropAlt: 440, kind: 'landmark' },
   { id: 'ikeja-lagos', name: 'Ikeja · Allen & Unity Rd', region: 'Lagos State', lat: 6.6018, lng: 3.3515, dropAlt: 320, kind: 'city' },
@@ -38,6 +40,7 @@ export const NIGERIA_PLACES = Object.freeze([
   ABEOKUTA_ROUTE,
   { id: 'olumo-rock', name: 'Olumo Rock', region: 'Abeokuta, Ogun State', lat: 7.1672, lng: 3.3426, dropAlt: 360, kind: 'landmark' },
   { id: 'unilag-akoka', name: 'UNILAG Akoka Campus', region: 'Lagos Mainland · Student Zone', lat: 6.5158, lng: 3.3892, dropAlt: 340, kind: 'landmark' },
+  { id: 'tasued-ijebuode', name: 'TASUED Ijagun', region: 'Tai Solarin Federal University of Education ? Ogun', ...IJAGUN_DROP, dropAlt: 240, kind: 'landmark' },
   { id: 'lasu-ojo', name: 'LASU Ojo Campus', region: 'Lagos Mainland · Student Zone', lat: 6.4641, lng: 3.2033, dropAlt: 340, kind: 'landmark' },
   { id: 'covenant-ota', name: 'Covenant University · Ota', region: 'Ota, Ogun State', lat: 6.6718, lng: 3.1580, dropAlt: 340, kind: 'landmark' },
   { id: 'abeokuta-kuto', name: 'Abeokuta · Kuto & Itoku Market', region: 'Ogun State · Gateway', lat: 7.1452, lng: 3.3482, dropAlt: 340, kind: 'city' },

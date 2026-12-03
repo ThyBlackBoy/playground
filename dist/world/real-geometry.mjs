@@ -126,6 +126,8 @@ export function appendConnectedRoadSegment({
   isBridge,
   isExpressway,
   surfaceOnly = false,
+  joinStart = true,
+  joinEnd = true,
   surfaceTint = 0xb0b4ba,
   roadCount,
   roadGeos,
@@ -134,7 +136,7 @@ export function appendConnectedRoadSegment({
   const dx = p2.x - p1.x;
   const dz = p2.z - p1.z;
   const len = Math.hypot(dx, dz);
-  if (len < 1.2) return false;
+  if (len < 0.1) return false;
 
   const h1 = y1 != null ? y1 : my;
   const h2 = y2 != null ? y2 : my;
@@ -144,7 +146,7 @@ export function appendConnectedRoadSegment({
   const mz = (p1.z + p2.z) * 0.5;
   const midY = (h1 + h2) * 0.5;
   const yaw = Math.atan2(dx, dz);
-  const pitch = Math.max(-0.48, Math.min(0.48, -Math.atan2(dy, len)));
+  const pitch = -Math.atan2(dy, len);
 
   // Pure ash-grey asphalt tint (multiplies cleanly with the ash-grey road texture)
   const asphaltTint = isBridge ? 0xc4c8ce : isExpressway ? 0xb8bcc2 : surfaceTint;
@@ -158,35 +160,40 @@ export function appendConnectedRoadSegment({
     for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * len3d / 9);
     roadGeos.push(paintGeometry(ribbon, asphaltTint));
     ribbon.dispose();
-    return true;
+  } else {
+    const deckH = isBridge ? 1.05 : 0.72;
+    const seg = applyRoadBoxUVs(new THREE.BoxGeometry(rw, deckH, len3d + 0.45), len3d + 0.45);
+    if (Math.abs(pitch) > 0.002) seg.rotateX(pitch);
+    seg.rotateY(yaw);
+    seg.translate(mx, midY - deckH * 0.46, mz);
+    roadGeos.push(paintGeometry(seg, asphaltTint));
+    seg.dispose();
   }
-  const deckH = isBridge ? 1.05 : 0.72;
-  const seg = applyRoadBoxUVs(new THREE.BoxGeometry(rw, deckH, len3d + 0.45), len3d + 0.45);
-  if (Math.abs(pitch) > 0.002) seg.rotateX(pitch);
-  seg.rotateY(yaw);
-  seg.translate(mx, midY - deckH * 0.46, mz);
-  roadGeos.push(paintGeometry(seg, asphaltTint));
 
   // Seamless rounded asphalt junction disc placed at each endpoint's exact elevation (zero staircase steps!)
-  const endpoints = [[p1, h1], [p2, h2]];
-  for (const [pt, eh] of endpoints) {
-    const qx = Math.round(pt.x * 0.5);
-    const qz = Math.round(pt.z * 0.5);
-    const jKey = `${qx},${qz},${Math.round(rw)}`;
+  const endpoints = [[p1, h1, joinStart], [p2, h2, joinEnd]];
+  for (const [pt, eh, join] of endpoints) {
+    if (!join) continue;
+    const jKey = `${pt.x.toFixed(2)},${pt.z.toFixed(2)},${eh.toFixed(2)},${rw}`;
     if (!junctionSet.has(jKey)) {
       junctionSet.add(jKey);
       const discH = isBridge ? 1.02 : 0.68;
-      const disc = new THREE.CylinderGeometry(rw * 0.5, rw * 0.5, discH, 10);
+      const disc = surfaceOnly
+        ? new THREE.CircleGeometry(rw * 0.5, 10).rotateX(-Math.PI / 2)
+        : new THREE.CylinderGeometry(rw * 0.5, rw * 0.5, discH, 10);
       // Map top cap UVs to the pure asphalt center of the road texture (u=0.35) so no kerb stripes appear in junctions!
       const uv = disc.attributes.uv;
       if (uv) {
         for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.35, 0.5);
         uv.needsUpdate = true;
       }
-      disc.translate(pt.x, eh - discH * 0.47, pt.z);
+      disc.translate(pt.x, surfaceOnly ? eh + 0.027 : eh - discH * 0.47, pt.z);
       roadGeos.push(paintGeometry(disc, asphaltTint));
+      disc.dispose();
     }
   }
+
+  if (surfaceOnly) return true;
 
   if (isBridge && roadCount % 2 === 0) {
     const pier = new THREE.BoxGeometry(rw * 0.58, 8.2, 2.2);

@@ -1,3 +1,4 @@
+import { ijagunSitesInWorld, replacesIjagunBuilding } from './ijagun-campus.mjs';
 // Tile mesh construction for Live Real-Nigeria 3D Tiles (§1 split, zero behaviour change).
 
 import * as THREE from 'three';
@@ -27,6 +28,12 @@ export const ROAD_WIDTH = {
   service: 4.5,
   path: 2.8
 };
+
+function mappedHex(value) {
+  if (typeof value !== 'string') return null;
+  const hex = value.trim();
+  return /^#[0-9a-f]{6}$/i.test(hex) ? Number.parseInt(hex.slice(1), 16) : null;
+}
 
 export function paintGeo(geo, hex) {
   const nonIdx = geo.index ? geo.toNonIndexed() : geo;
@@ -117,6 +124,8 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     return (rr << 16) | (gg << 8) | bb;
   };
 
+  const ijagunSites = bounds.south < 6.789 && bounds.north > 6.784
+    && bounds.west < 3.933 && bounds.east > 3.927 ? ijagunSitesInWorld(origin) : [];
   if (bLayer && bLayer.features.length > 0) {
     const ext = bLayer.extent || 4096;
     const candidates = [];
@@ -139,7 +148,8 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         if (w < limits.minFootprintM || d < limits.minFootprintM || w > 160 || d > 160) continue;
         const cx = (minX + maxX) * 0.5;
         const cz = (minZ + maxZ) * 0.5;
-        candidates.push({ cx, cz, w, d, pts, hRaw, cls: (f.props.class || ''), area: w * d, dist: Math.hypot(cx, cz) });
+        if (replacesIjagunBuilding(ijagunSites, cx, cz)) continue;
+        candidates.push({ cx, cz, w, d, pts, hRaw, cls: (f.props.class || ''), props: f.props, area: w * d, dist: Math.hypot(cx, cz) });
       }
     }
     if (lod === 2) candidates.sort((a, b) => (b.hRaw * 20 + b.area) - (a.hRaw * 20 + a.area));
@@ -191,6 +201,12 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       if (isSacred) roofHex = 0x8f3b2c;
       else if (isShed) roofHex = 0x6b7280;
       else if (isLuxEstate) roofHex = 0x3b4856;
+      const mappedWall = mappedHex(c.props['building:colour'] || c.props['building:color']);
+      const mappedRoof = mappedHex(c.props['roof:colour'] || c.props['roof:color']);
+      if (mappedWall !== null && !isGlass) wallHex = mappedWall;
+      if (mappedRoof !== null) roofHex = mappedRoof;
+      const roofShape = c.props['roof:shape'];
+      const pitchedRoof = ['gabled', 'hipped', 'pyramidal'].includes(roofShape);
       const variantIdx = pickBuildingFacadeVariant(tx, ty, i, h, glassThreshold);
 
       // Probability/coverage mask (§5): when Photoreal 3D Tiles cover this area, keep procedural
@@ -203,8 +219,8 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
           seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6,
           isLuxEstate: typeof isLuxEstate !== 'undefined' ? isLuxEstate : false,
           wallGeos, roofGeos,
-          forceGable: (isSacred || /house|bungalow|detached|residential/i.test(cls)) && !isLuxEstate,
-          forceFlat: isTrade || isCivic || isLuxEstate
+          forceGable: !isLuxEstate && (pitchedRoof || (roofShape !== 'flat' && (isSacred || /house|bungalow|detached|residential/i.test(cls)))),
+          forceFlat: roofShape === 'flat' || isTrade || isCivic || isLuxEstate
         });
         if (poly) {
           encodeFacadeVariantUV(poly.wallGeo, variantIdx);
@@ -240,6 +256,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const roadGeos = [];
   const roadSegments = [];
   const junctionSet = new Set();
+  const groundRoadLift = 0.48;
   let roadCount = 0;
   if (rLayer && rLayer.features.length > 0) {
     const ext = rLayer.extent || 4096;
@@ -260,14 +277,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       const oneWayTag = f.props.oneway;
       const oneway = Number(oneWayTag) === -1 ? -1 : oneWayTag === 'yes' || Number(oneWayTag) === 1 ? 1 : 0;
       const drivable = cls !== 'path' && cls !== 'track' && cls !== 'pedestrian';
-      const lift = isBridge
-        ? 5.6
-        : cls === 'motorway' ? 0.58
-        : cls === 'trunk' ? 0.54
-        : cls === 'primary' ? 0.50
-        : cls === 'secondary' ? 0.46
-        : cls === 'tertiary' ? 0.42
-        : cls === 'minor' ? 0.38 : 0.34;
+      const lift = isBridge ? 5.6 : groundRoadLift;
 
       for (const line of f.paths) {
         const points = [];
@@ -284,7 +294,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         const deckLift = (along) => {
           if (!startRamp && !endRamp) return lift;
           const approach = Math.min(startRamp ? along : Infinity, endRamp ? totalLength - along : Infinity);
-          return 0.48 + (lift - 0.48) * THREE.MathUtils.smoothstep(approach, 0, rampLength);
+          return groundRoadLift + (lift - groundRoadLift) * THREE.MathUtils.smoothstep(approach, 0, rampLength);
         };
         let distanceAlong = 0;
         for (let i = 0; i < line.length - 2; i += 2) {
@@ -293,9 +303,9 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
           const segDist = Math.hypot(rawP2.x - rawP1.x, rawP2.z - rawP1.z);
           const startDistance = distanceAlong;
           distanceAlong += segDist;
-          if (segDist < 1.2) continue;
+          if (segDist < 0.1) continue;
 
-          const steps = segDist > 22 ? Math.min(6, Math.ceil(segDist / 22)) : 1;
+          const steps = segDist > 22 ? Math.ceil(segDist / 22) : 1;
           for (let s = 0; s < steps; s++) {
             const t0 = s / steps;
             const t1 = (s + 1) / steps;
@@ -309,7 +319,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
 
             const surfaceOnly = roadCount >= limits.maxRoads && !isBridge;
             if (appendConnectedRoadSegment({ p1, p2, rw, y1, y2, my, isBridge, isExpressway,
-              surfaceOnly, surfaceTint: streetStyle.asphalt, roadCount, roadGeos, junctionSet })) {
+              surfaceOnly, joinStart: s === 0, joinEnd: s === steps - 1, surfaceTint: streetStyle.asphalt, roadCount, roadGeos, junctionSet })) {
               roadCount++;
               roadSegments.push({ x1: p1.x, z1: p1.z, x2: p2.x, z2: p2.z, rw, y1: y1 + 0.03, y2: y2 + 0.03,
                 isBridge, oneway, drivable,

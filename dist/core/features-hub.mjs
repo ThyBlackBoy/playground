@@ -560,6 +560,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
   return {
     appendStaticColliders(out) {
       assignedLife.appendColliders(out);
+      cityLife.appendColliders(out);
       glbDressings.appendColliders(out);
       liveTraffic.appendColliders(out);
     },
