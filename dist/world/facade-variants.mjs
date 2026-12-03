@@ -65,7 +65,7 @@ function drawResidentialPanel(ctx, ox, oy, W, H, variant) {
       ctx.fillStyle = variant === 1 ? '#e6dec8' : '#faf7f2';
       ctx.fillRect(wx - 6, wy - 6, ww + 12, wh + 12);
 
-      const lit = ((r * 5 + c * 3 + variant * 2) % 5) === 0;
+      const lit = ((r * 5 + c * 3 + variant * 2) % 5) === 0 || ((r * 7 + c * 2 + variant * 3) % 7) === 0;
       const g = ctx.createLinearGradient(wx, wy, wx, wy + wh);
       if (lit) {
         g.addColorStop(0, '#789ab2');
