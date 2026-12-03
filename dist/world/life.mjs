@@ -592,7 +592,10 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
           const vz = Math.cos(ang) * n.angVel;
           heading = Math.atan2(vx, vz);
         } else if (distSq < 30) {
-          heading = Math.atan2(fx - rx, fz - rz);
+          // Hawkers approach the player to sell; social NPCs face and wave
+          if (!n.isSocial && distSq < 12 && distSq > 1.2) {
+            heading = Math.atan2(fx - rx, fz - rz);
+          } else heading = Math.atan2(fx - rx, fz - rz);
           if (n.waveAct && n.idleAct) {
             n.waveAct.enabled = true;
             n.waveAct.setEffectiveWeight(0.85);
