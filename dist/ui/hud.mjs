@@ -78,6 +78,8 @@ export function createHud({
     playerPos = null,
     playerGps = null,
     playerSpeed = 0,
+    rainW = 0,
+    rainGear = false,
     camera = null
   } = {}) {
     if (viewBadgeElement) {
@@ -109,7 +111,8 @@ export function createHud({
         const aglFt = Math.round(aerialState.agl * 3.281);
         const vsFpm = Math.round((aerialState.vy || 0) * 196.85);
         const vsTag = vsFpm >= 0 ? `+${vsFpm}` : `${vsFpm}`;
-        const text = `ALT ${aglFt} ft AGL · ${modeLabel} · ${spdVal} · ${vsTag} fpm | ${controlsLabel}`;
+        const rainTag = rainW > 0.35 ? (rainGear ? ' · ☔ RAIN GEAR ON' : ' · 🌧 RAIN') : '';
+        const text = `ALT ${aglFt} ft AGL · ${modeLabel} · ${spdVal} · ${vsTag} fpm${rainTag} | ${controlsLabel}`;
         if (text !== lastAerialText) {
           aerialElement.textContent = text;
           lastAerialText = text;

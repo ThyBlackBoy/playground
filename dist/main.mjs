@@ -185,7 +185,7 @@ const _lookDelta = { x: 0, y: 0 };
 const _exitPos = new THREE.Vector3();
 const _locoInput = { forward: 0, right: 0, run: false, sprint: false, jump: false };
 const _wardrobeIdle = { forward: 0, right: 0, run: false, sprint: false, jump: false };
-const _hudState = { activePrompt: null, cameraMode: 'TP', fpBlend: 0, aerialState: null, waypoint: null, playerPos: null };
+const _hudState = { activePrompt: null, rainW: 0, rainGear: false, cameraMode: 'TP', fpBlend: 0, aerialState: null, waypoint: null, playerPos: null };
 const _vehPrompt = { id: '', prompt: '' };
 
 let activeVehicle = null;
@@ -683,6 +683,8 @@ if (input.consumeTeleport()) {
   _hudState.cameraMode = activeVehicle ? 'CHASE' : camRig.state.mode;
   _hudState.fpBlend = activeVehicle ? 0 : camRig.state.fpBlend;
   _hudState.aerialState = aerial.state;
+  _hudState.rainW = time.state?.seasonWeights?.rainy || 0;
+  _hudState.rainGear = (features?.wardrobe?.loadout?.cloth === 'raincoat');
   _hudState.waypoint = null;
   _hudState.playerGps = null;
   _hudState.playerSpeed = Math.hypot(_focusVel.x, _focusVel.z);
