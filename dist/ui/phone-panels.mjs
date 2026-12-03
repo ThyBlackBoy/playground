@@ -440,16 +440,16 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
 
   function renderLife() {
     appHeader('🏙️ City Life & State Hubs', 'Real GPS');
-    const row = document.createElement('div'); row.className = 'np-row';
-    for (const [id, lbl] of [['lagos', 'Lagos'], ['campus', 'Campuses'], ['ogun', 'Ogun'], ['ph', 'Port Harcourt'], ['states', '36 States']]) {
+    const row = document.createElement('div'); row.className = 'np-row'; row.style.flexWrap = 'nowrap'; row.style.overflowX = 'auto';
+    for (const [id, lbl] of [['lagos', 'Lagos'], ['campus', 'Campus'], ['ogun', 'Ogun'], ['ph', 'PH'], ['states', 'States']]) {
       const b = document.createElement('button');
       b.className = `np-item${state.activeCity === id ? ' active' : ''}`;
-      b.style.flex = '1'; b.style.justifyContent = 'center'; b.style.padding = '6px'; b.textContent = lbl;
+      b.style.flex = '1 1 0'; b.style.minWidth = '0'; b.style.justifyContent = 'center'; b.style.padding = '6px 2px'; b.style.fontSize = '10.5px'; b.textContent = lbl;
       b.addEventListener('click', () => { state.activeCity = id; renderBody(); });
       row.appendChild(b);
     }
     screenEl.appendChild(row);
-    const list = state.activeCity === 'lagos' ? LAGOS_LIFE_VENUES.filter((v) => v.category !== 'Campus')
+    const list = state.activeCity === 'lagos' ? LAGOS_LIFE_VENUES
       : state.activeCity === 'campus' ? ALL_CITY_LIFE_VENUES.filter((v) => v.category === 'Campus')
       : state.activeCity === 'ogun' ? ALL_CITY_LIFE_VENUES.filter((v) => v.city === 'ogun')
       : state.activeCity === 'ph' ? PH_LIFE_VENUES : STATE_HOTSPOT_VENUES;
