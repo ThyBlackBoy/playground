@@ -54,7 +54,7 @@ export function tileCoordToLocal(px, py, extent, bounds, origin) {
   return latLngToLocal(lat, lng, origin);
 }
 
-export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, elevation, materials, suppressBuildings = false }) {
+export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, elevation, materials, suppressBuildings = false, residentGround = null }) {
   const { wallMat, glassWallMat, roofMat, roadMat, waterMat, trunkMat, canopyMat } = materials;
   const limits = getLodLimits(lod, preset);
   const tileGroup = new THREE.Group();
@@ -62,12 +62,6 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const biome = nigeriaBiomeAt((bounds.north + bounds.south) * 0.5);
   const tileColliders = [];
   const roadSpots = [];
-
-  // 1. Real Satellite-Draped Mapterhorn 3D Ground Surface (LOD-scaled mesh tessellation)
-  tileGroup.add(buildSatelliteGroundMesh({
-    z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome,
-    segs: lod === 0 ? 24 : lod === 1 ? 16 : 8
-  }));
 
   // 2. Real OSM/OpenFreeMap Buildings (district-aware Lagos glass towers, modern duplexes & regional walls)
   const bLayer = layers.building;
@@ -433,5 +427,11 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     tileColliders, roadSegments, waterBoxes, tileCoordToLocal, trunkMat, canopyMat, maxTrees: limits.maxTrees, tileGroup
   });
 
-  return { tileGroup, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
+  // Update height and tessellation without dropping the already loaded imagery.
+  const ground = buildSatelliteGroundMesh({
+    z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome, residentGround,
+    segs: lod === 0 ? 24 : lod === 1 ? 16 : 8
+  });
+  tileGroup.add(ground);
+  return { tileGroup, ground, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
 }

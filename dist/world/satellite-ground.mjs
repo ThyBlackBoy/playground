@@ -101,7 +101,7 @@ export function buildCrispTerrainGroundMesh({ bounds, origin, elevation, biome, 
  * Builds a UV-mapped 3D elevation ground mesh for tile (tx, ty) at zoom z and streams
  * the exact matching real-world satellite imagery tile onto it.
  */
-export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation, biome, segs = 24 }) {
+export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation, biome, segs = 24, residentGround = null }) {
   const verts = (segs + 1) * (segs + 1);
   const positions = new Float32Array(verts * 3);
   const uvs = new Float32Array(verts * 2);
@@ -156,6 +156,12 @@ export function buildSatelliteGroundMesh({ z, tx, ty, bounds, origin, elevation,
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeVertexNormals();
+
+  if (residentGround) {
+    residentGround.geometry.dispose();
+    residentGround.geometry = geo;
+    return residentGround;
+  }
 
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = new THREE.Mesh(geo, mat);

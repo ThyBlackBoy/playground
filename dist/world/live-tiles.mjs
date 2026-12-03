@@ -63,12 +63,13 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     }
   }
 
-  function buildTile(tx, ty, layers, origin, lod = 0) {
+  function buildTile(tx, ty, layers, origin, lod = 0, residentGround = null) {
     return buildLiveTileGroup({
       tx, ty, layers, origin, lod,
       preset: getPreset(),
       elevation,
       materials,
+      residentGround,
       suppressBuildings: photorealCovered
     });
   }
@@ -120,6 +121,10 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
     waterUniforms.uTime.value += dt;
+    const vx = playerVel?.x ?? 0;
+    const vz = playerVel?.z ?? 0;
+    const speed = Math.hypot(vx, vz);
+    pool.lastFlightSpeed = speed;
     pool.flushOneQueuedTile(dt);
     // smoothed: skip stream math + horizon moves when the player is nearly still
     const _moved = Math.hypot(playerPos.x - _lastSX, playerPos.z - _lastSZ);
@@ -129,10 +134,6 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     streamTimer -= dt;
     if (streamTimer > 0) return;
 
-    const vx = playerVel ? playerVel.x : 0;
-    const vz = playerVel ? playerVel.z : 0;
-    const speed = Math.hypot(vx, vz);
-    pool.lastFlightSpeed = speed;
     streamTimer = speed > 100 ? 0.08 : speed > 35 ? 0.14 : STREAM_INTERVAL;
 
     let aheadX = playerPos.x;
@@ -158,25 +159,22 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     leadTy = leadTile.ty;
     leadMetres = Math.hypot(aheadX - playerPos.x, aheadZ - playerPos.z);
 
-    if (leadTile.tx !== pool.anchorTx || leadTile.ty !== pool.anchorTy) {
-      pool.requestGrid(leadTile.tx, leadTile.ty, activeOrigin, hereKey);
+    if (hereTile.tx !== pool.anchorTx || hereTile.ty !== pool.anchorTy) {
+      pool.requestGrid(hereTile.tx, hereTile.ty, activeOrigin, hereKey);
     } else if (!pool.loadedTiles.has(hereKey)) {
-      pool.wanted.add(hereKey);
       pool.ensureTile(hereTile.tx, hereTile.ty, activeOrigin, computeDesiredLod(hereTile.tx, hereTile.ty, hereTile.tx, hereTile.ty, speed));
-    } else {
+    } else if (playerPos.y - localGroundY < 90) {
       pool.promoteNearestTile(hereTile.tx, hereTile.ty);
     }
 
-    if (speed > 45) {
-      const dirX = vx / speed;
-      const dirZ = vz / speed;
-      const farLatLng = localToLatLng(aheadX + dirX * 1800, aheadZ + dirZ * 1800, activeOrigin);
-      const farTile = latLngToTile(farLatLng.lat, farLatLng.lng, MVT_ZOOM);
-      const farKey = `${farTile.tx},${farTile.ty}`;
-      if (!pool.loadedTiles.has(farKey)) {
-        pool.wanted.add(farKey);
-        pool.ensureTile(farTile.tx, farTile.ty, activeOrigin, 2);
-      }
+    // Look ahead with spare residency only. Braking never shifts the loaded
+    // neighbourhood backward or discards tiles already around the player.
+    const preset = getPreset();
+    if (pool.loadedTiles.size < preset.maxResidentTiles
+      && Math.max(Math.abs(leadTile.tx - hereTile.tx), Math.abs(leadTile.ty - hereTile.ty)) <= preset.pruneRadius
+      && !pool.loadedTiles.has(`${leadTx},${leadTy}`)) {
+      pool.wanted.add(`${leadTx},${leadTy}`);
+      pool.ensureTile(leadTx, leadTy, activeOrigin, 2);
     }
   }
 

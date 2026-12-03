@@ -105,6 +105,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
       lastUsed: performance.now(),
       layers: keepLayers ? layers : null,
       group: built.tileGroup,
+      ground: built.ground,
       colliders: built.tileColliders,
       roadSegments: built.roadSegments,
       roadSpots: built.roadSpots,
@@ -142,7 +143,8 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
       existing.lastUsed = performance.now();
       return;
     }
-    loadedTiles.set(key, { loading: true, tx, ty, lod, lastUsed: performance.now() });
+    const request = { loading: true, tx, ty, lod, lastUsed: performance.now() };
+    loadedTiles.set(key, request);
 
     const tileKey = tx + '/' + ty;
     const names = ['building', 'transportation', 'water', 'landcover', 'park', 'poi'];
@@ -159,13 +161,14 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
         const url = tpl.replace('{z}', MVT_ZOOM).replace('{x}', tx).replace('{y}', ty);
         layers = await decodeTileOffThread(url, names, 'ofm:' + MVT_ZOOM + '/' + tileKey);
       }
+      if (loadedTiles.get(key) !== request) return;
       if (!layers || activeOrigin !== originSnapshot || !wanted.has(key)) {
         loadedTiles.delete(key);
         return;
       }
-      pendingBuildQueue.push({ type: 'base', key, tx, ty, layers, originSnapshot, lod });
+      pendingBuildQueue.push({ type: 'base', key, tx, ty, layers, originSnapshot, lod, request });
     } catch {
-      loadedTiles.delete(key);
+      if (loadedTiles.get(key) === request) loadedTiles.delete(key);
     }
   }
 
@@ -185,6 +188,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
         }
       }
       const job = pendingBuildQueue.splice(bestIdx, 1)[0];
+      if (job.type === 'base' && loadedTiles.get(job.key) !== job.request) continue;
       if (job.originSnapshot !== activeOrigin || !wanted.has(job.key)) {
         if (job.type === 'base') loadedTiles.delete(job.key);
         continue;
@@ -193,7 +197,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
         if (lastFlightSpeed > 25) continue;
         const cur = loadedTiles.get(job.key);
         if (!cur || !cur.group || cur.lod !== 0) continue;
-        const upgraded = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, 0);
+        const upgraded = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, 0, cur.ground);
         disposeTileGroup(cur.group);
         mountBuiltTile(job.key, job.tx, job.ty, upgraded, job.layers, false);
         mountCooldown = 0.16;
@@ -203,7 +207,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
         if (lastFlightSpeed > 35) continue;
         const cur = loadedTiles.get(job.key);
         if (!cur || !cur.group || cur.lod <= job.lod) continue;
-        const rebuilt = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, job.lod);
+        const rebuilt = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, job.lod, cur.ground);
         disposeTileGroup(cur.group);
         mountBuiltTile(job.key, job.tx, job.ty, rebuilt, job.layers, job.lod > 0);
         if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
@@ -213,7 +217,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
       const built = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, job.lod);
       mountBuiltTile(job.key, job.tx, job.ty, built, job.layers, job.lod > 0);
       if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
-      mountCooldown = 0;
+      mountCooldown = 0.08;
       return;
     }
   }
@@ -271,6 +275,8 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
     roadSegments.length = 0;
     roadRevision++;
     activeRoadSpawn = null;
+    lastFlightSpeed = 0;
+    mountCooldown = 0;
   }
 
   return {

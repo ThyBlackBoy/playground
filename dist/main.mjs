@@ -312,6 +312,7 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
   parkedAtLiveRoad = false;
   if (activeVehicle) exitVehicle();
   setSandboxVisibility(false);
+  _prevFocusValid = false;
   terrain.setRealOrigin(lat, lng, name);
   liveTiles.activateRealNigeria(lat, lng, name);
   features.onOriginChanged();
