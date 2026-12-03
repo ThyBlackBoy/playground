@@ -795,6 +795,11 @@ export function createCityLifeVenues({ scene, terrain }) {
         part(0.5, 7, 0.5, px, 3.5, 2, concreteMat);
         part(2.8, 1.1, 2.8, px, 7.4, 2, greenMat);
       }
+      // Residents + joggers on the boulevard + estate lamps + security barrier
+      for (let li = 0; li < 5; li++) { part(0.5, 1.75, 0.5, -10 + li * 4.6, 0.9, 8 + (li % 2), li % 2 ? blueMat : goldMat); part(0.6, 0.6, 0.6, -10 + li * 4.6, 1.95, 8 + (li % 2), greenMat); }
+      for (let li = 0; li < 3; li++) { const lx = -12 + li * 12; part(0.3, 7.5, 0.3, lx, 3.75, -12, concreteMat); part(2.2, 0.3, 0.3, lx + 1.0, 7.4, -12, goldMat); }
+      part(6, 0.3, 0.3, -14, 1.2, 12, roofMat);
+      part(0.4, 1.2, 0.4, -17, 0.6, 12, concreteMat);
       const merged = mergeGeometries(parts, false);
       for (const gg of parts) gg.dispose();
       const hero = new THREE.Mesh(merged, getKitMat());
