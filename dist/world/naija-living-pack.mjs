@@ -12,6 +12,7 @@
 // 20. Colorful Nigerian Hot Air Balloons drifting over Abuja & Zuma Rock
 
 import * as THREE from 'three';
+import { getCachedToonMaterial } from '../core/renderer.mjs';
 
 const JET_COUNT = 3;
 const BALLOON_COUNT = 5;
@@ -139,16 +140,16 @@ export function createNaijaLivingPack({ scene, terrain }) {
   // #21 Lagos rain life: NPC umbrellas + nylon raincoats (instanced, follow player crowd)
   const UMB_COUNT = 10;
   const umbCanopyGeo = new THREE.ConeGeometry(0.85, 0.45, 8);
-  const umbCanopyMat = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.6 });
+  const umbCanopyMat = getCachedToonMaterial('rainUmbrella', { color: 0xd93829 });
   const umbStickGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.1, 5);
-  const umbStickMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 });
+  const umbStickMat = getCachedToonMaterial('concrete', { color: 0x9aa3ad });
   const umbCanopyInst = new THREE.InstancedMesh(umbCanopyGeo, umbCanopyMat, UMB_COUNT);
   const umbStickInst = new THREE.InstancedMesh(umbStickGeo, umbStickMat, UMB_COUNT);
   umbCanopyInst.frustumCulled = false; umbStickInst.frustumCulled = false;
   umbCanopyInst.visible = false; umbStickInst.visible = false;
   group.add(umbCanopyInst, umbStickInst);
   const coatGeo = new THREE.ConeGeometry(0.55, 1.5, 7);
-  const coatMat = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.35, transparent: true, opacity: 0.92 });
+  const coatMat = getCachedToonMaterial('danfoYellow', { color: 0xf2b705 });
   const coatInst = new THREE.InstancedMesh(coatGeo, coatMat, UMB_COUNT);
   coatInst.frustumCulled = false; coatInst.visible = false;
   group.add(coatInst);
