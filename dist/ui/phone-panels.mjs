@@ -279,6 +279,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
       b.textContent = r.label.replace(' Lobby', '');
       b.addEventListener('click', async () => {
         await multiplayer.joinRoom(r.code);
+        if (Number.isFinite(r.lat) && Number.isFinite(r.lng)) onTeleportBookmark?.({ name: r.label, lat: r.lat, lng: r.lng });
         onToast?.(`Switched to ${r.label}`);
         renderBody();
       });

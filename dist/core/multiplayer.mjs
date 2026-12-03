@@ -14,10 +14,13 @@ const SUPABASE_KEY = 'sb_publishable_s93x5_3CI4yWhPdR1lhBPw_yH3qpLaA';
 const SUPABASE_ESM = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 export const PUBLIC_ROOMS = Object.freeze([
-  { code: 'LAGOS-PUBLIC', label: 'Lagos Public Lobby' },
-  { code: 'ABUJA-PUBLIC', label: 'Abuja FCT Lobby' },
-  { code: 'PH-PUBLIC', label: 'Port Harcourt Lobby' },
-  { code: 'NIGERIA-ALL', label: 'All-Nigeria Free Roam' }
+  { code: 'LAGOS-PUBLIC', label: 'Lagos Public Lobby', lat: 6.5244, lng: 3.3792 },
+  { code: 'OSHODI-NOW', label: 'Oshodi Right Now', lat: 6.5538, lng: 3.3421 },
+  { code: 'IKEJA-NOW', label: 'Ikeja Right Now', lat: 6.6018, lng: 3.3515 },
+  { code: 'VI-BEACH', label: 'VI Beach Party', lat: 6.4231, lng: 3.4438 },
+  { code: 'ABUJA-PUBLIC', label: 'Abuja FCT Lobby', lat: 9.0579, lng: 7.4951 },
+  { code: 'PH-PUBLIC', label: 'Port Harcourt Lobby', lat: 4.8156, lng: 7.0498 },
+  { code: 'NIGERIA-ALL', label: 'All-Nigeria Free Roam', lat: null, lng: null }
 ]);
 
 const OUTFIT_HEX = {
