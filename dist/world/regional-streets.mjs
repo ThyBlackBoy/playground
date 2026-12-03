@@ -124,6 +124,8 @@ export function buildRegionalStreetEdges({ roads, style, water, buildings, eleva
           strip(halfWidth, curb, 0.105, 0.105, style.curb);
           strip(halfWidth, halfWidth, -0.01, 0.105, style.curb);
           if (style.drain) strip(curb, walk, 0.02, 0.02, 0x555b54);
+          // Lagos pothole patches: darker asphalt dabs on the carriageway edge
+          if ((road.x1 * 0.37 + road.z1 * 0.73 + section * 1.7) % 1 > 0.72) strip(halfWidth - 1.1, halfWidth - 0.2, 0.115, 0.115, 0x3a3f45);
           strip(walk, outer - 0.1, 0.08, 0.075, style.pavement);
           strip(outer - 0.1, outer, 0.075, null, style.verge);
         }
