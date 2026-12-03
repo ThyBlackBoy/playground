@@ -20,7 +20,7 @@ const FIREFLY_COUNT = 42;
 const DUST_COUNT = 36;
 const _dummy = new THREE.Object3D();
 
-export function createNaijaLivingPack({ scene, terrain }) {
+export function createNaijaLivingPack({ scene, terrain, onThunder }) {
   const group = new THREE.Group();
   group.name = 'NaijaLivingAtmospherePack';
   scene.add(group);
@@ -255,7 +255,7 @@ export function createNaijaLivingPack({ scene, terrain }) {
       if (lightningTimer <= 0) {
         lightningTimer = 7 + Math.random() * 11;
         flashDecay = 1.0;
-        playThunder();
+        playThunder(); onThunder?.(0.4 + Math.random() * 1.2);
       }
     }
 

@@ -107,7 +107,7 @@ export function createFeaturesHub({
     onToast: (msg, d) => hud.showToast(msg, d),
     onScore: (ev) => gameplayPack.award(ev)
   });
-  const livingPack = createNaijaLivingPack({ scene, terrain });
+  const livingPack = createNaijaLivingPack({ scene, terrain, onThunder: (delay) => sound.triggerThunder(delay) });
   const vehiclePack = createNaijaVehicleAndLifePack({
     scene, camRig, terrain, getActiveVehicle,
     onToast: (msg, d) => hud.showToast(msg, d),

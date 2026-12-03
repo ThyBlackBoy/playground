@@ -89,11 +89,34 @@ export function createMiniGames({ scene, terrain, triggerRealNigeriaSkyDrop, onS
     tagBot = null;
   }
 
+  const BEST_KEY = 'gwn_minigame_bests_v1';
+  function loadBests() { try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); } catch { return {}; } }
+  function saveBest(gameId, scoreVal, timeVal) {
+    try {
+      const b = loadBests();
+      const prev = b[gameId];
+      if (!prev || scoreVal > prev.score || (scoreVal === prev.score && timeVal < prev.time)) {
+        b[gameId] = { score: scoreVal, time: Math.round(timeVal * 10) / 10, when: Date.now() };
+        localStorage.setItem(BEST_KEY, JSON.stringify(b));
+        return true;
+      }
+    } catch {}
+    return false;
+  }
   function stopGame() {
+    if (activeGame && score > 0) {
+      const isRecord = saveBest(activeGame, score, timer);
+      hud?.showToast?.(isRecord ? ('New personal best in ' + activeGame + ': ' + score + ' gates!') : ('Mini-game ended — ' + score + ' gates'));
+    } else {
+      activeGame = null;
+      clearArena();
+      banner.hidden = true;
+      hud?.showToast?.('Mini-game ended');
+      return;
+    }
     activeGame = null;
     clearArena();
     banner.hidden = true;
-    hud?.showToast?.('Mini-game ended');
   }
   banner.querySelector('#gwnGameStop').addEventListener('click', stopGame);
 

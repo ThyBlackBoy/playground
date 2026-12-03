@@ -373,6 +373,14 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
     return { added: target };
   }
 
+  const EMOTES = ['wave', 'dance', 'cheer', 'point', 'sit'];
+  function sendEmote(emote) {
+    const clean = String(emote || '').trim().toLowerCase().slice(0, 16);
+    if (!EMOTES.includes(clean)) return { error: 'Emote must be one of: ' + EMOTES.join(', ') };
+    if (channel) channel.send({ type: 'broadcast', event: 'emote', payload: { id: user?.id || guestId, name: profile?.display_name || 'Naija Guest', emote: clean, at: Date.now() } }).catch(() => {});
+    sendChatMessage(clean, clean);
+    return { emote: clean };
+  }
   async function sendChatMessage(body, emote = null) {
     const clean = String(body || '').trim().slice(0, 240);
     if (!clean) return;
@@ -480,6 +488,8 @@ export function createMultiplayer({ scene, terrain, getLocalOrigin, onRemoteChan
     loadFriends,
     joinRoom,
     sendChatMessage,
+    sendEmote,
+    EMOTES,
     update
   };
 }

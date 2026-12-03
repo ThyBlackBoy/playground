@@ -19,6 +19,7 @@ export function createSoundEngine() {
   let unlocked = false;
   let muted = false;
   let wasBoosting = false;
+let crowdGain = null;
   let lastHorn = -Infinity;
 
   function ensureContext() {
@@ -77,6 +78,20 @@ export function createSoundEngine() {
       rainGain = ctx.createGain();
       rainGain.gain.value = 0;
       rainSrc.connect(rainFilter).connect(rainGain).connect(masterGain);
+
+      // 4. Lagos street crowd chatter channel (band-limited murmur)
+      const crowdSrc = ctx.createBufferSource();
+      crowdSrc.buffer = buf;
+      crowdSrc.loop = true;
+      crowdSrc.playbackRate.value = 0.5;
+      const crowdFilter = ctx.createBiquadFilter();
+      crowdFilter.type = 'bandpass';
+      crowdFilter.frequency.value = 700;
+      crowdFilter.Q.value = 0.6;
+      crowdGain = ctx.createGain();
+      crowdGain.gain.value = 0;
+      crowdSrc.connect(crowdFilter).connect(crowdGain).connect(masterGain);
+      crowdSrc.start();
       rainSrc.start();
 
       unlocked = true;
@@ -101,7 +116,27 @@ export function createSoundEngine() {
     osc.stop(now + 0.44);
   }
 
-  function onFirstGesture() {
+  function triggerThunder(delaySec = 0) {
+  if (!unlocked || muted || !ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime + Math.max(0, delaySec);
+  const dur = 1.4;
+  const src = ctx.createBufferSource();
+  const sr = ctx.sampleRate;
+  const buf = ctx.createBuffer(1, Math.floor(sr * dur), sr);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.45));
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(900, now);
+  f.frequency.exponentialRampToValueAtTime(90, now + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.4, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  src.connect(f).connect(g).connect(masterGain);
+  src.start(now);
+}
+function onFirstGesture() {
     ensureContext();
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -170,10 +205,14 @@ export function createSoundEngine() {
 
     // Rain patter
     rainGain.gain.setTargetAtTime(rainW * 0.16, now, 0.15);
+    // Lagos street crowd murmur near ground in city areas
+    const nearGround = isAir ? Math.max(0, 1 - (aerialState.agl || 0) / 60) : 1;
+    if (crowdGain) crowdGain.gain.setTargetAtTime(nearGround * 0.05, now, 0.2);
   }
 
   return {
     triggerSonicBoom,
+  triggerThunder,
     playTrafficHorn,
     setMuted(m) { muted = Boolean(m); },
     isMuted: () => muted,
