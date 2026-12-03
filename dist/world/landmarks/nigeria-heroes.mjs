@@ -30,69 +30,144 @@ function stripUvAndPaint(geo, hex) {
   return g;
 }
 
-/** 1. Abuja National Mosque: golden central dome + 4 corner domes + 4 tall minarets + terraced plaza. */
+/** 1. Abuja National Mosque (9.0609N, 7.4898E) — photo-matched Dec 2026 from
+ *  ref-photos/abuja-mosque.jpg: tan battered walls, giant gilt dome + crescent,
+ *  crenellated parapet, 4 pencil minarets, stepped gatehouse, ochre compound wall. */
 function buildAbujaMosque(mat) {
-  const parts = [];
-  const CREAM = 0xe8d9b8;
-  const SAND = 0xd6bd8d;
-  const GOLD = PALETTE.goldAccent;
-  const EMERALD = 0x2f7a6a;
+const parts = [];
+const WALL = 0xc9a06a;
+const TRIM = 0xe6d3a8;
+const GOLD = PALETTE.goldAccent;
+const GREEN = 0x2f7a6a;
+const DARK = 0x5a4632;
+const OCHRE = 0xd88f2e;
 
-  // Raised warm sandstone courtyard plaza & entry stairs
-  const plaza = new THREE.BoxGeometry(108, 3.2, 108);
-  plaza.translate(0, 1.4, 0);
-  parts.push(stripUvAndPaint(plaza, SAND));
+// Ochre compound wall — 4 runs
+const wallN = new THREE.BoxGeometry(124, 3.4, 1.6); wallN.translate(0, 1.7, 60);
+parts.push(stripUvAndPaint(wallN, OCHRE));
+const wallS = new THREE.BoxGeometry(124, 3.4, 1.6); wallS.translate(0, 1.7, -60);
+parts.push(stripUvAndPaint(wallS, OCHRE));
+const wallE = new THREE.BoxGeometry(1.6, 3.4, 124); wallE.translate(60, 1.7, 0);
+parts.push(stripUvAndPaint(wallE, OCHRE));
+const wallW = new THREE.BoxGeometry(1.6, 3.4, 124); wallW.translate(-60, 1.7, 0);
+parts.push(stripUvAndPaint(wallW, OCHRE));
+// Gate pillars along the walls
+for (const [px, pz] of [[-60, 60], [60, 60], [-60, -60], [60, -60], [-20, 60], [20, 60], [-20, -60], [20, -60]]) {
+const pillar = new THREE.BoxGeometry(2.4, 4.8, 2.4); pillar.translate(px, 2.4, pz);
+parts.push(stripUvAndPaint(pillar, TRIM));
+}
 
-  // Main prayer hall volume
-  const hall = new THREE.BoxGeometry(52, 17, 52);
-  hall.translate(0, 11.2, 0);
-  parts.push(stripUvAndPaint(hall, CREAM));
+// Raised courtyard plaza
+const plaza = new THREE.BoxGeometry(112, 3.0, 112);
+plaza.translate(0, 1.5, 0);
+parts.push(stripUvAndPaint(plaza, TRIM));
 
-  // Decorative emerald-framed front portal arch
-  const portal = new THREE.BoxGeometry(14, 15, 3.5);
-  portal.translate(0, 10.5, 26.8);
-  parts.push(stripUvAndPaint(portal, EMERALD));
+// Main prayer hall — sun-baked tan volume
+const hall = new THREE.BoxGeometry(54, 18, 54);
+hall.translate(0, 12, 0);
+parts.push(stripUvAndPaint(hall, WALL));
 
-  // Iconic central golden dome + ribbed drum + finial spire
-  const drum = new THREE.CylinderGeometry(20.5, 21.5, 5.5, 24);
-  drum.translate(0, 22.0, 0);
-  parts.push(stripUvAndPaint(drum, CREAM));
+// Tall recessed window strips on all 4 faces (photo grooves)
+for (let i = -3; i <= 3; i++) {
+const f = new THREE.BoxGeometry(1.0, 13, 0.5); f.translate(i * 6.6, 12, 27.2);
+parts.push(stripUvAndPaint(f, DARK));
+const b = new THREE.BoxGeometry(1.0, 13, 0.5); b.translate(i * 6.6, 12, -27.2);
+parts.push(stripUvAndPaint(b, DARK));
+const l = new THREE.BoxGeometry(0.5, 13, 1.0); l.translate(27.2, 12, i * 6.6);
+parts.push(stripUvAndPaint(l, DARK));
+const r = new THREE.BoxGeometry(0.5, 13, 1.0); r.translate(-27.2, 12, i * 6.6);
+parts.push(stripUvAndPaint(r, DARK));
+}
 
-  const dome = new THREE.SphereGeometry(20.8, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.54);
-  dome.scale(1, 0.92, 1);
-  dome.translate(0, 24.4, 0);
-  parts.push(stripUvAndPaint(dome, GOLD));
+// Crenellated stepped parapet along the roof edge
+for (let i = -7; i <= 7; i++) {
+const n = new THREE.BoxGeometry(1.8, 1.6, 0.8); n.translate(i * 3.5, 21.8, 27);
+parts.push(stripUvAndPaint(n, TRIM));
+const st = new THREE.BoxGeometry(1.8, 1.6, 0.8); st.translate(i * 3.5, 21.8, -27);
+parts.push(stripUvAndPaint(st, TRIM));
+const e = new THREE.BoxGeometry(0.8, 1.6, 1.8); e.translate(27, 21.8, i * 3.5);
+parts.push(stripUvAndPaint(e, TRIM));
+const w = new THREE.BoxGeometry(0.8, 1.6, 1.8); w.translate(-27, 21.8, i * 3.5);
+parts.push(stripUvAndPaint(w, TRIM));
+}
 
-  const finial = new THREE.CylinderGeometry(0.35, 0.7, 8.5, 6);
-  finial.translate(0, 46.5, 0);
-  parts.push(stripUvAndPaint(finial, CREAM));
+// Emerald-framed front portal + pale lintel
+const portal = new THREE.BoxGeometry(15, 16, 3.5);
+portal.translate(0, 11, 27.6);
+parts.push(stripUvAndPaint(portal, GREEN));
+const lintel = new THREE.BoxGeometry(17, 2.0, 3.7);
+lintel.translate(0, 19.6, 27.6);
+parts.push(stripUvAndPaint(lintel, TRIM));
 
-  // 4 corner golden domes + 4 towering slender minarets (74 m high)
-  const corners = [[-22, -22], [22, -22], [-22, 22], [22, 22]];
-  for (const [cx, cz] of corners) {
-    const miniDome = new THREE.SphereGeometry(4.6, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    miniDome.translate(cx * 0.85, 20.0, cz * 0.85);
-    parts.push(stripUvAndPaint(miniDome, GOLD));
+// Ribbed drum with arched windows under the great dome
+const drum = new THREE.CylinderGeometry(22, 22.8, 6, 24);
+drum.translate(0, 24, 0);
+parts.push(stripUvAndPaint(drum, WALL));
+for (let i = 0; i < 12; i++) {
+const a = (i / 12) * Math.PI * 2;
+const win = new THREE.BoxGeometry(1.4, 3.0, 0.4);
+win.rotateY(-a);
+win.translate(Math.cos(a) * 22.6, 24, Math.sin(a) * 22.6);
+parts.push(stripUvAndPaint(win, DARK));
+}
 
-    const mx = cx * 1.42;
-    const mz = cz * 1.42;
-    const shaft = new THREE.CylinderGeometry(1.75, 2.55, 58, 10);
-    shaft.translate(mx, 31.0, mz);
-    parts.push(stripUvAndPaint(shaft, CREAM));
+// The giant gilt dome + crescent finial
+const dome = new THREE.SphereGeometry(23, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.54);
+dome.scale(1, 0.95, 1);
+dome.translate(0, 27, 0);
+parts.push(stripUvAndPaint(dome, GOLD));
+const pole = new THREE.CylinderGeometry(0.3, 0.3, 7, 6);
+pole.translate(0, 52, 0);
+parts.push(stripUvAndPaint(pole, TRIM));
+const crescent = new THREE.TorusGeometry(1.7, 0.32, 6, 14, Math.PI * 1.45);
+crescent.rotateZ(Math.PI * 0.78);
+crescent.translate(0, 55.8, 0);
+parts.push(stripUvAndPaint(crescent, GOLD));
 
-    const balcony = new THREE.CylinderGeometry(3.2, 2.7, 2.4, 10);
-    balcony.translate(mx, 54.0, mz);
-    parts.push(stripUvAndPaint(balcony, SAND));
+// 4 small gilt corner domes on drums
+for (const [cx, cz] of [[-19, -19], [19, -19], [-19, 19], [19, 19]]) {
+const ddr = new THREE.CylinderGeometry(4.8, 4.8, 2.2, 12);
+ddr.translate(cx, 22, cz);
+parts.push(stripUvAndPaint(ddr, TRIM));
+const mini = new THREE.SphereGeometry(4.5, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+mini.translate(cx, 23, cz);
+parts.push(stripUvAndPaint(mini, GOLD));
+}
 
-    const spire = new THREE.ConeGeometry(2.1, 13.5, 10);
-    spire.translate(mx, 66.5, mz);
-    parts.push(stripUvAndPaint(spire, CREAM));
-  }
+// 4 pencil minarets — pale shafts, ring balcony, sharp cone caps
+for (const [mx, mz] of [[-31, -31], [31, -31], [-31, 31], [31, 31]]) {
+const shaft = new THREE.CylinderGeometry(1.9, 2.6, 62, 10);
+shaft.translate(mx, 34, mz);
+parts.push(stripUvAndPaint(shaft, TRIM));
+const balcony = new THREE.CylinderGeometry(3.4, 2.8, 2.2, 10);
+balcony.translate(mx, 60, mz);
+parts.push(stripUvAndPaint(balcony, WALL));
+const upper = new THREE.CylinderGeometry(1.5, 1.7, 10, 10);
+upper.translate(mx, 66, mz);
+parts.push(stripUvAndPaint(upper, TRIM));
+const cap = new THREE.ConeGeometry(2.0, 9, 10);
+cap.translate(mx, 75.5, mz);
+parts.push(stripUvAndPaint(cap, TRIM));
+}
 
-  const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+// Stepped-pyramid gatehouse on the approach road
+const gate = new THREE.BoxGeometry(18, 9, 8);
+gate.translate(0, 4.5, 70);
+parts.push(stripUvAndPaint(gate, WALL));
+const gs1 = new THREE.BoxGeometry(14, 2, 6.5); gs1.translate(0, 10, 70);
+parts.push(stripUvAndPaint(gs1, TRIM));
+const gs2 = new THREE.BoxGeometry(10, 2, 5); gs2.translate(0, 12, 70);
+parts.push(stripUvAndPaint(gs2, TRIM));
+const gs3 = new THREE.BoxGeometry(6, 2, 3.5); gs3.translate(0, 14, 70);
+parts.push(stripUvAndPaint(gs3, TRIM));
+const arch = new THREE.BoxGeometry(6, 7, 0.6);
+arch.translate(0, 4, 74.2);
+parts.push(stripUvAndPaint(arch, DARK));
+
+const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+return mesh;
 }
 
 /** 2. Lekki–Ikoyi Link Bridge: 82 m white concrete A-pylon tower & 24 fan stay cables. */
@@ -161,34 +236,79 @@ function buildLekkiBridgePylon(mat) {
   return mesh;
 }
 
-/** 3. National Theatre Lagos: iconic fluted concrete military-cap rotunda. */
+/** 3. National Theatre Lagos (6.4766N, 3.3688E) — photo-matched Dec 2026 from
+ *  ref-photos/national-theatre.jpg: fluted drum ribs, rust-red saucer cap,
+ *  rooftop flag mast, red-earth forecourt plaza + entry stairs. */
 function buildNationalTheatre(mat) {
-  const parts = [];
-  const CONCRETE = 0xe4dfd4;
-  const ACCENT = 0xb8334f;
-  const PLAZA = 0xcfc6b4;
+const parts = [];
+const CONCRETE = 0xe4dfd4;
+const ACCENT = 0xb8334f;
+const PLAZA = 0xcfc6b4;
+const SOIL = 0x9a5a3c;
+const DARK = 0x4a4642;
 
-  const base = new THREE.CylinderGeometry(52, 56, 4.5, 24);
-  base.translate(0, 2.2, 0);
-  parts.push(stripUvAndPaint(base, PLAZA));
+// Red-earth forecourt plaza (photo foreground)
+const fore = new THREE.CylinderGeometry(95, 95, 1.2, 28);
+fore.translate(0, 0.6, 0);
+parts.push(stripUvAndPaint(fore, SOIL));
 
-  const body = new THREE.CylinderGeometry(40, 34, 22, 24);
-  body.translate(0, 15.0, 0);
-  parts.push(stripUvAndPaint(body, CONCRETE));
+const base = new THREE.CylinderGeometry(52, 56, 4.5, 24);
+base.translate(0, 2.2, 0);
+parts.push(stripUvAndPaint(base, PLAZA));
 
-  // Flared iconic cap crown
-  const crown = new THREE.CylinderGeometry(46, 38, 9.5, 24);
-  crown.translate(0, 29.5, 0);
-  parts.push(stripUvAndPaint(crown, CONCRETE));
+// Entry stairs on the approach side
+for (let s = 0; s < 3; s++) {
+const step = new THREE.BoxGeometry(30 - s * 4, 1.1, 4);
+step.translate(0, 1.4 + s * 1.1, 56 - s * 3.2);
+parts.push(stripUvAndPaint(step, PLAZA));
+}
 
-  const domeTop = new THREE.CylinderGeometry(28, 42, 6.0, 24);
-  domeTop.translate(0, 36.5, 0);
-  parts.push(stripUvAndPaint(domeTop, ACCENT));
+const body = new THREE.CylinderGeometry(40, 34, 22, 24);
+body.translate(0, 15.0, 0);
+parts.push(stripUvAndPaint(body, CONCRETE));
 
-  const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+// 28 fluted concrete ribs around the drum (photo signature)
+for (let i = 0; i < 28; i++) {
+const a = (i / 28) * Math.PI * 2;
+const rib = new THREE.BoxGeometry(1.1, 19, 0.9);
+rib.rotateY(-a);
+rib.translate(Math.cos(a) * 37.9, 15, Math.sin(a) * 37.9);
+parts.push(stripUvAndPaint(rib, CONCRETE));
+}
+
+// Window band peeking between the ribs
+for (let i = 0; i < 16; i++) {
+const a = ((i + 0.5) / 16) * Math.PI * 2;
+const win = new THREE.BoxGeometry(1.6, 2.4, 0.4);
+win.rotateY(-a);
+win.translate(Math.cos(a) * 37.4, 21.5, Math.sin(a) * 37.4);
+parts.push(stripUvAndPaint(win, DARK));
+}
+
+// Flared iconic cap crown + rust-red saucer top
+const crown = new THREE.CylinderGeometry(46, 38, 9.5, 24);
+crown.translate(0, 29.5, 0);
+parts.push(stripUvAndPaint(crown, CONCRETE));
+
+const domeTop = new THREE.CylinderGeometry(28, 42, 6.0, 24);
+domeTop.translate(0, 36.5, 0);
+parts.push(stripUvAndPaint(domeTop, ACCENT));
+
+// Rooftop flag mast + Naija flag (photo shows mast on cap)
+const mast = new THREE.CylinderGeometry(0.22, 0.3, 14, 6);
+mast.translate(0, 46.5, 0);
+parts.push(stripUvAndPaint(mast, DARK));
+const flagW = new THREE.BoxGeometry(4.6, 2.6, 0.18);
+flagW.translate(2.5, 51.5, 0);
+parts.push(stripUvAndPaint(flagW, 0xf4f2ec));
+const flagG = new THREE.BoxGeometry(4.6, 0.9, 0.2);
+flagG.translate(2.5, 51.5, 0);
+parts.push(stripUvAndPaint(flagG, 0x1f7a3a));
+
+const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+return mesh;
 }
 
 /** 4. Kano Emir's Palace Gate (Gidan Rumfa): Hausa adobe arch & zankwaye pinnacles. */
@@ -307,6 +427,156 @@ function buildIkoyiGlassTower(mat) {
   return mesh;
 }
 
+/** 7. Cocoa House Ibadan (7.3775N, 3.9470E) — photo-matched Dec 2026 from
+ *  ref-photos/cocoa-house.jpg: 25-storey curved cream slab, wraparound strip
+ *  windows, corner louvre blades, roof masts, podium shops. */
+function buildCocoaHouse(mat) {
+const parts = [];
+const CREAM = 0xd8cfb8;
+const GLASS = 0x5a7688;
+const LOUVER = 0x4a423a;
+const GREEN = 0x3f7a4e;
+const DARK = 0x3a3630;
+
+// Podium shops at the base
+const podium = new THREE.BoxGeometry(46, 7, 34);
+podium.translate(0, 3.5, 0);
+parts.push(stripUvAndPaint(podium, CREAM));
+const shops = new THREE.BoxGeometry(46.6, 3.0, 34.6);
+shops.translate(0, 2.6, 0);
+parts.push(stripUvAndPaint(shops, DARK));
+
+// Curved 25-storey slab (elliptical tower)
+const slab = new THREE.CylinderGeometry(16, 17, 80, 20);
+slab.scale(1.35, 1, 0.75);
+slab.translate(0, 47, 0);
+parts.push(stripUvAndPaint(slab, CREAM));
+
+// Wraparound strip-window bands, floor by floor
+for (let i = 0; i < 20; i++) {
+const band = new THREE.CylinderGeometry(16.4, 16.4, 1.5, 20);
+band.scale(1.35, 1, 0.75);
+band.translate(0, 14 + i * 3.4, 0);
+parts.push(stripUvAndPaint(band, GLASS));
+}
+
+// Corner louvre blades (photo vertical fins)
+for (const sx of [-1, 1]) {
+const fin = new THREE.BoxGeometry(1.4, 76, 1.6);
+fin.translate(sx * 20.5, 46, 0);
+parts.push(stripUvAndPaint(fin, LOUVER));
+}
+
+// Big green promo banner wrapping the curved end
+const banner = new THREE.BoxGeometry(11, 42, 0.7);
+banner.translate(0, 48, 12.4);
+parts.push(stripUvAndPaint(banner, GREEN));
+
+// Roof cap + comms masts + dish
+const cap = new THREE.CylinderGeometry(16.4, 16.8, 2.4, 20);
+cap.scale(1.35, 1, 0.75);
+cap.translate(0, 88, 0);
+parts.push(stripUvAndPaint(cap, CREAM));
+for (const mx of [-6, 5]) {
+const mast = new THREE.CylinderGeometry(0.3, 0.45, 11, 6);
+mast.translate(mx, 94, 0);
+parts.push(stripUvAndPaint(mast, DARK));
+}
+const dish = new THREE.SphereGeometry(2.2, 10, 6);
+dish.scale(1, 0.45, 1);
+dish.translate(11, 90.5, -3);
+parts.push(stripUvAndPaint(dish, 0xf4f2ec));
+
+const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+return mesh;
+}
+
+/** 8. Olumo Rock Abeokuta (7.1482N, 3.3438E) — photo-matched Dec 2026 from
+ *  ref-photos/olumo.jpg: granite dome with green patches, tourist stair ramp,
+ *  ticket pavilion, forecourt plaza. */
+function buildOlumoRock(mat) {
+const parts = [];
+const ROCK = 0x8a8d90;
+const DARKR = 0x6f7276;
+const LEAF = 0x3f7a3a;
+const SAND = 0xd6bd8d;
+const CONC = 0xe4dfd4;
+
+// Sandy forecourt plaza
+const plaza = new THREE.CylinderGeometry(58, 58, 1.5, 24);
+plaza.translate(0, 0.7, 0);
+parts.push(stripUvAndPaint(plaza, SAND));
+
+// Main granite dome + shoulder dome
+const dome = new THREE.SphereGeometry(38, 22, 14);
+dome.scale(1.25, 0.62, 1.0);
+dome.translate(0, 2, 0);
+parts.push(stripUvAndPaint(dome, ROCK));
+const shoulder = new THREE.SphereGeometry(20, 16, 10);
+shoulder.scale(1.1, 0.55, 1.0);
+shoulder.translate(36, 1, -22);
+parts.push(stripUvAndPaint(shoulder, DARKR));
+
+// Dark crevice streaks on the climbing face
+for (const cx of [-8, 0, 8]) {
+const crev = new THREE.BoxGeometry(1.2, 14, 0.6);
+crev.rotateZ(0.15);
+crev.translate(cx, 12, 33.6);
+parts.push(stripUvAndPaint(crev, DARKR));
+}
+
+// Green vegetation patches clinging to the dome
+for (let i = 0; i < 12; i++) {
+const a = (i / 12) * Math.PI * 2 + 0.3;
+const ex = Math.cos(a) * 30;
+const ez = Math.sin(a) * 24;
+const k = 1 - (ex * ex) / (47.5 * 47.5) - (ez * ez) / (38 * 38);
+const ey = 2 + 23.6 * Math.sqrt(Math.max(0.05, k)) - 0.8;
+const blob = new THREE.SphereGeometry(2 + ((i * 5) % 3), 8, 6);
+blob.scale(1.3, 0.55, 1.3);
+blob.translate(ex, ey, ez);
+parts.push(stripUvAndPaint(blob, LEAF));
+}
+
+// Tourist stair ramp from plaza to the shoulder
+const stair = new THREE.BoxGeometry(3.2, 0.8, 44);
+stair.rotateX(0.40);
+stair.translate(0, 9.5, 35);
+parts.push(stripUvAndPaint(stair, CONC));
+for (const sx of [-1.8, 1.8]) {
+const rail = new THREE.BoxGeometry(0.25, 1.1, 44);
+rail.rotateX(0.40);
+rail.translate(sx, 10.6, 35);
+parts.push(stripUvAndPaint(rail, DARKR));
+}
+
+// Ticket pavilion at the stair foot
+for (const [px, pz] of [[9, 54], [19, 54], [9, 62], [19, 62]]) {
+const post = new THREE.CylinderGeometry(0.3, 0.3, 5, 6);
+post.translate(px, 2.5, pz);
+parts.push(stripUvAndPaint(post, CONC));
+}
+const roof = new THREE.BoxGeometry(14, 1.0, 12);
+roof.translate(14, 5.5, 58);
+parts.push(stripUvAndPaint(roof, LEAF));
+
+// Shade trees around the base
+for (let i = 0; i < 6; i++) {
+const a = (i / 6) * Math.PI * 2 + 0.5;
+const tree = new THREE.SphereGeometry(2.5 + (i % 3), 8, 6);
+tree.scale(1, 0.8, 1);
+tree.translate(Math.cos(a) * 50, 3.2, Math.sin(a) * 50);
+parts.push(stripUvAndPaint(tree, LEAF));
+}
+
+const mesh = new THREE.Mesh(mergeGeometries(parts, false), mat);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+return mesh;
+}
+
 // AI-model drop-in slot: place {id}.glb in dist/assets/models/kits/ai/ and it
 // auto-loads at its GPS (scaled to footprint) INSTEAD of the procedural build.
 // Generate from Google Maps / field photos with any image-to-3D tool, export .glb.
@@ -327,12 +597,14 @@ async function tryAiModel(id, gx, gy, gz, w, h, d) {
   return null;
 }
 const HERO_SPECS = [
-  { id: 'abuja-mosque', name: 'Abuja National Mosque', lat: 9.0609, lng: 7.4898, build: buildAbujaMosque },
-  { id: 'lekki-bridge', name: 'Lekki–Ikoyi Link Bridge', lat: 6.4478, lng: 3.4492, build: buildLekkiBridgePylon },
-  { id: 'national-theatre', name: 'National Theatre Lagos', lat: 6.4766, lng: 3.3688, build: buildNationalTheatre },
-  { id: 'necom-marina', name: 'NECOM House · Marina CBD', lat: 6.4531, lng: 3.3895, build: buildNecomMarinaTower },
-  { id: 'ikoyi-tower', name: 'Ikoyi Glass Sail Tower', lat: 6.4549, lng: 3.4346, build: buildIkoyiGlassTower },
-  { id: 'kano-palace', name: "Kano Emir's Palace", lat: 11.9964, lng: 8.5167, build: buildKanoPalaceGate }
+{ id: 'abuja-mosque', name: 'Abuja National Mosque', lat: 9.0609, lng: 7.4898, build: buildAbujaMosque, aiH: 80 },
+{ id: 'lekki-bridge', name: 'Lekki–Ikoyi Link Bridge', lat: 6.4478, lng: 3.4492, build: buildLekkiBridgePylon, aiH: 90 },
+{ id: 'national-theatre', name: 'National Theatre Lagos', lat: 6.4766, lng: 3.3688, build: buildNationalTheatre, aiH: 55 },
+{ id: 'necom-marina', name: 'NECOM House · Marina CBD', lat: 6.4531, lng: 3.3895, build: buildNecomMarinaTower, aiH: 165 },
+{ id: 'ikoyi-tower', name: 'Ikoyi Glass Sail Tower', lat: 6.4549, lng: 3.4346, build: buildIkoyiGlassTower, aiH: 95 },
+{ id: 'kano-palace', name: "Kano Emir's Palace", lat: 11.9964, lng: 8.5167, build: buildKanoPalaceGate, aiH: 18 },
+{ id: 'cocoa-house', name: 'Cocoa House · Ibadan', lat: 7.3775, lng: 3.9470, build: buildCocoaHouse, aiH: 105 },
+{ id: 'olumo-rock', name: 'Olumo Rock · Abeokuta', lat: 7.1482, lng: 3.3438, build: buildOlumoRock, aiH: 45 }
 ];
 
 export function createNigeriaHeroLandmarks({ scene, elevation }) {
