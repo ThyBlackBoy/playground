@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tileToBounds, latLngToLocal, nigeriaBiomeAt } from './geo.mjs';
 import { hash3 } from './terrain.mjs';
 import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
+import { getOgunDistrictAt } from './state-architecture.mjs';
 import { buildRegionalStreetEdges, getRegionalStreetStyle } from './regional-streets.mjs';
 import { getRegionalArchitectureAt } from './state-architecture.mjs';
 import { applyBuildingBoxUVs, pickBuildingFacadeVariant, encodeFacadeVariantUV } from './textures.mjs';
@@ -77,7 +78,8 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const tileLat = (bounds.north + bounds.south) * 0.5;
   const tileLng = (bounds.west + bounds.east) * 0.5;
   const lagosDist = getLagosDistrictAt(tileLat, tileLng);
-  const lagosPal = lagosDist ? LAGOS_STYLE_PALETTES[lagosDist.style] : null;
+  const ogunDist = !lagosDist ? getOgunDistrictAt(tileLat, tileLng) : null;
+  const lagosPal = lagosDist ? LAGOS_STYLE_PALETTES[lagosDist.style] : (ogunDist || null);
   const regArch = getRegionalArchitectureAt(tileLat, tileLng);
   const archProfile = lagosPal || regArch;
   const streetStyle = getRegionalStreetStyle(lagosDist, regArch);

@@ -66,6 +66,37 @@ const REGIONAL_PROFILES = Object.freeze({
 });
 
 // Intra-city FCT Abuja district palettes (§7: distinct federal ministries, Maitama/Asokoro villas, Wuse II commercial & Gwarinpa estates)
+// Intra-state Ogun districts (§7-style): Abeokuta rust-red roofs, Ota industrial edge, Ijebu-Ode palace dome zone.
+export const OGUN_DISTRICTS = Object.freeze([
+  {
+    id: 'ogun-abeokuta', name: 'Abeokuta · Olumo & Kuto', lat: 7.1557, lng: 3.3451,
+    walls: [0xefe8da, 0xe2d3b8, 0xd8c3a5, 0xf2ede4, 0xcfb997],
+    roofs: [0x9e472b, 0x8d3d24, 0xb05434, 0x7a4836],
+    roofWeights: [0.45, 0.28, 0.17, 0.10],
+    wallFinish: { plaster: 0.45, painted: 0.42, bare_block: 0.13 },
+    heightRange: [4.5, 22.0, 0.95],
+    glassMinHeight: 20.0, minFloors: 1, maxFloors: 5, palms: false
+  },
+  {
+    id: 'ogun-ota', name: 'Ota · Covenant & Sango', lat: 6.6800, lng: 3.1900,
+    walls: [0xf0ece2, 0xe2d8c2, 0xdcd5c5, 0xe6decb, 0xd2c8b4],
+    roofs: [0x9c4f33, 0x2f5a7a, 0x8f9285, 0x456b5e],
+    roofWeights: [0.42, 0.26, 0.18, 0.14],
+    wallFinish: { plaster: 0.38, painted: 0.48, bare_block: 0.14 },
+    heightRange: [4.8, 26.0, 1.05],
+    glassMinHeight: 16.5, minFloors: 1, maxFloors: 6, palms: false
+  },
+  {
+    id: 'ogun-ijebu', name: 'Ijebu-Ode & Sagamu', lat: 6.8350, lng: 3.7800,
+    walls: [0xefe4d2, 0xe0d0b4, 0xecdfc6, 0xd8c6a8, 0xf2ede4],
+    roofs: [0x944830, 0x8a5a3a, 0xb88635, 0x4c5a63],
+    roofWeights: [0.44, 0.26, 0.18, 0.12],
+    wallFinish: { plaster: 0.42, painted: 0.46, bare_block: 0.12 },
+    heightRange: [4.2, 18.0, 0.85],
+    glassMinHeight: 18.0, minFloors: 1, maxFloors: 4, palms: false
+  }
+]);
+
 export const ABUJA_DISTRICTS = Object.freeze([
   {
     id: 'abuja-cbd', name: 'Central Business District', lat: 9.0579, lng: 7.4951,
@@ -113,6 +144,24 @@ export const ABUJA_DISTRICTS = Object.freeze([
     glassMinHeight: 18.0, minFloors: 1, maxFloors: 3, palms: false
   }
 ]);
+
+/** True if (lat, lng) lies inside Ogun State bounds (Abeokuta → Ijebu-Ode → Sagamu → Ota). */
+export function isInOgunState(lat, lng) {
+  return lat >= 6.55 && lat <= 7.40 && lng >= 2.75 && lng <= 4.10;
+}
+
+/** Returns the closest Ogun district if inside Ogun State, otherwise null. */
+export function getOgunDistrictAt(lat, lng) {
+  if (!isInOgunState(lat, lng)) return null;
+  let best = OGUN_DISTRICTS[0];
+  let bestD = Infinity;
+  for (let i = 0; i < OGUN_DISTRICTS.length; i++) {
+    const d = OGUN_DISTRICTS[i];
+    const km = Math.hypot((lat - d.lat) * 111.32, (lng - d.lng) * 110.5);
+    if (km < bestD) { bestD = km; best = d; }
+  }
+  return best;
+}
 
 /** Returns the fine-tuned architectural profile for any real Nigerian (lat, lng) across all 36 states + FCT. */
 export function getRegionalArchitectureAt(lat, lng) {

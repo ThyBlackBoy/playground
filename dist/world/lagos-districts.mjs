@@ -22,6 +22,10 @@ export const LAGOS_DISTRICTS = Object.freeze([
   { id: 'lagos-festac', name: 'Festac Town & Amuwo', zone: 'Mainland', lat: 6.4664, lng: 3.2835, radiusKm: 3.6, style: 'mainland_urban', palms: false, dropAlt: 320 },
   { id: 'lagos-ikorodu', name: 'Ikorodu', zone: 'Mainland', lat: 6.6194, lng: 3.5105, radiusKm: 6.0, style: 'mainland_market', palms: false, dropAlt: 320 },
   { id: 'lagos-badagry', name: 'Badagry Coast', zone: 'West Lagos', lat: 6.4316, lng: 2.8876, radiusKm: 6.5, style: 'modern_estate', palms: true, dropAlt: 320 },
+  { id: 'lagos-akoka', name: 'Akoka · UNILAG', zone: 'Mainland', lat: 6.5158, lng: 3.3892, radiusKm: 2.2, style: 'campus_classic', palms: false, dropAlt: 320 },
+  { id: 'lagos-ojo', name: 'Ojo · LASU', zone: 'Mainland', lat: 6.4641, lng: 3.2033, radiusKm: 3.2, style: 'campus_green', palms: false, dropAlt: 320 },
+  { id: 'lagos-ikorodu-campus', name: 'Ikorodu · LASPOTECH/Caleb', zone: 'Mainland', lat: 6.6200, lng: 3.5080, radiusKm: 4.0, style: 'campus_green', palms: false, dropAlt: 320 },
+  { id: 'lagos-lekki-campus', name: 'Lekki · PAU', zone: 'Island', lat: 6.4766, lng: 3.6090, radiusKm: 2.4, style: 'campus_modern', palms: true, dropAlt: 320 },
   { id: 'lagos-epe', name: 'Epe Lagoon', zone: 'East Lagos', lat: 6.5841, lng: 3.9834, radiusKm: 6.5, style: 'mainland_urban', palms: true, dropAlt: 320 }
 ]);
 
@@ -60,6 +64,30 @@ export const LAGOS_STYLE_PALETTES = Object.freeze({
     wallFinish: { plaster: 0.30, painted: 0.62, bare_block: 0.08 },
     heightRange: [6.5, 22.0, 0.90],
     glassMinHeight: 15.0
+  },
+  campus_classic: {
+    walls: [0xefe8da, 0xe2d3b8, 0xf2ede4, 0xd8c3a5, 0xcfb997],
+    roofs: [0x8d3d24, 0x9e472b, 0xb05434, 0x2f5a7a],
+    roofWeights: [0.42, 0.28, 0.18, 0.12],
+    wallFinish: { plaster: 0.40, painted: 0.52, bare_block: 0.08 },
+    heightRange: [5.0, 20.0, 0.90],
+    glassMinHeight: 16.0
+  },
+  campus_green: {
+    walls: [0xf3f1eb, 0xe6e3d8, 0xede7d5, 0xdce4e0, 0xd4dfd8],
+    roofs: [0x265c4b, 0x30587c, 0x9c4632, 0x4c5a63],
+    roofWeights: [0.40, 0.28, 0.20, 0.12],
+    wallFinish: { plaster: 0.35, painted: 0.55, bare_block: 0.10 },
+    heightRange: [4.5, 18.0, 0.85],
+    glassMinHeight: 16.5
+  },
+  campus_modern: {
+    walls: [0xf5f4ef, 0xeae5d8, 0xe2e8ec, 0xf0e4cf, 0xd9dee3],
+    roofs: [0x2f5a7a, 0x456b5e, 0x8a5a3a, 0x8c2f39],
+    roofWeights: [0.40, 0.28, 0.20, 0.12],
+    wallFinish: { plaster: 0.30, painted: 0.62, bare_block: 0.08 },
+    heightRange: [6.0, 24.0, 1.00],
+    glassMinHeight: 14.5
   },
   ikeja_capital: {
     walls: [0xe8dfc8, 0xd8cdb4, 0xf0ece2, 0xcfc4aa, 0xd7dfe2],

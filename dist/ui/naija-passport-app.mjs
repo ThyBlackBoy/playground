@@ -15,7 +15,12 @@ export const TOP_15_WONDERS = Object.freeze([
   { name: 'Idanre Hills, Ondo', lat: 7.1066, lng: 5.1072 },
   { name: 'Erin Ijesha Waterfalls', lat: 7.5681, lng: 4.8897 },
   { name: 'Benin Royal Palace', lat: 6.3350, lng: 5.6221 },
-  { name: 'Port Harcourt Waterfront', lat: 4.7774, lng: 7.0134 }
+  { name: 'Port Harcourt Waterfront', lat: 4.7774, lng: 7.0134 },
+  { name: 'UNILAG Akoka Campus', lat: 6.5158, lng: 3.3892 },
+  { name: 'LASU Ojo Campus', lat: 6.4641, lng: 3.2033 },
+  { name: 'Covenant University, Ota', lat: 6.6718, lng: 3.1580 },
+  { name: 'Olumo Rock & Kuto Market', lat: 7.1670, lng: 3.3422 },
+  { name: 'Ijebu-Ode Ojude Oba Ground', lat: 6.8250, lng: 3.9170 }
 ]);
 
 const PHOTO_FILTERS = [

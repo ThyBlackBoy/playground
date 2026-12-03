@@ -275,7 +275,7 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
   if (placesBar) {
     placesBar.innerHTML = '';
     const featuredIds = [
-      'zuma-rock', 'ikeja-lagos', 'lekki-bridge', 'abuja-mosque',
+      'zuma-rock', 'ikeja-lagos', 'unilag-akoka', 'lasu-ojo', 'covenant-ota', 'olumo-rock', 'lekki-bridge', 'abuja-mosque',
       'olumo-rock', 'port-harcourt', 'kano-city', 'ibadan-cocoa', 'obudu-plateau'
     ];
     for (const id of featuredIds) {

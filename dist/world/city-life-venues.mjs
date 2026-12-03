@@ -76,6 +76,23 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'lekki-phase1', city: 'lagos', name: 'Lekki Phase 1 & Admiralty', district: 'Lekki', category: 'Estate', lat: 6.4359, lng: 3.4513, style: 'luxury', reply: 'Gated terraces, Admiralty Way lounges and Lekki luxury!' },
   { id: 'ikoyi-banana', city: 'lagos', name: 'Ikoyi & Banana Island', district: 'Ikoyi', category: 'Estate', lat: 6.4655, lng: 3.4525, style: 'luxury', reply: 'Waterfront mansions and private boulevards of Banana Island!' },
   { id: 'vi-eko', city: 'lagos', name: 'Victoria Island & Eko Atlantic', district: 'Victoria Island', category: 'Business', lat: 6.4281, lng: 3.4219, style: 'tower', reply: 'Glass towers, Eko Atlantic skyline and VI nightlife!' },
+  { id: 'unilag-akoka', city: 'lagos', name: 'UNILAG Akoka Campus', district: 'Akoka · Mainland', category: 'Campus', lat: 6.5158, lng: 3.3892, style: 'campus', reply: 'Welcome to UNILAG Akoka — Jaja, Moremi, Eni Njoku halls, the Senate House dome and the lagoon-front library!' },
+  { id: 'lasu-ojo', city: 'lagos', name: 'LASU Ojo Main Campus', district: 'Ojo · Mainland', category: 'Campus', lat: 6.4641, lng: 3.2033, style: 'campus', reply: 'LASU Ojo — faculties row, hostels and the main auditorium. We are LASU, we are proud!' },
+  { id: 'yabatech-yaba', city: 'lagos', name: 'YabaTech Campus', district: 'Yaba · Mainland', category: 'Campus', lat: 6.5095, lng: 3.3750, style: 'campus', reply: 'Yaba College of Technology — workshops, hostels and the historic clock tower!' },
+  { id: 'laspotech-ikorodu', city: 'lagos', name: 'LASPOTECH Ikorodu', district: 'Ikorodu · Mainland', category: 'Campus', lat: 6.6160, lng: 3.5080, style: 'campus', reply: 'Lagos State Polytechnic Ikorodu — ND/HND blocks and the sports complex!' },
+  { id: 'pau-lekki', city: 'lagos', name: 'Pan-Atlantic University', district: 'Lekki · Island', category: 'Campus', lat: 6.4766, lng: 3.6090, style: 'campus', reply: 'Pan-Atlantic University Lekki — lakeside LBS, hostels and the chapel dome!' },
+  { id: 'caleb-imota', city: 'lagos', name: 'Caleb University Imota', district: 'Ikorodu · Mainland', category: 'Campus', lat: 6.6480, lng: 3.5030, style: 'campus', reply: 'Caleb University Imota — faith-based campus with the multipurpose hall!' },
+  { id: 'covenant-ota', city: 'ogun', name: 'Covenant University Ota', district: 'Ota · Ogun State', category: 'Campus', lat: 6.6718, lng: 3.1580, style: 'campus', reply: 'Covenant University Canaanland — the glass chapel, hostels and the CUCR dome!' },
+  { id: 'bells-ota', city: 'ogun', name: 'Bells University Ota', district: 'Ota · Ogun State', category: 'Campus', lat: 6.6860, lng: 3.1680, style: 'campus', reply: 'Bells University of Technology Ota — engineering blocks and studios!' },
+  { id: 'babcock-ilishan', city: 'ogun', name: 'Babcock University Ilishan', district: 'Ilishan-Remo · Ogun State', category: 'Campus', lat: 6.8940, lng: 3.7170, style: 'campus', reply: 'Babcock University Ilishan-Remo — stadium, hostels and the seminary bell tower!' },
+  { id: 'oou-ago-iwoye', city: 'ogun', name: 'OOU Ago-Iwoye', district: 'Ago-Iwoye · Ogun State', category: 'Campus', lat: 6.9480, lng: 3.9170, style: 'campus', reply: 'Olabisi Onabanjo University Ago-Iwoye — permanent site faculties and hostels!' },
+  { id: 'funaab-alabata', city: 'ogun', name: 'FUNAAB Alabata', district: 'Abeokuta · Ogun State', category: 'Campus', lat: 7.2280, lng: 3.4320, style: 'campus', reply: 'Federal University of Agriculture Abeokuta — farm fields, Senate building and hostels!' },
+  { id: 'tasued-ijebuode', city: 'ogun', name: 'TASUED Ijagun', district: 'Ijebu-Ode · Ogun State', category: 'Campus', lat: 6.8410, lng: 3.9170, style: 'campus', reply: 'Tai Solarin University of Education Ijagun — colleges row and the education stadium!' },
+  { id: 'mapoly-abeokuta', city: 'ogun', name: 'MAPOLY Ojere', district: 'Abeokuta · Ogun State', category: 'Campus', lat: 7.1470, lng: 3.3610, style: 'campus', reply: 'Moshood Abiola Polytechnic Ojere — ND/HND blocks and the Ojere stadium!' },
+  { id: 'sango-ota-hub', city: 'ogun', name: 'Sango-Ota Industrial Hub', district: 'Ota · Ogun State', category: 'Market', lat: 6.6880, lng: 3.2330, style: 'market', reply: 'Sango-Ota factories, toll gate traffic and the Joju market bustle!' },
+  { id: 'ijebuode-hub', city: 'ogun', name: 'Ijebu-Ode Market & Awujale Palace', district: 'Ijebu-Ode · Ogun State', category: 'Civic', lat: 6.8250, lng: 3.9170, style: 'dome', reply: 'Ijebu-Ode — Ita Osu market, Ojude Oba parade ground and the Awujale palace!' },
+  { id: 'sagamu-hub', city: 'ogun', name: 'Sagamu & Remo Markets', district: 'Sagamu · Ogun State', category: 'Market', lat: 6.8450, lng: 3.6450, style: 'market', reply: 'Sagamu kola-nut trade and the Remo township stadium!' },
+  { id: 'mowe-ibafo-hub', city: 'ogun', name: 'Mowe-Ibafo Corridor', district: 'Lagos-Ibadan Express · Ogun', category: 'Transit', lat: 6.7950, lng: 3.4350, style: 'motor-park', reply: 'Mowe-Ibafo corridor — Redemption Camp traffic and long danfo queues!' },
   { id: 'kano-kurmi', city: 'kano', name: 'Kurmi Market & Emir Palace', district: 'Kano Old City', category: 'Market', lat: 12.0022, lng: 8.5169, style: 'kano-market', reply: 'Kurmi dye pits, grains and the great Kano walls!' },
   { id: 'kano-dawanau', city: 'kano', name: 'Dawanau Grain Market', district: 'Kano', category: 'Market', lat: 12.0450, lng: 8.4450, style: 'market', reply: 'Grain pyramids of Dawanau, Kano!' },
   { id: 'abuja-eagle', city: 'abuja', name: 'Eagle Square & CBD', district: 'Central Abuja', category: 'Civic', lat: 9.0580, lng: 7.4890, style: 'abuja-civic', reply: 'Eagle Square parades and the CBD towers of Abuja!' },
@@ -1057,6 +1074,45 @@ export function createCityLifeVenues({ scene, terrain }) {
         part(2.9, 1.7, 5.5, Math.cos(a) * 20, 1.35, Math.sin(a) * 20, goldMat, -a);
       }
       for (let li = 0; li < 4; li++) { const lx = -14 + li * 9; part(0.3, 7, 0.3, lx, 3.5, -14, concreteMat); part(2.0, 0.3, 0.3, lx + 0.9, 6.9, -14, goldMat); }
+      const merged = mergeGeometries(parts, false);
+      for (const gg of parts) gg.dispose();
+      const hero = new THREE.Mesh(merged, getKitMat());
+      hero.castShadow = true; hero.receiveShadow = true;
+      g.add(hero);
+    } else if (venue.style === 'campus') {
+      // University campus: gate arch + admin block + lecture halls row + hostels + library + sports pitch.
+      const parts = [];
+      const part = (w, h, d, x, y, z, mat, ry = 0) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      part(22, 1.0, 6, 0, 0.5, 26, concreteMat);        // entrance forecourt
+      part(1.6, 9, 1.6, -6, 4.5, 26, concreteMat);      // gate pillars
+      part(1.6, 9, 1.6, 6, 4.5, 26, concreteMat);
+      part(14, 1.8, 1.8, 0, 9.6, 26, greenMat);         // gate beam + name board
+      part(10, 1.0, 2.0, 0, 9.4, 26, goldMat);
+      part(16, 10, 12, 0, 5, 8, concreteMat);          // admin / Senate block
+      part(16.6, 1.4, 12.6, 0, 10.5, 8, goldMat);
+      part(6, 4, 0.5, 0, 12.5, 8, blueMat);            // glass front
+      for (let i = 0; i < 3; i++) {                     // lecture-hall row
+        part(10, 6, 8, -18 + i * 18, 3, -6, i % 2 ? goldMat : concreteMat);
+        part(10.6, 0.8, 8.6, -18 + i * 18, 6.3, -6, roofMat);
+      }
+      for (let i = 0; i < 2; i++) {                     // hostel blocks
+        part(8, 12, 10, -14 + i * 28, 6, -22, blueMat);
+        part(8.4, 1.0, 10.4, -14 + i * 28, 12.3, -22, goldMat);
+      }
+      part(12, 7, 10, 16, 3.5, 10, concreteMat);       // library block
+      part(12.6, 1.0, 10.6, 16, 7.3, 10, greenMat);
+      part(34, 0.4, 22, -2, 0.2, -38, greenMat);       // sports pitch
+      part(34, 0.5, 2, -2, 0.45, -48, concreteMat);
+      part(0.5, 7, 0.5, -20, 3.5, -38, concreteMat);   // goal posts
+      part(0.5, 7, 0.5, 16, 3.5, -38, concreteMat);
+      for (let li = 0; li < 4; li++) { const lx = -16 + li * 11; part(0.3, 7.5, 0.3, lx, 3.75, 20, concreteMat); part(2.2, 0.3, 0.3, lx + 1.0, 7.4, 20, goldMat); }
+      for (let li = 0; li < 6; li++) { part(0.5, 1.75, 0.5, -10 + li * 4, 0.9, 16 + (li % 2), li % 2 ? blueMat : goldMat); part(0.6, 0.6, 0.6, -10 + li * 4, 1.95, 16 + (li % 2), greenMat); }
       const merged = mergeGeometries(parts, false);
       for (const gg of parts) gg.dispose();
       const hero = new THREE.Mesh(merged, getKitMat());

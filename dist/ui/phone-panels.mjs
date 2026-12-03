@@ -1,6 +1,6 @@
 // UI panels & stylesheet for the Interactive Naija Smartphone (§1 split, zero behaviour change).
 
-import { LAGOS_LIFE_VENUES, PH_LIFE_VENUES, STATE_HOTSPOT_VENUES } from '../world/city-life-venues.mjs';
+import { LAGOS_LIFE_VENUES, PH_LIFE_VENUES, STATE_HOTSPOT_VENUES, ALL_CITY_LIFE_VENUES } from '../world/city-life-venues.mjs';
 import { renderPassportHub } from './naija-passport-app.mjs';
 import { renderProExpansionApp, renderIwajuApp } from './exp-phone-pro.mjs';
 
@@ -441,7 +441,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
   function renderLife() {
     appHeader('🏙️ City Life & State Hubs', 'Real GPS');
     const row = document.createElement('div'); row.className = 'np-row';
-    for (const [id, lbl] of [['lagos', 'Lagos'], ['ph', 'Port Harcourt'], ['states', '36 States']]) {
+    for (const [id, lbl] of [['lagos', 'Lagos'], ['campus', 'Campuses'], ['ogun', 'Ogun'], ['ph', 'Port Harcourt'], ['states', '36 States']]) {
       const b = document.createElement('button');
       b.className = `np-item${state.activeCity === id ? ' active' : ''}`;
       b.style.flex = '1'; b.style.justifyContent = 'center'; b.style.padding = '6px'; b.textContent = lbl;
@@ -449,7 +449,10 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
       row.appendChild(b);
     }
     screenEl.appendChild(row);
-    const list = state.activeCity === 'lagos' ? LAGOS_LIFE_VENUES : state.activeCity === 'ph' ? PH_LIFE_VENUES : STATE_HOTSPOT_VENUES;
+    const list = state.activeCity === 'lagos' ? LAGOS_LIFE_VENUES.filter((v) => v.category !== 'Campus')
+      : state.activeCity === 'campus' ? ALL_CITY_LIFE_VENUES.filter((v) => v.category === 'Campus')
+      : state.activeCity === 'ogun' ? ALL_CITY_LIFE_VENUES.filter((v) => v.city === 'ogun')
+      : state.activeCity === 'ph' ? PH_LIFE_VENUES : STATE_HOTSPOT_VENUES;
     for (const v of list) {
       const b = document.createElement('button'); b.className = 'np-item';
       b.innerHTML = `<span>${v.name}<span class="np-sub">${v.district} · ${v.category}</span></span><span>Drop ▶</span>`;

@@ -6,6 +6,7 @@
 
 import { NIGERIA_STATES } from './geo.mjs';
 import { getLagosDistrictAt } from './lagos-districts.mjs';
+import { getOgunDistrictAt } from './state-architecture.mjs';
 import { detectPortHarcourtDistrict } from './city-life-venues.mjs';
 
 export const STATE_SLOGANS = Object.freeze({
@@ -78,6 +79,18 @@ export function detectNigerianLocation(lat, lng) {
       slogan: STATE_SLOGANS['NG-RI'],
       label: `${ph.name} · Rivers (${STATE_SLOGANS['NG-RI']})`,
       welcome: `🌴 Welcome to ${ph.name}, Rivers State — ${STATE_SLOGANS['NG-RI']}!`
+    };
+  }
+
+  const ogunD = getOgunDistrictAt(lat, lng);
+  if (ogunD) {
+    return {
+      key: `NG-OG:${ogunD.id}`,
+      stateIso: 'NG-OG',
+      stateName: 'Ogun State',
+      slogan: STATE_SLOGANS['NG-OG'],
+      label: `${ogunD.name} · Ogun (${STATE_SLOGANS['NG-OG']})`,
+      welcome: `Welcome to ${ogunD.name}, Ogun State — ${STATE_SLOGANS['NG-OG']}!`
     };
   }
 
