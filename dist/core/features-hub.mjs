@@ -472,6 +472,21 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
       streetProps.update(dt4, focusPos, focusVel, time.state.windStrength, !canonicalMode && terrain.realMode);
       vehiclePack.update(dt4, focusPos, time.state);
       livingPack.update(dt4, focusPos, time.state);
+      // Auto rain gear: yellow nylon raincoat + hood + boots when rainy season rain is heavy.
+      if (time.state?.seasonWeights?.rainy > 0.35 && wardrobe?.loadout && wardrobe?.setOutfitById) {
+        try {
+          const cur = wardrobe.getLoadout();
+          if (cur && cur.cloth !== 'raincoat' && !wardrobe._rainAuto) {
+            wardrobe._rainAuto = true;
+            wardrobe._prevCloth = cur.cloth;
+            wardrobe.setOutfitById('raincoat', false);
+            hud.showToast('Rain falling — yellow nylon raincoat auto-equipped!');
+          } else if (cur && cur.cloth === 'raincoat' && time.state.seasonWeights.rainy <= 0.35 && wardrobe._rainAuto) {
+            wardrobe._rainAuto = false;
+            wardrobe.setOutfitById(wardrobe._prevCloth || 'explorer', false);
+          }
+        } catch (e) {}
+      }
       cityLife.update(dt4);
     } else if (slot4 === 2) {
       wildlife.update(dt4, focusPos, time.state.month, vehicles, liveTraffic.activeVehicles);

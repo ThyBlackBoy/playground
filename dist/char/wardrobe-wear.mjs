@@ -15,6 +15,7 @@ export const CLOTHES = Object.freeze([
   { id: 'kaftan', name: 'White Kaftan', desc: 'Long white robe with gold hem', shape: 'robe', color: 0xf4f7f5, accent: 0xc9a227, topHex: 0xf4f7f5, trouserHex: 0xc9a227, head: 'fila-navy', wing: 'white', boost: 'white' },
   { id: 'adire', name: 'Indigo Adire', desc: 'Dyed indigo tunic', shape: 'tunic', color: 0x243e73, accent: 0xe8eef8, topHex: 0x243e73, trouserHex: 0x1c242b, head: 'fila-navy', wing: 'indigo', boost: 'indigo' },
   { id: 'isiagu', name: 'Isiagu Shirt', desc: 'Black lion-print shirt and gold', shape: 'tunic', color: 0x141414, accent: 0xf2b705, topHex: 0x141414, trouserHex: 0xf2b705, head: 'coral', wing: 'gold', boost: 'gold' },
+  { id: 'raincoat', name: 'Yellow Nylon Raincoat', desc: 'Rainy-season raincoat with hood', shape: 'raincoat', color: 0xf2b705, accent: 0x1a2632, topHex: 0xf2b705, trouserHex: 0x1a2632, head: 'rainhood', feet: 'rainboots', wing: 'eagle', boost: 'eagle' },
   { id: 'jacket', name: 'Lagos Utility Jacket', desc: 'Short street jacket, no trailing cloth', shape: 'jacket', color: 0xe8b93a, accent: 0x3d4f60, topHex: 0xe8b93a, trouserHex: 0x3d4f60, head: 'cap-white', gear: 'pack', wing: 'eagle', boost: 'eagle' }
 ]);
 
@@ -29,7 +30,8 @@ export const HEADS = Object.freeze([
   { id: 'visor', name: 'Aero Visor', desc: 'Flight visor', shape: 'visor', color: 0x1a2632, accent: 0xf5c542 },
   { id: 'coral', name: 'Coral Beads', desc: 'Beaded headband', shape: 'beads', color: 0xc92a3e, accent: 0xf5c542 },
   { id: 'cap-white', name: 'White Cap', desc: 'Plain white cap', shape: 'cap', color: 0xf4f7f5, accent: 0x111111 },
-  { id: 'cap-red', name: 'Red Cap', desc: 'Igbo red cap', shape: 'cap', color: 0xc92a3e, accent: 0xf4f7f5 }
+  { id: 'cap-red', name: 'Red Cap', desc: 'Igbo red cap', shape: 'cap', color: 0xc92a3e, accent: 0xf4f7f5 },
+  { id: 'rainhood', name: 'Rain Hood', desc: 'Yellow rain hood', shape: 'hood', color: 0xf2b705, accent: 0x1a2632 }
 ]);
 
 export const KICKS = Object.freeze([
@@ -40,7 +42,8 @@ export const KICKS = Object.freeze([
   { id: 'slides', name: 'Lagos Slides', desc: 'Flat slides', shape: 'slide', color: 0x111111, accent: 0xf2b705 },
   { id: 'sandals', name: 'Leather Sandals', desc: 'Open traditional sandals', shape: 'sandal', color: 0x8a5a32, accent: 0xc9a27a },
   { id: 'boots', name: 'Ankara Boots', desc: 'Ankle boots', shape: 'boot', color: 0xd95929, accent: 0x1c242b },
-  { id: 'flight', name: 'Flight Boots', desc: 'Boots for the suit', shape: 'boot', color: 0x1a2632, accent: 0xf5c542 }
+  { id: 'flight', name: 'Flight Boots', desc: 'Boots for the suit', shape: 'boot', color: 0x1a2632, accent: 0xf5c542 },
+  { id: 'rainboots', name: 'Rain Boots', desc: 'Black rain boots', shape: 'boot', color: 0x1a2632, accent: 0xf2b705 }
 ]);
 
 export const GEAR = Object.freeze([
@@ -119,6 +122,10 @@ function paintCloth(g, item, main, accent) {
   } else if (item.shape === 'kit') {
     g.add(box(main, 0.32, 0.28, 0.14, 0, 0.02, 0));
     g.add(box(accent, 0.3, 0.16, 0.14, 0, -0.2, 0));
+  } else if (item.shape === 'raincoat') {
+    g.add(box(main, 0.36, 0.44, 0.18, 0, -0.06, 0));
+    g.add(box(main, 0.4, 0.1, 0.2, 0, -0.3, 0));
+    g.add(box(accent, 0.38, 0.04, 0.19, 0, -0.12, 0));
   }
 }
 
@@ -146,6 +153,9 @@ function paintHead(g, item, main, accent) {
   } else if (item.shape === 'visor') {
     g.add(box(main, 0.16, 0.055, 0.08, 0, 0.16, 0.08));
     g.add(box(accent, 0.17, 0.025, 0.1, 0, 0.195, 0.07));
+  } else if (item.shape === 'hood') {
+    g.add(box(main, 0.24, 0.12, 0.22, 0, 0.22, 0));
+    g.add(box(main, 0.26, 0.06, 0.1, 0, 0.2, 0.1));
   } else if (item.shape === 'beads') {
     for (let i = 0; i < 7; i++) {
       const bead = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), i % 2 ? accent : main);
