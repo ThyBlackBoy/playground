@@ -99,7 +99,7 @@ export function createBuildingInterior({ scene, loco, camRig, hud }) {
   function enter(label = 'Nigerian Building') {
     if (active) return false;
     enterLabel = label;
-    roomGroup = null;
+    if (roomGroup) { scene.remove(roomGroup); roomGroup.traverse((o) => { if (o.isMesh) { o.geometry?.dispose(); } }); roomGroup = null; }
     ensureRoomBuilt();
     const p = loco.root.position;
     savedReturn.x = p.x;
