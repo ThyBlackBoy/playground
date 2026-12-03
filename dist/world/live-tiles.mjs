@@ -116,10 +116,15 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     group.visible = false;
   }
 
+  let _lastSX = 1e9, _lastSZ = 1e9;
   function update(dt, playerPos, playerVel) {
     if (!group.visible) return;
     waterUniforms.uTime.value += dt;
     pool.flushOneQueuedTile(dt);
+    // smoothed: skip stream math + horizon moves when the player is nearly still
+    const _moved = Math.hypot(playerPos.x - _lastSX, playerPos.z - _lastSZ);
+    if (_moved < 2 && streamTimer > 0.15) { streamTimer -= dt; return; }
+    _lastSX = playerPos.x; _lastSZ = playerPos.z;
     horizonBase.position.set(playerPos.x, lastHorizonY, playerPos.z);
     streamTimer -= dt;
     if (streamTimer > 0) return;

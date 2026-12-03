@@ -1121,9 +1121,12 @@ export function createCityLifeVenues({ scene, terrain }) {
   }
 
   let phase = 0;
+  let _beaconTick = 0;
   function update(dt) {
     if (activeVenues.length === 0) return;
     phase += dt;
+    // smoothed: beacons spin at ~30Hz instead of every frame, invisible to the eye
+    if ((++_beaconTick % 2) !== 0) return;
     for (let i = 0; i < activeVenues.length; i++) {
       const m = activeVenues[i].mesh;
       const last = m.children[m.children.length - 1];
