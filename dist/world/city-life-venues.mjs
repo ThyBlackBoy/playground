@@ -113,7 +113,12 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'lokoja-confluence2', city: 'kogi', name: 'Confluence Beach & Mount Patti', district: 'Lokoja', category: 'Beach', lat: 7.8023, lng: 6.7333, style: 'beach', reply: 'Where Niger meets Benue - Lokoja confluence!' },
   { id: 'makurdi-wurukum', city: 'benue', name: 'Wurukum Market & Benue Bridge', district: 'Makurdi', category: 'Market', lat: 7.7345, lng: 8.5340, style: 'market', reply: 'Food basket trade at Wurukum, Makurdi!' },
   { id: 'abakaliki-centenary', city: 'ebonyi', name: 'Centenary City & Salt Market', district: 'Abakaliki', category: 'Market', lat: 6.3249, lng: 8.1137, style: 'market', reply: 'Salt of the nation - Abakaliki centenary city!' },
-  { id: 'ajah-sangotedo', city: 'lagos', name: 'Ajah & Sangotedo', district: 'Ajah', category: 'Market', lat: 6.4550, lng: 3.5850, style: 'market', reply: 'Sprawling Ajah markets and estates down the Lekki-Epe express!' },
+  { id: 'ajah-sangotedo', city: 'lagos', name: 'Ajah & Sangotedo', district: 'Ajah', category: 'Market', lat: 6.4550, lng: 3.5850, style: 'market', reply: 'Sprawling Ajah markets and estates down the Lekki-Epe express!' },,
+  { id: 'surulere-stadium', city: 'lagos', name: 'Teslim Balogun Stadium', district: 'Surulere', category: 'Leisure', lat: 6.4998, lng: 3.3560, style: 'park', reply: 'Matchday roar at Teslim Balogun Stadium, Surulere!' },
+  { id: 'yaba-market', city: 'lagos', name: 'Yaba Market & UNILAG Gate', district: 'Yaba', category: 'Market', lat: 6.5100, lng: 3.3710, style: 'market', reply: 'Student hustle and fabric rows at Yaba market!' },
+  { id: 'lekki-conservation', city: 'lagos', name: 'Lekki Conservation Centre', district: 'Lekki', category: 'Leisure', lat: 6.4412, lng: 3.5353, style: 'park', reply: 'Canopy walkway high above Lekki mangroves!' },
+  { id: 'ikoyi-club', city: 'lagos', name: 'Ikoyi Club & Golf Course', district: 'Ikoyi', category: 'Leisure', lat: 6.4490, lng: 3.4290, style: 'park', reply: 'Fairways and old-money calm at Ikoyi Club!' },
+  { id: 'vi-landmark', city: 'lagos', name: 'Landmark Centre & Hard Rock', district: 'Victoria Island', category: 'Business', lat: 6.4230, lng: 3.4450, style: 'tower', reply: 'Events and ocean breeze at Landmark Centre, VI!' }
 ]);
 
 export const STATE_HOTSPOT_VENUES = Object.freeze([
