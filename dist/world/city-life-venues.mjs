@@ -127,9 +127,9 @@ export const STATE_HOTSPOT_VENUES = Object.freeze([
   { id: 'jabi-lake-abuja', city: 'abuja', name: 'Jabi Lake & Mall', district: 'Abuja FCT', category: 'Beach', lat: 9.0765, lng: 7.4252, style: 'beach', reply: 'Lakefront boats, jetskis & sunset boardwalk at Jabi Lake, Abuja!' },
   { id: 'millennium-park-abuja', city: 'abuja', name: 'Millennium Park', district: 'Maitama · Abuja FCT', category: 'Leisure', lat: 9.0715, lng: 7.4988, style: 'park', reply: 'Lush green gardens & fountains at Millennium Park, Maitama!' },
   { id: 'kano-emir-palace', city: 'kano', name: 'Gidan Rumfa (Emir Palace)', district: 'Kano State', category: 'Civic', lat: 11.9958, lng: 8.5167, style: 'dome', reply: 'Historic Hausa mud-brick arches at the Emir of Kano Palace!' },
-  { id: 'olumo-rock-abeokuta', city: 'ogun', name: 'Olumo Rock', district: 'Abeokuta · Ogun State', category: 'Leisure', lat: 7.1667, lng: 3.3489, style: 'pleasure-park', reply: 'Panoramic granite views across Abeokuta from Olumo Rock!' },
+  { id: 'olumo-rock-abeokuta', city: 'ogun', name: 'Olumo Rock', district: 'Abeokuta · Ogun State', category: 'Leisure', lat: 7.1667, lng: 3.3489, style: 'rock', reply: 'Panoramic granite views across Abeokuta from Olumo Rock!' },
   { id: 'cocoa-house-ibadan', city: 'oyo', name: 'Cocoa House & Bodija', district: 'Ibadan · Oyo State', category: 'Business', lat: 7.3878, lng: 3.8794, style: 'tower', reply: 'West Africa\'s iconic first skyscraper — Cocoa House, Ibadan!' },
-  { id: 'second-niger-bridge', city: 'anambra', name: 'Second Niger Bridge', district: 'Onitsha · Anambra / Delta', category: 'Landmark', lat: 6.1312, lng: 6.7625, style: 'billboard', reply: 'Crossing the majestic Second Niger Bridge linking Anambra and Delta!' },
+  { id: 'second-niger-bridge', city: 'anambra', name: 'Second Niger Bridge', district: 'Onitsha · Anambra / Delta', category: 'Landmark', lat: 6.1312, lng: 6.7625, style: 'nig-bridge', reply: 'Crossing the majestic Second Niger Bridge linking Anambra and Delta!' },
   { id: 'ibeno-beach-akwa', city: 'akwa', name: 'Ibeno Beach & Godswill Stadium', district: 'Akwa Ibom State', category: 'Beach', lat: 4.5442, lng: 8.0055, style: 'beach', reply: 'West Africa\'s longest sandy coastline & Atlantic surf at Ibeno Beach!' },
   { id: 'calabar-marina', city: 'cross-river', name: 'Calabar Marina & Tinapa', district: 'Cross River State', category: 'Beach', lat: 4.9615, lng: 8.3165, style: 'beach', reply: 'Riverfront boardwalk, boats & carnival breeze at Calabar Marina!' },
   { id: 'polo-park-enugu', city: 'enugu', name: 'Polo Park & Enugu GRA', district: 'Enugu State', category: 'Shopping', lat: 6.4584, lng: 7.4951, style: 'hall', reply: 'Vibrant Coal City shopping & hillside views at Polo Park, Enugu!' },
@@ -246,7 +246,60 @@ export function createCityLifeVenues({ scene, terrain }) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
 
-    if (venue.style === 'pleasure-park') {
+    if (venue.style === 'rock') {
+      // HERO Olumo Rock: granite dome + stairway + viewing deck + plaza + crowd (0 new materials).
+      const partsR = [];
+      const partR = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        partsR.push(geo);
+      };
+      partR(24, 0.4, 20, 0, 0.2, 6, concreteMat);
+      partR(3.0, 14, 3.0, -6, 7, 0, concreteMat);
+      partR(3.0, 18, 3.0, 6, 9, -2, concreteMat);
+      partR(10, 1.0, 6, 0, 17.5, -1, concreteMat);
+      partR(10.6, 0.4, 6.6, 0, 18.2, -1, goldMat);
+      partR(1.2, 17, 4.0, -1.5, 8.5, 0, roofMat);
+      for (let st = 0; st < 8; st++) partR(2.4, 0.3, 1.2, -1.5, 1.0 + st * 1.9, 0, goldMat);
+      partR(1.1, 8, 1.1, 10, 4, 8, concreteMat);
+      partR(2.4, 1.6, 0.3, 10, 7.4, 8, greenMat);
+      for (let li = 0; li < 4; li++) { partR(0.5, 1.75, 0.5, -6 + li * 3.4, 0.9, 10 + (li % 2), li % 2 ? greenMat : goldMat); partR(0.6, 0.6, 0.6, -6 + li * 3.4, 1.95, 10 + (li % 2), blueMat); }
+      const mergedR = mergeGeometries(partsR, false);
+      for (const gg of partsR) gg.dispose();
+      const heroR = new THREE.Mesh(mergedR, getKitMat());
+      heroR.castShadow = true; heroR.receiveShadow = true;
+      g.add(heroR);
+      const domeR = new THREE.Mesh(new THREE.SphereGeometry(9.0, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), concreteMat);
+      domeR.position.set(0, 2.0, -6);
+      domeR.scale.y = 1.6;
+      g.add(domeR);
+    } else if (venue.style === 'nig-bridge') {
+      // HERO Second Niger Bridge: twin pylons + cable fans + deck + lamps (0 new materials).
+      const partsN = [];
+      const partN = (w, h, d, x, y, z, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        geo.translate(x, y, z);
+        paintKitGeo(geo, mat);
+        partsN.push(geo);
+      };
+      partN(60, 1.2, 8, 0, 6.0, 0, concreteMat);
+      partN(60, 0.3, 8.6, 0, 6.7, 0, goldMat);
+      for (const px of [-18, 18]) {
+        partN(2.0, 22, 2.0, px, 11, 0, concreteMat);
+        partN(2.6, 1.6, 2.6, px, 22.4, 0, goldMat);
+        for (let c = 0; c < 5; c++) {
+          partN(0.18, 9 + c * 1.6, 0.18, px - 8 + c * 3.2, 13.5 + c * 0.8, 0, blueMat);
+          partN(0.18, 9 + c * 1.6, 0.18, px + 8 - c * 3.2, 13.5 + c * 0.8, 0, blueMat);
+        }
+      }
+      for (let li = 0; li < 6; li++) { const lx = -25 + li * 10; partN(0.3, 7.0, 0.3, lx, 10.2, 3.6, concreteMat); partN(1.6, 0.3, 0.3, lx + 0.7, 13.6, 3.6, goldMat); }
+      const mergedN = mergeGeometries(partsN, false);
+      for (const gg of partsN) gg.dispose();
+      const heroN = new THREE.Mesh(mergedN, getKitMat());
+      heroN.castShadow = true; heroN.receiveShadow = true;
+      g.add(heroN);
+    } else if (venue.style === 'pleasure-park') {
       // HERO leisure park: tower + dome + pavilion + lake + bridge + benches + crowd (0 new materials).
       const partsP = [];
       const partP = (w, h, d, x, y, z, mat) => {
