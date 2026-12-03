@@ -577,6 +577,66 @@ mesh.receiveShadow = true;
 return mesh;
 }
 
+// AI-model paint: free image-to-3D geometry ships with NO texture/material,
+// so we bake per-vertex colours from each landmark's reference photo palette.
+// Runs after loadKitModel normalises scale; reuses the shared heroMat (0 new materials).
+const _pv = { v: null };
+function paintAiModel(model, specId, mat) {
+  if (_pv.v === null) _pv.v = { col: null };
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const minY = box.min.y;
+  const hRange = Math.max(size.y, 0.001);
+  const maxR = Math.max(size.x, size.z) * 0.5;
+  const cA = new THREE.Color();
+  const tmp = new THREE.Vector3();
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry;
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const pos = g.attributes.position;
+    const n = pos.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      tmp.fromBufferAttribute(pos, i);
+      o.localToWorld(tmp);
+      const yn = (tmp.y - minY) / hRange;
+      const r = Math.hypot(tmp.x - (box.min.x + size.x / 2), tmp.z - (box.min.z + size.z / 2)) / Math.max(maxR, 0.001);
+      if (specId === 'abuja-mosque') {
+        // Sand base, cream walls, gilt dome + gold caps; minarets stay pale.
+        if (yn < 0.10) cA.setHex(0xd6bd8d);
+        else if (yn > 0.88) cA.setHex(0xd4a017);
+        else if (yn > 0.55 && r > 0.35) cA.setHex(0xd4a017);
+        else if (yn > 0.55) cA.setHex(0xe8d9b8);
+        else cA.setHex(0xc9a06a).lerp(new THREE.Color(0xe8d9b8), yn / 0.55);
+      } else if (specId === 'cocoa-house') {
+        // Cream slab with glass strip-window bands + green podium banner zone.
+        if (yn < 0.07) cA.setHex(0x3f7a4e);
+        else {
+          const band = Math.floor(yn * 22) % 2;
+          cA.setHex(band === 0 ? 0xd8cfb8 : 0x5a7688);
+        }
+      } else if (specId === 'olumo-rock') {
+        // Granite grey, dark crevices, green vegetation patches up high.
+        const patch = Math.sin(tmp.x * 0.35) * Math.cos(tmp.z * 0.42) + Math.sin((tmp.x + tmp.z) * 0.18);
+        if (yn > 0.30 && patch > 0.55) cA.setHex(0x3f7a3a);
+        else if (patch < -0.9) cA.setHex(0x6f7276);
+        else cA.setHex(0x8a8d90);
+      } else {
+        cA.setHex(0xe4dfd4);
+      }
+      arr[i * 3] = cA.r;
+      arr[i * 3 + 1] = cA.g;
+      arr[i * 3 + 2] = cA.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    o.material = mat;
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+}
+
 // AI-model drop-in slot: place {id}.glb in dist/assets/models/kits/ai/ and it
 // auto-loads at its GPS (scaled to footprint) INSTEAD of the procedural build.
 // Generate from Google Maps / field photos with any image-to-3D tool, export .glb.
@@ -625,7 +685,7 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
 
   function clear() {
     for (const m of activeMeshes) {
-      if (m.geometry) m.geometry.dispose();
+      m.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry._shared) o.geometry.dispose(); });
       group.remove(m);
     }
     activeMeshes = [];
@@ -644,7 +704,7 @@ export function createNigeriaHeroLandmarks({ scene, elevation }) {
       const { x, z } = latLngToLocal(spec.lat, spec.lng, origin);
       const y = elevation.height(x, z);
       const ai = await tryAiModel(spec.id, x, y, z, 0, spec.aiH || 30, 0);
-      if (ai) { group.add(ai); activeMeshes.push(ai); continue; }
+      if (ai) { paintAiModel(ai, spec.id, heroMat); group.add(ai); activeMeshes.push(ai); continue; }
       const mesh = spec.build(heroMat);
       mesh.position.set(x, y, z);
       group.add(mesh);
