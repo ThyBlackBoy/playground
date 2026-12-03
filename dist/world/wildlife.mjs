@@ -63,10 +63,10 @@ export function createWildlifeAndNature({ scene, terrain }) {
   group.name = 'SeasonalWildlifeAndNature';
   scene.add(group);
 
-  // Reuse existing cached materials (0 new materials!)
-  const animalMat = createToonRimMaterial('zumaHero', { color: 0xffffff, vertexColors: true, rimAlpha: 0.035 });
+  // Soft skin/fur PBR for street animals (sheen, not rock) + feather-soft eagles.
+  const animalMat = createToonRimMaterial('skin', { color: 0xffffff, vertexColors: true, rimAlpha: 0.02 });
   const colorInstMat = createToonRimMaterial('propUmbrella', { color: 0xffffff, rimAlpha: 0.045 });
-  const eagleMat = createToonRimMaterial('propTable', { color: PALETTE.earthWet, rimAlpha: 0.045 });
+  const eagleMat = createToonRimMaterial('cloth', { color: PALETTE.earthWet, rimAlpha: 0.03 });
 
   const flowerGeo = buildFlowerGeo();
   const flowerInst = new THREE.InstancedMesh(flowerGeo, colorInstMat, FLOWER_COUNT);

@@ -46,6 +46,10 @@ export function renderIwajuApp({ screenEl, appHeader, iwajuPack, setOpen, render
     [
       `🦎 Otin "Ija Mode" Shield (K): ${iwajuPack?.ijaMode ? 'ENGAGED ⚡' : 'Standby'}`,
       () => { iwajuPack?.toggleIjaMode?.(); renderBody(); }
+  ],
+  [
+    `Agama Companion: ${iwajuPack?.agamaFollow ? 'Following' : 'Parked'}`,
+    () => { iwajuPack?.setAgamaFollow?.(!iwajuPack?.agamaFollow); renderBody(); }
     ],
     ['🏙️ Drop: Island Skyline (VI & Ikoyi)', () => { iwajuPack?.jumpToIwajuDistrict?.('island'); setOpen(false); }],
     ['🔧 Drop: Mainland Tech Hub (Yaba)', () => { iwajuPack?.jumpToIwajuDistrict?.('mainland'); setOpen(false); }],

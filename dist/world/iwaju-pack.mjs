@@ -90,6 +90,7 @@ export function createIwajuPack({
 
   // 1. Cybernetic Agama Lizard Companion (Otin-inspired!) + Toggleable "Ija Mode" Shield
   const agamaHolder = new THREE.Group();
+  agamaHolder.visible = false;
   agamaHolder.name = 'IwajuCyberAgama';
   scene.add(agamaHolder);
 
@@ -103,6 +104,8 @@ export function createIwajuPack({
   scene.add(ijaPlayerAura);
 
   let agamaMesh = null;
+  let agamaFollow = false;
+  let agamaDismissedToastShown = false;
   let ijaMode = false;
   let ijaBonusTimer = 0;
   const agamaPos = new THREE.Vector3();
@@ -249,6 +252,12 @@ export function createIwajuPack({
     onToast?.(`${mode.icon} Piloting ${mode.name}! WASD to fly · Space/C to climb/descend · Shift to boost!`);
   }
 
+  function setAgamaFollow(v) {
+    agamaFollow = Boolean(v);
+    if (agamaFollow) agamaDismissedToastShown = false;
+    else if (!agamaDismissedToastShown) { agamaDismissedToastShown = true; onToast?.('Agama companion dismissed - rejoin anytime from Phone Iwaju.'); }
+  }
+
   function toggleIjaMode() {
     ijaMode = !ijaMode;
     ijaShield.visible = ijaMode;
@@ -315,7 +324,7 @@ export function createIwajuPack({
   function update(dt, focusPos, speedMps = 0) {
     const show = enabled && !canonicalHidden && Boolean(focusPos);
     group.visible = show;
-    agamaHolder.visible = show;
+    agamaHolder.visible = show && agamaFollow;
     ijaPlayerAura.visible = show && ijaMode;
     if (!show) return;
 
@@ -411,6 +420,8 @@ export function createIwajuPack({
     group,
     get enabled() { return enabled; },
     get ijaMode() { return ijaMode; },
+    get agamaFollow() { return agamaFollow; },
+    setAgamaFollow,
     setEnabled(v) {
       enabled = Boolean(v);
       onToast?.(enabled ? '✨ Iwájú Afrofuturist Mode: ON' : 'Iwájú Afrofuturist Mode: OFF');
