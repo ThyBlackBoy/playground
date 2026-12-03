@@ -238,6 +238,7 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
         hornCooldown: 0.2,
         speed: 0,
         cruise: isBus ? 8.5 + (idx % 4) * 1.2 : 10.5 + (idx % 5) * 1.0,
+        isDanfo: isBus,
         collisionHalfW: isBus ? 1.02 : 0.88,
         collisionHalfL: isBus ? 2.45 : 2.15,
         scaleX: isBus ? 1.08 : 0.92,

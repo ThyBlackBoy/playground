@@ -75,6 +75,18 @@ export function stepTrafficCar(car, dt, wetness, horn) {
     car.hornCooldown = 3.8 + car.turnSeed * 1.8;
   }
 
+  // Danfo bus-stop dwell: yellow danfos pause periodically to load passengers
+  if (car.isDanfo) {
+    car.stopTimer = (car.stopTimer || 0) - dt;
+    if (car.stopTimer <= -14 - (car.turnSeed || 0) * 8) car.stopTimer = 3.2;
+    if (car.stopTimer > 0) {
+      car.speed += Math.max(-brake * dt * 2, 0 - car.speed);
+      car.distance += Math.min(car.speed * dt, Math.max(0, free));
+      sampleTrafficLane(car.edge, car.distance, car.previous, car.next, lanePoint);
+      pos.x = lanePoint.x; pos.y = lanePoint.y; pos.z = lanePoint.z;
+      return;
+    }
+  }
   car.distance += Math.min(car.speed * dt, Math.max(0, free));
   while (car.distance >= car.edge.len && car.next) {
     car.previous = car.edge;
