@@ -1,3 +1,5 @@
+import { NIGHT_BRIDGE_RUN, NIGHT_BRIDGE_CHECKPOINTS } from './world/night-bridge-route.mjs';
+import { createFlightReplay } from './camera/flight-replay.mjs';
 import { ABEOKUTA_ROUTE, ABEOKUTA_WALK, OLUMO, OLUMO_CLIMB, OLUMO_GATE } from './world/abeokuta-route.mjs';
 // Entry point for Great Wide Naija — Real Nigeria Overview Map, Live GPS Tile Streaming,
 // Sky-Drop Freefall / Wingsuit / Parachute, Zuma Rock, Ikeja Street & Drivable Danfo/Keke.
@@ -281,6 +283,46 @@ const bridgeRun = { id: 'lagos-bridge-run', name: 'Lagos Bridge Run', lat: 6.507
 const bridgeFinish = { name: 'Adekunle approach', lat: 6.490919, lng: 3.390576 };
 let bridgeRunSeconds = null;
 let abeokutaStage = null;
+let nightRun = null;
+
+function setNightCheckpoint(index) {
+  nightRun.index = index;
+  const point = NIGHT_BRIDGE_CHECKPOINTS[index];
+  beacon.set({ ...point, arrivalRadius: 0 });
+  hud.showToast(point.hint, 7);
+}
+
+function updateNightRun(dt) {
+  const point = NIGHT_BRIDGE_CHECKPOINTS[nightRun.index];
+  const position = loco.root.position;
+  const target = latLngToLocal(point.lat, point.lng, terrain.origin);
+  const near = Math.hypot(position.x - target.x, position.z - target.z) < point.radius;
+  const slow = aerial.state.airspeed < 3 && aerial.state.mode === 'FLIGHT';
+  nightRun.seconds += dt;
+  if (!aerial.state.active) {
+    const complete = near && nightRun.index === 2;
+    resultLine.textContent = complete
+      ? `Night Run complete | ${nightRun.seconds.toFixed(1)} s`
+      : `Touchdown | Checkpoint remaining: ${point.name}`;
+    flightReplay.record(dt, true);
+    replayButton.hidden = !flightReplay.available;
+    resultPanel.hidden = false;
+    nightRun = null;
+    beacon.clear();
+    return;
+  }
+  flightReplay.record(dt);
+  if (nightRun.index === 0 && near && aerial.state.agl <= point.maxAgl) setNightCheckpoint(1);
+  else if (nightRun.index === 1) {
+    const hovering = near && slow && aerial.state.agl >= 8 && aerial.state.agl <= point.maxAgl;
+    nightRun.hover = hovering ? nightRun.hover + dt : 0;
+    if (nightRun.hover >= 1.15) {
+      nightRun.reveal = 1;
+      setNightCheckpoint(2);
+    }
+  }
+  if (!slow || Math.abs(_lookDelta.x) + Math.abs(_lookDelta.y) > 1) nightRun.reveal = 0;
+}
 let abeokutaTurn = 0;
 
 function setAbeokutaStage(stage) {
@@ -336,7 +378,8 @@ resultPanel.hidden = true;
 const resultLine = document.createElement('div');
 const retry = document.createElement('button');
 retry.textContent = 'Fly again';
-retry.onclick = () => triggerRealNigeriaSkyDrop(bridgeRun);
+let resultRun = bridgeRun;
+retry.onclick = () => triggerRealNigeriaSkyDrop(resultRun);
 const share = document.createElement('a');
 const runUrl = new URL(location.href);
 runUrl.searchParams.set('run', bridgeRun.id);
@@ -351,15 +394,58 @@ share.onclick = async (event) => {
 const closeResult = document.createElement('button');
 closeResult.textContent = 'Close';
 closeResult.onclick = () => { resultPanel.hidden = true; };
-resultPanel.append(resultLine, retry, share, closeResult);
+const replayButton = document.createElement('button');
+replayButton.textContent = 'Watch replay';
+replayButton.hidden = true;
+const stopReplay = document.createElement('button');
+stopReplay.textContent = 'Exit replay';
+stopReplay.style.cssText = 'position:fixed;top:24px;right:24px;z-index:25';
+stopReplay.hidden = true;
+const flightReplay = createFlightReplay({
+  camera, loco, aerial, terrain,
+  onRestore() {
+    stopReplay.hidden = true;
+    document.body.classList.remove('flight-replay');
+    resultPanel.hidden = false;
+    input.clear();
+    _prevFocusValid = false;
+    camRig.snapImmediate(loco.root.position, loco.state);
+  }
+});
+replayButton.onclick = () => {
+  if (!flightReplay.play()) return;
+  resultPanel.hidden = true;
+  stopReplay.hidden = false;
+  document.body.classList.add('flight-replay');
+  document.exitPointerLock?.();
+  input.clear();
+};
+stopReplay.onclick = () => flightReplay.stop();
+window.addEventListener('keydown', event => {
+  if (event.code === 'Escape' && flightReplay.playing) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    flightReplay.stop();
+  }
+}, true);
+document.body.append(stopReplay);
+resultPanel.append(resultLine, retry, replayButton, share, closeResult);
 document.body.append(resultPanel);
 
 /** Live Real-Nigeria GPS Sky-Drop: streams real AWS DEM + OpenFreeMap buildings/roads/water! */
 function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeria' }) {
+  flightReplay.reset();
   resultPanel.hidden = true;
+  replayButton.hidden = true;
+  const night = id === NIGHT_BRIDGE_RUN.id;
+  resultRun = night ? NIGHT_BRIDGE_RUN : bridgeRun;
+  runUrl.searchParams.set('run', resultRun.id);
+  share.href = runUrl.href;
+  share.textContent = 'Challenge link';
   const racing = id === bridgeRun.id;
   const abeokuta = id === ABEOKUTA_ROUTE.id;
-  if (bridgeRunSeconds !== null || abeokutaStage) beacon.clear();
+  if (bridgeRunSeconds !== null || abeokutaStage || nightRun) beacon.clear();
+  nightRun = null;
   abeokutaStage = null;
   bridgeRunSeconds = racing ? 0 : null;
   parkedAtLiveRoad = false;
@@ -381,6 +467,27 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
   loco.root.visible = true;
   aerial.startSkyDrop({ x: 0, z: abeokuta ? -295 : 0, altitude: dropAlt, yaw: racing ? -0.69 : 0, gentle: true });
   camRig.setMode('TP', true);
+  if (night) {
+    time.setHour(21);
+    liveTiles.warmRoute(NIGHT_BRIDGE_CHECKPOINTS);
+    const gate = NIGHT_BRIDGE_CHECKPOINTS[0];
+    const aim = latLngToLocal(gate.lat, gate.lng, terrain.origin);
+    const yaw = Math.atan2(aim.x, aim.z);
+    aerial.airVehicles.setAirCraftMode('hero');
+    aerial.airVehicles.setBoostGear(1);
+    aerial.startSkyDrop({ x: 0, z: 0, altitude: 22, yaw, gentle: true });
+    loco.root.position.y = terrain.height(0, 0);
+    aerial.startFlight({ yaw });
+    camRig.state.yaw = yaw + Math.PI;
+    camRig.state.pitch = 0.18;
+    camRig.state.flightAimPitch = 0;
+    camRig.state.intro = 0;
+    camRig.snapImmediate(loco.root.position, loco.state);
+    sky.update(0, time.state, loco.root.position, true);
+    nightRun = { index: 0, hover: 0, reveal: 0, seconds: 0 };
+    setNightCheckpoint(0);
+    return;
+  }
   sky.update(0, time.state, loco.root.position);
   if (racing) {
     camRig.state.yaw = aerial.state.yaw + Math.PI;
@@ -402,7 +509,9 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
 }
 
 function returnToZumaSandbox() {
-  if (bridgeRunSeconds !== null || abeokutaStage) beacon.clear();
+  flightReplay.reset();
+  if (bridgeRunSeconds !== null || abeokutaStage || nightRun) beacon.clear();
+  nightRun = null;
   abeokutaStage = null;
   bridgeRunSeconds = null;
   resultPanel.hidden = true;
@@ -503,6 +612,16 @@ function activeInteractable() {
 }
 
 function stepSimulation(dt) {
+  if (flightReplay.playing) {
+    flightReplay.update(dt);
+    if (flightReplay.playing) {
+      const position = loco.root.position;
+      liveTiles.update(dt, position, null, time.state.sunIntensity);
+      sky.update(dt, time.state, position, true);
+      sound.update(dt, null, time.state, features.localRain);
+    }
+    return;
+  }
   if (input.consumePhotoModeToggle() && !worldMap.isOpen()) {
     togglePhotoMode();
   }
@@ -628,6 +747,7 @@ if (input.consumeTeleport()) {
     }
   }
 
+  if (nightRun && !aerial.state.active) updateNightRun(0);
   if (featureSolidsDirty) syncActiveColliders();
   syncDynamicActors({
     playerPos: loco.root.position,
@@ -658,8 +778,9 @@ if (input.consumeTeleport()) {
     }
     if (bridgeRunSeconds !== null) bridgeRunSeconds += dt;
     aerial.update(dt, input.state, camRig.state.flightAimPitch, time.state.windStrength);
+    if (nightRun) updateNightRun(dt);
     if (aerial.state.active) {
-      camRig.updateAerial(dt, loco.root.position, aerial.state, _lookDelta);
+      camRig.updateAerial(dt, loco.root.position, aerial.state, _lookDelta, nightRun?.reveal);
     } else {
       camRig.snapImmediate(loco.root.position, loco.state);
       if (bridgeRunSeconds !== null) {
@@ -725,7 +846,7 @@ if (input.consumeTeleport()) {
   _prevFocus.copy(focusPos);
 
   if (terrain.realMode) {
-    liveTiles.update(dt, focusPos, _focusVel);
+    liveTiles.update(dt, focusPos, _focusVel, time.state.sunIntensity);
     heroLandmarks.update(dt);
   } else {
     cells.update(dt, focusPos);
@@ -737,7 +858,7 @@ if (input.consumeTeleport()) {
   windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
   features.update(dt, focusPos, _focusVel);
   weather.update(dt, focusPos, time.state, features.localRain);
-  sound.update(dt, aerial.state, time.state, features.localRain);
+  sound.update(dt, aerial.state, time.state, features.localRain, Boolean(nightRun));
   weatherPanel.update();
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
@@ -834,6 +955,7 @@ installVerifyHooks({
 
 const requestedRun = new URLSearchParams(location.search).get('run');
 if (requestedRun === bridgeRun.id) triggerRealNigeriaSkyDrop(bridgeRun);
+else if (requestedRun === NIGHT_BRIDGE_RUN.id) triggerRealNigeriaSkyDrop(NIGHT_BRIDGE_RUN);
 else if (requestedRun === ABEOKUTA_ROUTE.id) triggerRealNigeriaSkyDrop(ABEOKUTA_ROUTE);
 
 let lastTime = performance.now();

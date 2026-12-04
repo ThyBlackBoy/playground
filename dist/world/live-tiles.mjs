@@ -118,9 +118,10 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   }
 
   let _lastSX = 1e9, _lastSZ = 1e9;
-  function update(dt, playerPos, playerVel) {
+  function update(dt, playerPos, playerVel, sunIntensity = 2.35) {
     if (!group.visible) return;
     waterUniforms.uTime.value += dt;
+    waterUniforms.uDaylight.value = THREE.MathUtils.smoothstep(sunIntensity, 0.2, 1.5);
     const vx = playerVel?.x ?? 0;
     const vz = playerVel?.z ?? 0;
     const speed = Math.hypot(vx, vz);
@@ -185,6 +186,18 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     get roadRevision() { return pool.roadRevision; },
     materials,
     activateRealNigeria,
+    warmRoute(points) {
+      if (!pool.activeOrigin || !group.visible) return;
+      const preset = getPreset();
+      for (const point of points) {
+        const { tx, ty } = latLngToTile(point.lat, point.lng, MVT_ZOOM);
+        const key = `${tx},${ty}`;
+        if (pool.wanted.size >= preset.maxResidentTiles) break;
+        if (pool.wanted.has(key) || Math.max(Math.abs(tx - pool.anchorTx), Math.abs(ty - pool.anchorTy)) > preset.pruneRadius) continue;
+        pool.wanted.add(key);
+        pool.ensureTile(tx, ty, pool.activeOrigin, 1);
+      }
+    },
     deactivate,
     setQualityGetter(fn) { qualityGetter = fn; },
     applyQualityBudget() {

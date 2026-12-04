@@ -1,3 +1,4 @@
+import { NIGHT_BRIDGE_RUN } from './night-bridge-route.mjs';
 import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 // Real-world GPS projection, Web Mercator tile math, Nigeria biome lookup,
 // and curated catalog of real Nigerian landmarks & state capitals.
@@ -20,6 +21,7 @@ export const NIGERIA_BOUNDS = Object.freeze({
 export const IJAGUN_DROP = Object.freeze({ lat: 6.78772, lng: 3.92883 });
 
 export const NIGERIA_PLACES = Object.freeze([
+  NIGHT_BRIDGE_RUN,
   { id: 'zuma-rock', name: 'Zuma Rock', region: 'Suleja, Niger State', lat: 9.1306, lng: 7.2336, dropAlt: 440, kind: 'landmark' },
   { id: 'ikeja-lagos', name: 'Ikeja · Allen & Unity Rd', region: 'Lagos State', lat: 6.6018, lng: 3.3515, dropAlt: 320, kind: 'city' },
   { id: 'vi-lagos', name: 'Victoria Island (VI)', region: 'Lagos Island', lat: 6.4281, lng: 3.4219, dropAlt: 340, kind: 'city' },

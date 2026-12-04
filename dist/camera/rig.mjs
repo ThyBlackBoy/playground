@@ -493,7 +493,7 @@ export function createCameraRig({
   }
 
   /** Aerial chase and helmet camera. */
-  function updateAerial(dt, playerPos, aerialState, lookDelta = { x: 0, y: 0 }) {
+  function updateAerial(dt, playerPos, aerialState, lookDelta = { x: 0, y: 0 }, reveal = 0) {
     const safeDt = clamp(dt, 0.0005, 0.05);
     setBodyShadowOnly(false);
     fpLimbs.setOpacity(0);
@@ -525,7 +525,7 @@ export function createCameraRig({
       const follow = mode === 'FLIGHT'
         ? clamp((Math.hypot(aerialState.vx, aerialState.vz) - 1) / 9, 0, 1)
         : 1;
-      state.yaw += diff * (1 - Math.exp(-4.5 * follow * slow * safeDt));
+      state.yaw += (diff * (1 - Math.exp(-4.5 * follow * slow * safeDt))) + reveal * 0.26 * safeDt;
     }
 
     if (helmet) {
@@ -569,9 +569,9 @@ export function createCameraRig({
         ? (aerialState.boosting ? 79 : 63 + spdFrac * 11)
         : 66 + spdFrac * 12;
 
-    state.pitch = expSpring(state.pitch, wantPitch, 4.5 * slow, safeDt);
-    state.currentDistance = expSpring(state.currentDistance, wantDist, 5.0 * slow, safeDt);
-    camera.fov = expSpring(camera.fov, wantFov, 5.5 * slow, safeDt);
+    state.pitch = expSpring(state.pitch, wantPitch + reveal * 0.19, 4.5 * slow, safeDt);
+    state.currentDistance = expSpring(state.currentDistance, wantDist + reveal * 19, 5.0 * slow, safeDt);
+    camera.fov = expSpring(camera.fov, wantFov + reveal * 11, 5.5 * slow, safeDt);
     camera.near = 0.1;
     camera.updateProjectionMatrix();
 

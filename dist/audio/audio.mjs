@@ -171,7 +171,7 @@ function onFirstGesture() {
     window.addEventListener('keydown', onFirstGesture, { passive: true });
   }
 
-  function update(dt, aerialState, timeState, localRain = 0) {
+  function update(dt, aerialState, timeState, localRain = 0, bridgeRun = false) {
     if (!unlocked || !ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     if (muted) {
@@ -194,7 +194,8 @@ function onFirstGesture() {
 
     // Wind rush scales with airspeed + Harmattan breeze
     const speedFrac = Math.min(1, spd / 88);
-    const targetWindGain = isAir ? 0.06 + speedFrac * 0.48 : 0.02 + harmW * 0.09 + rainW * 0.07;
+    const deckRush = bridgeRun && isAir ? Math.max(0, 1 - aerialState.agl / 32) * speedFrac * 0.12 : 0;
+    const targetWindGain = isAir ? 0.025 + speedFrac * 0.48 + deckRush : 0.02 + harmW * 0.09 + rainW * 0.07;
     const targetWindFreq = 200 + speedFrac * 1650 + (boosting ? 350 : 0);
     windGain.gain.setTargetAtTime(targetWindGain, now, 0.09);
     windFilter.frequency.setTargetAtTime(targetWindFreq, now, 0.09);

@@ -283,7 +283,7 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
     placesBar.innerHTML = '';
     const featuredIds = [
       'banana-island', 'lekki-phase-one', 'zuma-rock', 'ikeja-lagos', 'unilag-akoka', 'lasu-ojo', 'covenant-ota', 'olumo-rock', 'lekki-bridge', 'abuja-mosque',
-      'abeokuta-lookout', 'port-harcourt', 'kano-city', 'ibadan-cocoa', 'obudu-plateau'
+      'third-mainland-night', 'abeokuta-lookout', 'port-harcourt', 'kano-city', 'ibadan-cocoa', 'obudu-plateau'
     ];
     for (const id of featuredIds) {
       const p = NIGERIA_PLACES.find((x) => x.id === id);

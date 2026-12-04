@@ -88,18 +88,19 @@ export function createLiveTileMaterials() {
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -2;
 
-  const waterUniforms = { uTime: { value: 0 } };
+  const waterUniforms = { uTime: { value: 0 }, uDaylight: { value: 1 } };
   const waterMat = createToonRimMaterial('water', { color: 0x1b5c7a, rimAlpha: 0.014 });
   waterMat.polygonOffset = true;
   waterMat.polygonOffsetFactor = -3;
   waterMat.polygonOffsetUnits = -3;
   waterMat.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = waterUniforms.uTime;
+    shader.uniforms.uWaterDaylight = waterUniforms.uDaylight;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec3 vWaterPos;')
+      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nuniform float uWaterDaylight;\nvarying vec3 vWaterPos;')
       .replace(
         '#include <dithering_fragment>',
         `vec3 wV = normalize(vViewPosition);
@@ -125,7 +126,10 @@ export function createLiveTileMaterials() {
          vec3 finalWater = mix(waterCol, skyRefl, clamp(fresW * 0.78, 0.0, 0.76));
          finalWater += vec3(0.92, 0.96, 0.98) * foamCrest;
          finalWater += vec3(1.0, 0.93, 0.76) * (sunTight * 0.78 + sunBroad * 0.16);
-         gl_FragColor.rgb = finalWater;
+         vec3 nightBase = vec3(0.028, 0.051, 0.086) + swell * vec3(0.022, 0.031, 0.044);
+         vec3 nightReflection = vec3(0.094, 0.126, 0.188);
+         vec3 nightWater = mix(nightBase, nightReflection, fresW * 0.64) + foamCrest * 0.12;
+         gl_FragColor.rgb = mix(nightWater, finalWater, uWaterDaylight);
          #include <dithering_fragment>`
       );
   };
