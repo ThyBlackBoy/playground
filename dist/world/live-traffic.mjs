@@ -182,6 +182,21 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
   beamInst.visible = false;
   beamInst.renderOrder = 3;
 
+  // 1D. Dynamic crimson brake-light flares (lights up when braking/stopped in go-slow or at red lights!)
+  const brakeGeo = new THREE.BoxGeometry(1.55, 0.24, 0.14);
+  const brakeMat = new THREE.MeshBasicMaterial({
+    color: 0xff2828, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const brakeInst = new THREE.InstancedMesh(brakeGeo, brakeMat, MAX_TRAFFIC);
+  brakeInst.frustumCulled = false;
+
+  // 1E. Subtle Danfo exhaust / wet-road tire spray puffs behind moving traffic (1 draw call)
+  const puffGeo = new THREE.DodecahedronGeometry(0.32, 0);
+  const puffMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.26, depthWrite: false });
+  const puffInst = new THREE.InstancedMesh(puffGeo, puffMat, MAX_TRAFFIC);
+  puffInst.frustumCulled = false;
+
   // 2. GPU-Instanced Road-Shoulder Streetlamps & Traffic Signs (pole + lamp/sign head = 2 draw calls)
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.10, 5.4, 6);
   const poleMat = new THREE.MeshLambertMaterial({ color: 0x626c76 });
@@ -218,7 +233,7 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
   const wireMat = new THREE.LineBasicMaterial({ color: 0x1b2026, transparent: true, opacity: 0.72 });
   let wireLines = null;
 
-  group.add(bodyInst, cabinInst, shadowInst, beamInst, poleInst, headInst, lampPoolInst);
+  group.add(bodyInst, cabinInst, shadowInst, beamInst, brakeInst, puffInst, poleInst, headInst, lampPoolInst);
   const stitchGroup = new THREE.Group();
   const stitchMat = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.78, metalness: 0.04 });
   const stitchGeos = [];
@@ -537,17 +552,48 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
         cabinInst.setMatrixAt(i, _dummy.matrix);
       }
 
-      // Ground contact shadow + night headlight/taillight glow pool
+      // Ground contact shadow + night headlight/taillight glow pool + dynamic brake-light flare + exhaust/wet spray
       _dummy.position.set(wx, wy + 0.045, wz);
       _dummy.rotation.set(0, heading, 0);
       _dummy.scale.set(c.scaleX || 1, 1, c.scaleZ || 1);
       _dummy.updateMatrix();
       shadowInst.setMatrixAt(i, _dummy.matrix);
       if (night) beamInst.setMatrixAt(i, _dummy.matrix);
+
+      const brakingNow = c.speed < 2.2;
+      if (brakingNow) {
+        const backDist = (c.collisionHalfL || 2.2) + 0.08;
+        _dummy.position.set(wx - Math.sin(heading) * backDist, wy + 0.78 * (c.scaleY || 1), wz - Math.cos(heading) * backDist);
+        _dummy.rotation.set(0, heading, 0);
+        _dummy.scale.set(c.scaleX || 1, 1, 1);
+      } else {
+        _dummy.position.set(0, -999, 0);
+        _dummy.scale.setScalar(0.001);
+      }
+      _dummy.updateMatrix();
+      brakeInst.setMatrixAt(i, _dummy.matrix);
+
+      const showPuff = (c.isDanfo || wet > 0.25) && c.speed > 2.0;
+      if (showPuff) {
+        const pPhase = (signalClock * 3.5 + i * 0.7) % 1;
+        const backP = (c.collisionHalfL || 2.2) + 0.4 + pPhase * 1.9;
+        _dummy.position.set(wx - Math.sin(heading) * backP, wy + 0.35 + pPhase * 0.65, wz - Math.cos(heading) * backP);
+        _dummy.rotation.set(0, heading, 0);
+        _dummy.scale.setScalar(0.55 + pPhase * 1.15);
+      } else {
+        _dummy.position.set(0, -999, 0);
+        _dummy.scale.setScalar(0.001);
+      }
+      _dummy.updateMatrix();
+      puffInst.setMatrixAt(i, _dummy.matrix);
     }
+    brakeInst.count = cars.length;
+    puffInst.count = cars.length;
     bodyInst.instanceMatrix.needsUpdate = true;
     cabinInst.instanceMatrix.needsUpdate = true;
     shadowInst.instanceMatrix.needsUpdate = true;
+    brakeInst.instanceMatrix.needsUpdate = true;
+    puffInst.instanceMatrix.needsUpdate = true;
     if (night) beamInst.instanceMatrix.needsUpdate = true;
   }
 
@@ -570,6 +616,8 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
       cabinGeo.dispose(); cabinMat.dispose();
       shadowGeo.dispose(); shadowMat.dispose(); shadTex.dispose();
       beamGeo.dispose(); beamMat.dispose(); beamTex.dispose();
+      brakeGeo.dispose(); brakeMat.dispose();
+      puffGeo.dispose(); puffMat.dispose();
       poleGeo.dispose(); poleMat.dispose();
       headGeo.dispose(); headMat.dispose();
       poolGeo.dispose(); poolMat.dispose(); poolTex.dispose();

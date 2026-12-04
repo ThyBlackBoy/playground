@@ -589,14 +589,67 @@ export function createBridges({ scene, terrain }) {
     meshes.push(pGroup);
   }
 
+  /** Builds a green Nigerian overhead expressway gantry sign spanning cleanly outside the deck (6.5 m clearance). */
+  function buildHighwayGantry(pts, segIdx, deckTop, width, topLine, bottomLine) {
+    if (!pts || pts.length < segIdx + 2) return;
+    const a = pts[segIdx];
+    const b = pts[segIdx + 1];
+    const mx = (a.x + b.x) * 0.5;
+    const mz = (a.z + b.z) * 0.5;
+    const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    const gGroup = new THREE.Group();
+    gGroup.position.set(mx, deckTop, mz);
+    gGroup.rotation.y = yaw;
+
+    const halfSpan = width * 0.5 + 0.9;
+    const clearH = 7.4;
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.65, clearH + 1.4, 0.65), steelMat);
+      leg.position.set(side * halfSpan, (clearH + 1.4) * 0.5 - 0.5, 0);
+      gGroup.add(leg);
+    }
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.55, 0.55), steelMat);
+    truss.position.set(0, clearH + 0.3, 0);
+    gGroup.add(truss);
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0b6e3f';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(5, 5, 502, 118);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(topLine, 256, 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.fillText(bottomLine, 256, 92);
+    const signTex = new THREE.CanvasTexture(c);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+    const boardW = Math.min(width * 0.72, 18);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(boardW, 2.6, 0.22), signMat);
+    board.position.set(0, clearH + 0.3, 0);
+    gGroup.add(board);
+
+    group.add(gGroup);
+    meshes.push(gGroup);
+  }
+
   function rebuildForOrigin(origin) {
     clearMeshes();
     if (!terrain.realMode || !origin) return;
 
     // 1. Photo-Accurate Third Mainland Bridge + Adekunle Curved Interchange Ramps
-    buildWaypointBridge(origin, THIRD_MAINLAND_WAYPOINTS, {
+    const tmb = buildWaypointBridge(origin, THIRD_MAINLAND_WAYPOINTS, {
       width: 32, deckY: 11.5, rampLen: 95, hasMedian: true, addPiers: true, addLamps: true, addWaterGlow: false
     });
+    if (tmb && tmb.pts.length > 22) {
+      buildHighwayGantry(tmb.pts, 18, tmb.deckDatum, 32, 'A1 · THIRD MAINLAND BRIDGE (11.8 KM)', '← OWORONSHOKI / IKEJA   |   LAGOS ISLAND / VI →');
+    }
     buildWaypointBridge(origin, ADEKUNLE_RAMP_WEST, {
       width: 12, deckY: 10.0, rampLen: 60, hasMedian: false, addPiers: true, addLamps: true, addWaterGlow: true
     });

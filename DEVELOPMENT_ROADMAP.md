@@ -29,7 +29,7 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 22. [x] AI 3D landmark `.glb` drop-in slot with normalized PBR roughness/metalness
 23. [x] Ground-floor Lagos shopfront awnings/verandas on commercial mainland buildings
 24. [x] Nigerian petrol stations (NNPC/Total canopies, fuel pumps, price pylons, interactive refuel)
-25. [ ] Gated residential compound perimeter walls with security gatehouses & barbed wire trim
+25. [x] Gated residential compound perimeter walls with security gatehouses & barbed wire trim
 26. [ ] Weathering decals: rain-streak staining under eaves, faded paint & poster patches on walls
 27. [ ] Recessed 3D window frames & balconies on LOD0 hero commercial buildings
 28. [ ] Distinct regional palettes: Lagos coastal concrete, Ibadan rust-brown roofs, Kano mud-ochre
@@ -49,7 +49,7 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 40. [x] Paved sidewalks & yellow-black Nigerian curbs on all real roads
 41. [x] GPU-instanced NEPA utility poles & sagging overhead power lines along urban streets
 42. [x] Warm additive nighttime streetlamp light pools under bridge & expressway lamps
-43. [ ] Overhead Lagos highway gantry signs with real route names (Ikeja / Island / Oworonshoki / Lekki)
+43. [x] Overhead Lagos highway gantry signs with real route names (Ikeja / Island / Oworonshoki / Lekki)
 44. [ ] Concrete street drainage gutters & pedestrian culvert slabs along mainland roads
 45. [ ] Speed bumps (sleeping policemen) with painted yellow/black stripes on estate & campus roads
 46. [ ] Pedestrian zebra crossings & BRT dedicated lane markings on Ikorodu Road / Oshodi
@@ -66,10 +66,10 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 55. [x] Speed-reactive camera FOV in vehicle chase & cockpit modes
 56. [x] Working junction traffic lights (red/amber/green phases that stop & release traffic queues)
 57. [x] Blue Lagos BRT buses & nimble Okada motorcycles in the live traffic fleet
-58. [ ] Dynamic brake-light flare when traffic vehicles slow down or stop in go-slow
+58. [x] Dynamic brake-light flare when traffic vehicles slow down or stop in go-slow
 59. [ ] Turn-signal blinkers on traffic vehicles before turning at junctions
-60. [ ] Exhaust puff particles from Danfos & trucks when accelerating from a stop
-61. [ ] Tire spray mist behind vehicles when driving on wet rainy roads
+60. [x] Exhaust puff particles from Danfos & trucks when accelerating from a stop
+61. [x] Tire spray mist behind vehicles when driving on wet rainy roads
 62. [ ] Working vehicle headlights & interior dashboard gauges in first-person cockpit view
 63. [ ] Honk reaction: nearby pedestrians step aside & jammed Danfos honk back
 64. [x] Lagoon wooden Makoko canoes & Lagos Ferry (LAGFERRY) commuter boats moving on water
@@ -94,10 +94,10 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 79. [x] Full-body mocap locomotion (walk/run/sprint/jump/dance) + modular 3D wardrobe room
 80. [x] Sky-drop, wingsuit, parachute, supersonic boost & Third Mainland Night Run replay
 81. [x] Naija Phone directory, GPS map, radio, photo mode & multiplayer lobbies/emotes
-82. [ ] Interactive Petrol Station refueling & Danfo/Keke service interaction
-83. [ ] Interactive Food Spots (Suya, Bole, Amala, Jollof) that restore sprint stamina & grant buffs
-84. [ ] Danfo Driver / Conductor side-hustle loop: pick up & drop off passengers between real stops for Naira
-85. [ ] Dispatch Rider (Okada/Keke) delivery missions across real Lagos districts
+82. [x] Interactive Petrol Station refueling & Danfo/Keke service interaction
+83. [x] Interactive Food Spots (Suya, Bole, Amala, Jollof) that restore sprint stamina & grant buffs
+84. [x] Danfo Driver / Conductor side-hustle loop: pick up & drop off passengers between real stops for Naira
+85. [x] Dispatch Rider (Okada/Keke) delivery missions across real Lagos districts
 86. [ ] Landmark Photography Journal: snap iconic Nigerian landmarks in Photo Mode to stamp Naija Passport
 87. [ ] Player stamina & hydration meter tied to sprinting, swimming & street food
 88. [ ] Enterable apartments/safe-houses with wardrobe & time-skip sleep bed

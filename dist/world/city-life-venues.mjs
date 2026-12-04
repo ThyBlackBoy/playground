@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { IJAGUN_DROP, latLngToLocal } from './geo.mjs';
 import { NIGERIA_FUEL_STATIONS, buildFuelStationMesh } from './naija-fuel-stations.mjs';
+import { NIGERIA_CIVIC_VENUES, buildCompoundMesh, buildHospitalMesh, buildSchoolMesh } from './naija-civic-kit.mjs';
 
 // Oshodi hero-zone kit: one vertex-coloured merged mesh per venue (1 draw call).
 // paintKitGeo tints a part-geometry with its material colour so the whole kit
@@ -209,7 +210,7 @@ export const PH_LIFE_VENUES = Object.freeze([
   { id: 'rivers-omoku', city: 'rivers', name: 'Omoku Egbema Oil Hub', district: 'Omoku Rivers State', category: 'Business', lat: 5.3422, lng: 6.6583, style: 'tower', reply: 'Oil-city commerce at Omoku, Rivers State!' },
 ]);
 
-export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES, ...STATE_HOTSPOT_VENUES, ...NIGERIA_FUEL_STATIONS]);
+export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES, ...STATE_HOTSPOT_VENUES, ...NIGERIA_FUEL_STATIONS, ...NIGERIA_CIVIC_VENUES]);
 
 export const PORT_HARCOURT_DISTRICTS = Object.freeze([
   { id: 'ph-old-gra', name: 'Old GRA · Port Harcourt', lat: 4.785, lng: 7.014, radiusKm: 1.8 },
@@ -277,6 +278,12 @@ export function createCityLifeVenues({ scene, terrain }) {
       buildIjagunCampus(g, terrain, getKitMat(), campusColliders);
     } else if (venue.style === 'fuel-station') {
       g.add(buildFuelStationMesh(venue, getKitMat()));
+    } else if (venue.style === 'compound') {
+      g.add(buildCompoundMesh(getKitMat()));
+    } else if (venue.style === 'hospital') {
+      g.add(buildHospitalMesh(getKitMat()));
+    } else if (venue.style === 'school') {
+      g.add(buildSchoolMesh(getKitMat()));
     } else if (venue.style === 'adire') {
       const parts = [];
       const indigo = [0x182949, 0x344a78, 0x27386e, 0x3d5b8a];

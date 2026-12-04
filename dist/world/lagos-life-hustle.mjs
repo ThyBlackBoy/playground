@@ -1,6 +1,10 @@
-// Lagos Life Hustle Core: Mainland-to-Island Tiers, NEPA Blackout & Plot-Twist Cards, Shareable Life Card.
+// Lagos Life Hustle Core: Mainland-to-Island Tiers, Active 3D Hustle Gigs (Shift+H),
+// NEPA Blackout & Plot-Twist Cards, and Shareable Life Card (Shift+K).
 //
 // Zero per-frame allocations; only active in live Real Nigeria play (hidden in canonical verify).
+
+import * as THREE from 'three';
+import { latLngToLocal } from './geo.mjs';
 
 const TIERS = [
   { minNaira: 0, label: 'Agege Self-Contain' },
@@ -9,6 +13,15 @@ const TIERS = [
   { minNaira: 100000, label: 'Lekki Phase 1 Terrace' },
   { minNaira: 250000, label: 'Banana Island Oga' }
 ];
+
+export const LAGOS_HUSTLE_GIGS = Object.freeze([
+  { id: 'gig-yaba', title: 'Tech Parcel to Yaba / Tejuosho', lat: 6.5070, lng: 3.3690, reward: 4000, xp: 280 },
+  { id: 'gig-ikeja', title: 'Hot Jollof Delivery to Ikeja Allen', lat: 6.6018, lng: 3.3515, reward: 4500, xp: 320 },
+  { id: 'gig-3mb', title: 'Danfo Express Run across Third Mainland', lat: 6.5072, lng: 3.4042, reward: 5500, xp: 380 },
+  { id: 'gig-lekki', title: 'VIP Courier to Lekki–Ikoyi Link Bridge', lat: 6.4472, lng: 3.4576, reward: 6500, xp: 420 },
+  { id: 'gig-balogun', title: 'Ankara Fabric Pickup at Balogun Market', lat: 6.4549, lng: 3.3886, reward: 4800, xp: 340 },
+  { id: 'gig-nnpc', title: 'Fuel & Dispatch Run to NNPC Oworonshoki', lat: 6.5442, lng: 3.3958, reward: 5000, xp: 350 }
+]);
 
 const PLOT_TWISTS = [
   {
@@ -48,12 +61,42 @@ export function getLivingTier(naira = 0) {
   return t.label;
 }
 
-export function createLagosLifeHustle({ terrain, gameplayPack, rendererCore, onToast }) {
+export function createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCore, onToast }) {
   let canonicalHidden = false;
   let eventTimer = 95;
   let twistIdx = 0;
   let blackoutTimer = 0;
   let cardEl = null;
+
+  // Active 3D Hustle Gig Beacon Pillar (1 mesh, hidden unless a gig is active)
+  const beaconGeo = new THREE.CylinderGeometry(1.1, 2.2, 68, 12, 1, true);
+  beaconGeo.translate(0, 34, 0);
+  const beaconMat = new THREE.MeshBasicMaterial({
+    color: 0x10b981, transparent: true, opacity: 0.34,
+    side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const gigBeacon = new THREE.Mesh(beaconGeo, beaconMat);
+  gigBeacon.visible = false;
+  if (scene) scene.add(gigBeacon);
+
+  let activeGig = null;
+  let gigIdx = 0;
+  const _gigPt = { x: 0, z: 0 };
+
+  function startHustleGig() {
+    if (!terrain.realMode || !terrain.origin) {
+      onToast?.('🗺️ Open Map (M) & Sky-Drop into Lagos to start a 3D Lagos Hustle Gig!', 4.0);
+      return;
+    }
+    activeGig = LAGOS_HUSTLE_GIGS[gigIdx % LAGOS_HUSTLE_GIGS.length];
+    gigIdx++;
+    latLngToLocal(activeGig.lat, activeGig.lng, terrain.origin, _gigPt);
+    const gy = terrain.height(_gigPt.x, _gigPt.z);
+    gigBeacon.position.set(_gigPt.x, gy, _gigPt.z);
+    gigBeacon.visible = true;
+    const distKm = (Math.hypot(_gigPt.x, _gigPt.z) / 1000).toFixed(1);
+    onToast?.(`💼 HUSTLE GIG: ${activeGig.title} (${distKm} km) — Follow the green pillar for +₦${activeGig.reward.toLocaleString()}!`, 5.5);
+  }
 
   function dismissCard() {
     if (cardEl && cardEl.parentNode) cardEl.parentNode.removeChild(cardEl);
@@ -114,13 +157,33 @@ export function createLagosLifeHustle({ terrain, gameplayPack, rendererCore, onT
   const onKeyDown = (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.code === 'KeyK' && e.shiftKey) exportLagosLifeCard();
+    else if (e.code === 'KeyH' && e.shiftKey) startHustleGig();
   };
   if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown);
 
-  function update(dt) {
+  function update(dt, focusPos) {
     if (canonicalHidden || !terrain.realMode) {
       dismissCard();
+      gigBeacon.visible = false;
       return;
+    }
+    if (activeGig && focusPos && terrain.origin) {
+      latLngToLocal(activeGig.lat, activeGig.lng, terrain.origin, _gigPt);
+      const gy = terrain.height(_gigPt.x, _gigPt.z);
+      gigBeacon.position.set(_gigPt.x, gy, _gigPt.z);
+      gigBeacon.rotation.y += dt * 1.4;
+      gigBeacon.visible = true;
+      const dist = Math.hypot(focusPos.x - _gigPt.x, focusPos.z - _gigPt.z);
+      if (dist < 28) {
+        const prevTier = getLivingTier(gameplayPack?.getStats?.()?.naira || 0);
+        gameplayPack?.award?.({ naira: activeGig.reward, xp: activeGig.xp, reason: `✅ Gig Complete: ${activeGig.title}!` });
+        const nextTier = getLivingTier(gameplayPack?.getStats?.()?.naira || 0);
+        if (nextTier !== prevTier) {
+          onToast?.(`🏡 LIVING UPGRADE! You moved up to: ${nextTier}!`, 5.0);
+        }
+        activeGig = null;
+        gigBeacon.visible = false;
+      }
     }
     if (blackoutTimer > 0) {
       blackoutTimer = Math.max(0, blackoutTimer - dt);
@@ -135,11 +198,14 @@ export function createLagosLifeHustle({ terrain, gameplayPack, rendererCore, onT
   }
 
   return {
+    startHustleGig,
     exportLagosLifeCard,
-    setCanonicalHidden(h) { canonicalHidden = Boolean(h); if (canonicalHidden) dismissCard(); },
+    setCanonicalHidden(h) { canonicalHidden = Boolean(h); if (canonicalHidden) { dismissCard(); gigBeacon.visible = false; } },
     update,
     dispose() {
       dismissCard();
+      beaconGeo.dispose(); beaconMat.dispose();
+      if (scene) scene.remove(gigBeacon);
       if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);
     }
   };

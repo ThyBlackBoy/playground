@@ -1,20 +1,11 @@
 # CURRENT_STATUS.md — Project Naija World
 
 **Updated:** 2026-12-04  
-**HEAD:** `23024a9`  
-**Verify Gate:** `8/8 PASS` (`npm run verify`) | `6/6 PASS` (`tests/road-traffic.test.mjs`)
+**Verify Gate:** `8/8 PASS` (`npm run verify`: `materials=24/28`, `jsP95=0.6ms/4.0ms`, `longTasks=0`, `maxDelta=0.09%`)  
+**Unit Tests:** `9/9 PASS` (`tests/road-traffic.test.mjs` + `tests/lagos-life.test.mjs`)
 
-## What Works Well
-- **Core Engine & Budgets:** Pure ES Modules (`three@0.187.0`), `draws=1/350` (sandbox), `materials=24/28`, `jsP95=0.7ms/4.0ms`, `longTasks=0`, 4× MSAA post-processing (`ponlai-pipeline.mjs`) with zero black outline artifacts.
-- **Lagos Bridges & Lagoon:** Third Mainland Bridge + Adekunle ramps & Lekki–Ikoyi Link Bridge (clear drive-through decks, 48 span-aligned left/right stay cables, worn tire tracks, cat's eyes, weathered jersey barriers) over animated 4-octave PBR lagoon water.
-- **Real-Nigeria Streaming:** Live MVT + Overture + AWS DEM streaming across all 36 states + FCT, 17 bundled Lagos tiles, 3D overview map, campuses (UNILAG, LASU, Covenant, Ijagun), Abeokuta Olumo trail, and Third Mainland Night Run + cinematic flight replay.
-- **Realism Shaders:** Window specular reflections & parallax room depth on OSM facades, wet-road mirror reflections + animated puddle ripples, 4-octave FBM soft sky clouds, traffic contact shadows & night headlight/taillight pools.
-- **Simulation & Audio:** Connected road network with yielding traffic & horns, rigged Nigerian NPCs, spatial lagoon surf + night cricket + rain/wind/crowd audio, modular wardrobe, Naija Phone, multiplayer lobbies & IndexedDB persistence.
-
-## Incomplete / Next High-Priority Gaps
-- `env-physics.mjs` still spawns a few stray rigid-body props (ball/cone/bin) near bridge decks.
-- Urban streets lack NEPA utility poles/power lines and warm nighttime streetlamp light pools.
-- Commercial mainland buildings lack ground-floor shopfront awnings/verandas, and Lagos lacks interactive petrol stations (NNPC/Total).
-- NPCs need stronger time-of-day activity cycles and contextual player-proximity Pidgin/English greetings.
-- Traffic needs working junction traffic-light phases and Lagos BRT / Okada vehicle variety.
-- AI `.glb` landmarks (`abuja-mosque.glb`, `cocoa-house.glb`, `olumo-rock.glb`) total ~28 MB uncompressed.
+## Completed Across Overnight Autonomous Sprints
+- **Water, Sky & Realism Shaders:** 4-octave PBR Lagos Lagoon water with drifting cloud shadows & pier foam collars, 4-octave FBM soft clouds in Real Nigeria sky, window specular reflections & interior parallax depth, wet-road mirror reflections & animated puddle ripples, smooth building tile rise-in easing, 4× MSAA post-processing without black edge artifacts.
+- **Lagos Infrastructure & Civic Identity:** Spotless Third Mainland & Lekki–Ikoyi Link Bridges (clear drive-through decks, 48 span-aligned left/right stay cables, overhead green highway gantry, tire tracks, cat's eyes, weathered jersey barriers), sagging NEPA power lines & nighttime streetlamp pools, ground-floor shopfront awnings, 4 interactive NNPC/Total/Mobil petrol stations, and 6 civic/residential compounds (Magodo GRA, Festac, LASUTH, LUTH, King's College, Queen's College).
+- **Living Simulation & Traffic:** Connected road graph with deterministic 24 s junction traffic lights, Blue Lagos BRT buses & Okada motorcycles, dynamic crimson brake-light flares, Danfo exhaust/wet tire spray, traffic contact shadows & night headlight/taillight beams, Makoko canoes & LAGFERRY boats, time-of-day NPC routines with proximity Pidgin/English greetings.
+- **Audio, Gameplay & Virality:** Procedural 4-gear engine RPM synthesis, surface-aware footsteps, coastal surf & night crickets, proximity flying thrill, `0.25×` Slow-Mo (`T`), Live Lagos Time WAT (`Shift+L`), Share My Spot deep-links (`Shift+U`), playable 3D Lagos Hustle Gigs (`Shift+H`), NEPA Blackout & Plot-Twist cards, Shareable Lagos Life Card PNG (`Shift+K`), 10s WebM Clip Recorder (`Shift+R`), and 5 hidden rooftop discovery flags.
