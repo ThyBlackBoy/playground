@@ -184,7 +184,7 @@ export function createAerialController({ scene, loco, terrain }) {
       const isMoving = Math.abs(forward) > 0.05 || Math.abs(right) > 0.05 || jump || descend;
       state.boosting = Boolean(run && (forward >= 0 || jump));
       const wantBank = clamp(-right * 0.76, -0.76, 0.76);
-      state.bank = expSpring(state.bank, wantBank, 7.0, safeDt);
+      state.bank = expSpring(state.bank, wantBank, 5.4, safeDt);
       state.yaw += (state.bank * 1.85 - right * 0.65) * safeDt;
 
       if (state.vy < -6) {

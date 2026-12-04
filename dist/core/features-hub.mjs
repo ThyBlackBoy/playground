@@ -420,6 +420,7 @@ export function createFeaturesHub({
     terrain.height = rawTerrainHeight;
     bridges.rebuildForOrigin(terrain.origin);
     terrain.height = terrain.realMode ? bridgeAwareHeight : rawTerrainHeight;
+    terrain.getRoadSegCount = terrain.realMode ? () => (liveTiles?.roadSegments?.length || 0) : null;
     terrain.isBridgeAt = terrain.realMode ? (x, z) => bridges.sampleDeckHeight(x, z, 999) > -1e5 : null;
     terrain.isPavedAt = terrain.realMode ? (x, z) => {
       if (bridges.sampleDeckHeight(x, z, 999) > -1e5) return true;
@@ -427,7 +428,7 @@ export function createFeaturesHub({
       if (!segs || segs.length === 0) return false;
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
-        const hw = (s.rw || 8) * 0.58;
+        const hw = (s.rw || 9) * 0.72 + 2.4;
         const minX = (s.x1 < s.x2 ? s.x1 : s.x2) - hw;
         const maxX = (s.x1 > s.x2 ? s.x1 : s.x2) + hw;
         if (x < minX || x > maxX) continue;

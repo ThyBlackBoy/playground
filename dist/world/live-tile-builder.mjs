@@ -185,12 +185,17 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       const isCivic = /school|hospital|civic|stadium|grandstand|train_station/i.test(cls);
       const isTrade = /commercial|retail|office|hotel|supermarket/i.test(cls);
       const isShed = /industrial|parking|shed/i.test(cls);
-      // Luxury island estates (Lekki / VI / Ikoyi / Banana Island): photo-referenced
-      // modern duplexes — white plaster, parapet flat roofs, balcony slabs, glass
-      // railings — instead of rust pitched roofs.
-      const isLuxEstate = Boolean(lagosDist) && /luxury|estate|glass/i.test(lagosDist.style || '')
+      // Rich Luxury Districts (Banana Island / Ikoyi / VI / Eko Atlantic / Lekki Ph1 / VGC / Abuja Maitama / PH GRA)
+      const isAbujaLux = (tileLat > 9.055 && tileLat < 9.105 && tileLng > 7.475 && tileLng < 7.540);
+      const isPhLux = (tileLat > 4.780 && tileLat < 4.835 && tileLng > 6.985 && tileLng < 7.025);
+      const isLuxEstate = (Boolean(lagosDist && /luxury|estate|glass/i.test(lagosDist.style || '')) || isAbujaLux || isPhLux)
         && /house|bungalow|detached|residential|apartments/i.test(cls)
         && c.w >= 6 && c.d >= 6 && c.w <= 42 && c.d <= 42;
+      // Local / Traditional Mainland & Rural Nigerian Zones (Mushin, Ajegunle, Makoko, Agege, Bariga, Mile 12, etc.)
+      const isLocalZone = !isLuxEstate && (
+        Boolean(lagosDist && /market|dense|stilt|suburb|mainland|local/i.test(lagosDist.style || '')) ||
+        (!lagosDist && h <= 10.5)
+      );
       const glassAt = isTrade ? Math.min(glassThreshold, 14) : isCivic ? Math.min(glassThreshold, 18) : glassThreshold;
       const isGlass = h >= glassAt && !isSacred && !isShed;
       let wallHex = isGlass ? 0xffffff : applyWallFinishTint(wallPal[i % wallPal.length], fHash);
@@ -218,6 +223,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
           cx: c.cx, cz: c.cz, w: c.w, d: c.d, gy, h, roofHex, wallHex,
           seedIdx: i, isLod0: lod === 0, isNorthSahel: tileLat >= 10.6,
           isLuxEstate: typeof isLuxEstate !== 'undefined' ? isLuxEstate : false,
+          isLocalZone: typeof isLocalZone !== 'undefined' ? isLocalZone : false,
           wallGeos, roofGeos,
           forceGable: !isLuxEstate && (pitchedRoof || (roofShape !== 'flat' && (isSacred || /house|bungalow|detached|residential/i.test(cls)))),
           forceFlat: roofShape === 'flat' || isTrade || isCivic || isLuxEstate

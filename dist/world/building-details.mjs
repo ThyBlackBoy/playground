@@ -50,6 +50,7 @@ export function appendBuildingRoofDetails({
   forceGable,
   forceFlat,
   isLuxEstate = false,
+  isLocalZone = false,
   wallGeos,
   roofGeos
 }) {
@@ -62,15 +63,26 @@ export function appendBuildingRoofDetails({
     hip.scale(w + 0.72, 1, d + 0.72);
     hip.translate(cx, gy + h + pitchH * 0.5 - 0.15, cz);
     roofGeos.push(paintNonIndexed(hip, roofHex));
-    // Clean white fascia eaves trim + front verandah overhang on LOD0 local houses
+    // Clean fascia trim + Nigerian local verandah porch with pillars & roadside kiosk on local houses
     if (isLod0 && w >= 5.5 && d >= 5.5) {
       const eaves = new THREE.BoxGeometry(w + 0.55, 0.28, d + 0.55);
       eaves.translate(cx, gy + h - 0.08, cz);
-      wallGeos.push(paintNonIndexed(eaves, 0xf2eee6));
-      const porchW = Math.min(w * 0.52, 5.2);
-      const porch = new THREE.BoxGeometry(porchW, 0.22, 1.45);
-      porch.translate(cx, gy + 2.95, cz + d * 0.5 + 0.65);
-      roofGeos.push(paintNonIndexed(porch, roofHex));
+      wallGeos.push(paintNonIndexed(eaves, isLocalZone ? 0xd9cbb4 : 0xf2eee6));
+      const porchW = Math.min(w * 0.56, 5.8);
+      const porch = new THREE.BoxGeometry(porchW, 0.22, 1.65);
+      porch.translate(cx, gy + 2.95, cz + d * 0.5 + 0.72);
+      roofGeos.push(paintNonIndexed(porch, isLocalZone ? 0x7c3e26 : roofHex));
+      if (isLocalZone) {
+        // Authentic local concrete verandah step + twin timber porch pillars + wooden kiosk stall
+        const step = new THREE.BoxGeometry(porchW + 0.4, 0.35, 1.7);
+        step.translate(cx, gy + 0.18, cz + d * 0.5 + 0.75);
+        wallGeos.push(paintNonIndexed(step, 0x9a948c));
+        for (const px of [-porchW * 0.42, porchW * 0.42]) {
+          const post = new THREE.BoxGeometry(0.18, 2.75, 0.18);
+          post.translate(cx + px, gy + 1.55, cz + d * 0.5 + 1.42);
+          wallGeos.push(paintNonIndexed(post, 0x5c3d24));
+        }
+      }
     }
     return true;
   }
@@ -87,21 +99,28 @@ export function appendBuildingRoofDetails({
     }
   }
 
-  // 1B. Luxury island duplex/villa finish (Lekki / VI / Ikoyi): white parapet ring +
-  // balcony slab + glass railing strip + rooftop pergola (0 extra draw calls, estate look from photos)
+  // 1B. Ultra-Luxury Estate Villas (Banana Island / Ikoyi / VI / Lekki Ph1 / Maitama / PH GRA):
+  // crisp white & charcoal architectural framing, cantilevered glass balconies + rooftop sky-pergola
   if (isLuxEstate && w >= 6 && d >= 6 && w <= 42 && d <= 42) {
-    const lip = new THREE.BoxGeometry(w + 0.35, 1.1, d + 0.35);
-    lip.translate(cx, gy + h + 0.35, cz);
-    roofGeos.push(paintNonIndexed(lip, 0xf7f5ef));
+    const lip = new THREE.BoxGeometry(w + 0.45, 1.15, d + 0.45);
+    lip.translate(cx, gy + h + 0.38, cz);
+    roofGeos.push(paintNonIndexed(lip, 0xf8f6f0));
+    const darkTrim = new THREE.BoxGeometry(w + 0.55, 0.28, d + 0.55);
+    darkTrim.translate(cx, gy + h - 0.12, cz);
+    wallGeos.push(paintNonIndexed(darkTrim, 0x262e38));
     if (!isLod0 || h < 6) return true;
-    const balconyWidth = Math.min(w * 0.62, 9);
-    const balconyDepth = Math.min(d * 0.4, 3.4);
-    const slab = new THREE.BoxGeometry(balconyWidth, 0.38, balconyDepth);
+    const balconyWidth = Math.min(w * 0.68, 10.5);
+    const balconyDepth = Math.min(d * 0.42, 3.6);
+    const slab = new THREE.BoxGeometry(balconyWidth, 0.42, balconyDepth);
     slab.translate(cx, gy + h * 0.62, cz + d * 0.5 + balconyDepth / 2 - 0.25);
-    wallGeos.push(paintNonIndexed(slab, 0xefede7));
-    const rail = new THREE.BoxGeometry(balconyWidth, 0.72, 0.14);
-    rail.translate(cx, gy + h * 0.62 + 0.55, cz + d * 0.5 + balconyDepth - 0.32);
-    roofGeos.push(paintNonIndexed(rail, 0x9fc3d8));
+    wallGeos.push(paintNonIndexed(slab, 0xf5f3ee));
+    const rail = new THREE.BoxGeometry(balconyWidth, 0.85, 0.14);
+    rail.translate(cx, gy + h * 0.62 + 0.62, cz + d * 0.5 + balconyDepth - 0.32);
+    roofGeos.push(paintNonIndexed(rail, 0x7ec2e6));
+    // Rooftop luxury pergola terrace
+    const perg = new THREE.BoxGeometry(w * 0.55, 0.22, d * 0.45);
+    perg.translate(cx, gy + h + 3.2, cz);
+    wallGeos.push(paintNonIndexed(perg, 0x2a313b));
     return true;
   }
 

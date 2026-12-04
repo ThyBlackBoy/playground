@@ -36,3 +36,13 @@ test('Lagos Social Hubs, Race Routes, and Crews are validly configured', () => {
   }
   assert.equal(LAGOS_CREWS.length, 4);
 });
+
+import { NIGERIA_MOTOR_PARKS } from '../dist/world/naija-motor-parks.mjs';
+
+test('All 12 Nigerian Motor Parks have valid nationwide GPS coordinates and destination callouts', () => {
+  assert.equal(NIGERIA_MOTOR_PARKS.length, 12);
+  for (const p of NIGERIA_MOTOR_PARKS) {
+    assert.ok(p.lat > 4.2 && p.lat < 13.8 && p.lng > 2.6 && p.lng < 14.5, `Bad park coords: ${p.id}`);
+    assert.ok(typeof p.callout === 'string' && p.callout.length > 20, `Missing callout: ${p.id}`);
+  }
+});

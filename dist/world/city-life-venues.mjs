@@ -14,6 +14,7 @@ import { NIGERIA_CIVIC_VENUES, buildCompoundMesh, buildHospitalMesh, buildSchool
 import { LAGOS_SOCIAL_HUBS, buildFreedomParkMesh, buildIcmMallMesh, buildElegushiHubMesh } from './naija-social-hubs.mjs';
 import { LAGOS_SKYLINE_TOWERS, buildNecomHouseMesh, buildAzuriTowersMesh, buildCivicTowersMesh, buildUnionBankMesh, buildEkoTower2Mesh, buildIkoyiGlassTowerMesh } from './lagos-skyline-towers.mjs';
 import { LAGOS_CORRIDOR_VENUES, buildBlueLineViaductGroup, buildApapaPortMesh, buildKetuBrtMesh, buildYabaCorridorMesh, buildIddoParkMesh } from './lagos-corridor-landmarks.mjs';
+import { NIGERIA_MOTOR_PARKS, buildMotorParkMesh, playMotorParkCallout } from './naija-motor-parks.mjs';
 
 // Oshodi hero-zone kit: one vertex-coloured merged mesh per venue (1 draw call).
 // paintKitGeo tints a part-geometry with its material colour so the whole kit
@@ -41,12 +42,14 @@ function getKitMat() {
     });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uKitNight = ENVIRONMENT_UNIFORMS.uNight;
+      shader.uniforms.uKitRain = ENVIRONMENT_UNIFORMS.uRain;
+      shader.uniforms.uKitSnow = ENVIRONMENT_UNIFORMS.uSnow;
       shader.uniforms.uKitTime = ENVIRONMENT_UNIFORMS.uEnvTime;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vKitPos;\nvarying vec3 vKitNrm;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvKitPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvKitNrm = normalize(mat3(modelMatrix) * objectNormal);');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uKitNight;\nuniform float uKitTime;\nvarying vec3 vKitPos;\nvarying vec3 vKitNrm;\nfloat kitHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+        .replace('#include <common>', '#include <common>\nuniform float uKitNight;\nuniform float uKitRain;\nuniform float uKitSnow;\nuniform float uKitTime;\nvarying vec3 vKitPos;\nvarying vec3 vKitNrm;\nfloat kitHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
         .replace('#include <dithering_fragment>', `
           // 1. Weathered architectural concrete / ribbed steel micro-grain
           float grain = kitHash(floor(vKitPos.xz * 1.4 + vKitPos.y * 0.9)) * 0.08 - 0.04;
@@ -56,17 +59,24 @@ function getKitMat() {
           if (abs(vKitNrm.y) < 0.5) {
             gl_FragColor.rgb *= mix(0.76, 1.0, smoothstep(0.0, 2.8, vKitPos.y));
           }
-          // 3. Architectural glass curtain-wall reflection + mullions on blue/glass-tinted faces
+          // 3. Weather-reactive crystal-clear skyscraper glass reflection + blazing sun glare when looking up!
           vec3 kN = normalize(vNormal);
           vec3 kV = normalize(vViewPosition);
-          float kFres = pow(1.0 - clamp(dot(kN, kV), 0.0, 1.0), 3.0);
+          float kFres = pow(1.0 - clamp(dot(kN, kV), 0.0, 1.0), 2.6);
           float isGlass = smoothstep(0.05, 0.14, gl_FragColor.b - gl_FragColor.r) * step(0.12, gl_FragColor.b) * step(abs(vKitNrm.y), 0.4);
           if (isGlass > 0.05) {
             vec2 mUv = fract(vec2((vKitPos.x + vKitPos.z) * 0.42, vKitPos.y * 0.32));
-            float mullion = step(0.90, mUv.x) + step(0.88, mUv.y);
-            vec3 skyRefl = mix(vec3(0.45, 0.70, 0.92), vec3(0.98, 0.76, 0.48), clamp(uKitNight * 1.6, 0.0, 1.0));
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, skyRefl, isGlass * clamp(0.16 + kFres * 0.55, 0.0, 0.65));
-            gl_FragColor.rgb *= (1.0 - clamp(mullion, 0.0, 1.0) * isGlass * 0.35);
+            float mullion = step(0.91, mUv.x) + step(0.89, mUv.y);
+            // Weather-adaptive reflection sky color: sapphire sun -> stormy slate rain -> icy snow -> molten sunset
+            vec3 skyRefl = vec3(0.46, 0.76, 0.98);
+            skyRefl = mix(skyRefl, vec3(0.36, 0.44, 0.54), clamp(uKitRain, 0.0, 1.0));
+            skyRefl = mix(skyRefl, vec3(0.82, 0.92, 1.0), clamp(uKitSnow, 0.0, 1.0));
+            skyRefl = mix(skyRefl, vec3(1.0, 0.68, 0.34), clamp(uKitNight * 1.4, 0.0, 1.0));
+            float sunGlare = pow(max(dot(reflect(-kV, kN), normalize(vec3(0.45, 0.72, 0.52))), 0.0), 36.0);
+            float sunnyClear = (1.0 - clamp(uKitRain + uKitSnow * 0.7 + uKitNight, 0.0, 1.0));
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, skyRefl, isGlass * clamp(0.24 + kFres * 0.62, 0.0, 0.78));
+            gl_FragColor.rgb += vec3(1.0, 0.97, 0.88) * (sunGlare * isGlass * sunnyClear * 0.85);
+            gl_FragColor.rgb *= (1.0 - clamp(mullion, 0.0, 1.0) * isGlass * 0.32);
           }
           // 4. Warm night interior window illumination on tall Lagos towers & landmarks
           if (uKitNight > 0.01 && abs(vKitNrm.y) < 0.35 && vKitPos.y > 4.0) {
@@ -265,7 +275,7 @@ export const PH_LIFE_VENUES = Object.freeze([
   { id: 'rivers-omoku', city: 'rivers', name: 'Omoku Egbema Oil Hub', district: 'Omoku Rivers State', category: 'Business', lat: 5.3422, lng: 6.6583, style: 'tower', reply: 'Oil-city commerce at Omoku, Rivers State!' },
 ]);
 
-export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES, ...STATE_HOTSPOT_VENUES, ...NIGERIA_FUEL_STATIONS, ...NIGERIA_CIVIC_VENUES, ...LAGOS_SOCIAL_HUBS, ...LAGOS_SKYLINE_TOWERS, ...LAGOS_CORRIDOR_VENUES]);
+export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES, ...STATE_HOTSPOT_VENUES, ...NIGERIA_FUEL_STATIONS, ...NIGERIA_CIVIC_VENUES, ...LAGOS_SOCIAL_HUBS, ...LAGOS_SKYLINE_TOWERS, ...LAGOS_CORRIDOR_VENUES, ...NIGERIA_MOTOR_PARKS]);
 
 export const PORT_HARCOURT_DISTRICTS = Object.freeze([
   { id: 'ph-old-gra', name: 'Old GRA · Port Harcourt', lat: 4.785, lng: 7.014, radiusKm: 1.8 },
@@ -369,6 +379,8 @@ export function createCityLifeVenues({ scene, terrain }) {
       g.add(buildYabaCorridorMesh(getKitMat()));
     } else if (venue.style === 'iddo-park') {
       g.add(buildIddoParkMesh(getKitMat()));
+    } else if (venue.style === 'motor-park') {
+      g.add(buildMotorParkMesh(venue, getKitMat()));
     } else if (venue.style === 'adire') {
       const parts = [];
       const indigo = [0x182949, 0x344a78, 0x27386e, 0x3d5b8a];
@@ -1371,6 +1383,7 @@ export function createCityLifeVenues({ scene, terrain }) {
       }
     }
     if (!best) return null;
+    if (best.venue.callout) playMotorParkCallout(best.venue);
     _promptObj.id = best.venue.id;
     _promptObj.prompt = `Press E · Visit ${best.venue.name} (${best.venue.category})`;
     _promptObj.reply = best.venue.reply;

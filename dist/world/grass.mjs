@@ -192,6 +192,7 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
     stepSlice(TUFT_COUNT);
   }
 
+  let lastRoadCount = -1;
   function update(dt, focusPos, isAerial = false, windStrength = 0.24) {
     windUniforms.uTime.value += dt;
     windUniforms.uWind.value = windStrength;
@@ -200,10 +201,13 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
       return;
     }
     mesh.visible = true;
+    const roadCount = terrain.realMode && terrain.getRoadSegCount ? terrain.getRoadSegCount() : 0;
     if (
       lastRealMode !== Boolean(terrain.realMode) ||
+      roadCount !== lastRoadCount ||
       Math.hypot(focusPos.x - lastCenterX, focusPos.z - lastCenterZ) > RECENTER_DIST
     ) {
+      lastRoadCount = roadCount;
       beginSlice(focusPos.x, focusPos.z);
     }
     if (pendingSlice) {

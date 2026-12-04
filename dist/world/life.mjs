@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PALETTE, createToonRimMaterial, getCategoryRoughnessMap } from '../core/renderer.mjs';
+import { PALETTE, ENVIRONMENT_UNIFORMS, createToonRimMaterial, getCategoryRoughnessMap } from '../core/renderer.mjs';
 import { buildRetargeter } from '../char/retarget.mjs';
 import { hash3, mulberry32 } from './terrain.mjs';
 import { resolveNpcSolidAndGround } from './spatial-grid.mjs';
@@ -457,6 +457,44 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
 
       const holder = new THREE.Group();
       holder.add(cloned);
+
+      // Weather-reactive NPC wardrobe (auto-equips umbrella/raincoat in Rain & thick winter puffer/scarf/beanie in Snow!)
+      if (!createLivingWorld._weatherGeos) {
+        const umbPole = new THREE.CylinderGeometry(0.015, 0.015, 0.95, 5);
+        umbPole.translate(0.24, 1.56, 0.12);
+        const umbDome = new THREE.ConeGeometry(0.62, 0.24, 8);
+        umbDome.translate(0.24, 2.08, 0.12);
+        const rainCoat = new THREE.CylinderGeometry(0.21, 0.26, 0.72, 8);
+        rainCoat.translate(0, 1.06, 0);
+        const rainGeo = mergeGeometries([paintNonIndexed(umbPole, 0x262b33), paintNonIndexed(umbDome, 0x16a34a), paintNonIndexed(rainCoat, 0x1e3a5f)], false);
+        umbPole.dispose(); umbDome.dispose(); rainCoat.dispose();
+
+        const puffer = new THREE.CylinderGeometry(0.26, 0.28, 0.68, 8);
+        puffer.translate(0, 1.12, 0);
+        const scarf = new THREE.TorusGeometry(0.16, 0.055, 6, 12);
+        scarf.rotateX(Math.PI * 0.5);
+        scarf.translate(0, 1.46, 0);
+        const beanie = new THREE.SphereGeometry(0.145, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58);
+        beanie.translate(0, 1.66, 0);
+        const pom = new THREE.SphereGeometry(0.045, 6, 6);
+        pom.translate(0, 1.82, 0);
+        const winterGeo = mergeGeometries([
+          paintNonIndexed(puffer, 0x1f2937),
+          paintNonIndexed(scarf, 0xdc2626),
+          paintNonIndexed(beanie, 0x991b1b),
+          paintNonIndexed(pom, 0xf8fafc)
+        ], false);
+        puffer.dispose(); scarf.dispose(); beanie.dispose(); pom.dispose();
+        const weatherMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+        createLivingWorld._weatherGeos = { rainGeo, winterGeo, weatherMat };
+      }
+      const { rainGeo, winterGeo, weatherMat } = createLivingWorld._weatherGeos;
+      const rainGear = new THREE.Mesh(rainGeo, weatherMat);
+      rainGear.visible = false;
+      const winterGear = new THREE.Mesh(winterGeo, weatherMat);
+      winterGear.visible = false;
+      holder.add(rainGear, winterGear);
+
       npcGroup.add(holder);
 
       const mixer = new THREE.AnimationMixer(cloned);
@@ -487,6 +525,8 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
 
       mixer.update(0.016);
       n.holder = holder;
+      n.rainGear = rainGear;
+      n.winterGear = winterGear;
       n.mixer = mixer;
       n.idleAct = idleAct;
       n.walkAct = walkAct;
@@ -610,6 +650,10 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
 
         n.holder.position.set(rx, wy, rz);
         n.holder.rotation.y = heading;
+        const isSnowing = (ENVIRONMENT_UNIFORMS.uSnow?.value || 0) > 0.22;
+        const isRaining = !isSnowing && (ENVIRONMENT_UNIFORMS.uRain?.value || 0) > 0.22;
+        if (n.rainGear && n.rainGear.visible !== isRaining) n.rainGear.visible = isRaining;
+        if (n.winterGear && n.winterGear.visible !== isSnowing) n.winterGear.visible = isSnowing;
 
         _dummy.position.set(rx, wy + 0.035, rz);
         _dummy.rotation.set(0, 0, 0);

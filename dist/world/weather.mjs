@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { hash3, mulberry32 } from './terrain.mjs';
 
-const PARTICLE_COUNT = 1000;
+const PARTICLE_COUNT = 1400;
 const BOX_W = 54;
 const BOX_H = 34;
 
@@ -69,7 +69,7 @@ export function createWeatherSystem({ scene }) {
 
     if (isRain) {
       mat.color.copy(_colRain);
-      mat.opacity = 0.52 * rainW;
+      mat.opacity = 0.38 * rainW;
     } else if (isSnow) {
       mat.color.copy(_colSnow);
       mat.opacity = 0.88 * snowW;
@@ -95,8 +95,9 @@ export function createWeatherSystem({ scene }) {
 
       _dummy.position.set(wx, wy, wz);
       if (isRain) {
-        _dummy.rotation.set(0, 0, -0.18);
-        _dummy.scale.set(0.028, 1.35, 0.028);
+        // Ultra-fine, realistic wind-slanted glistening raindrop streaks (never thick blocks or cones)
+        _dummy.rotation.set(0, 0, -0.15);
+        _dummy.scale.set(0.0085, 1.85 + (i % 3) * 0.35, 0.0085);
       } else if (isSnow) {
         _dummy.rotation.set(clock + p, clock * 0.7 + p, 0);
         const s = 0.09 + (i % 4) * 0.022;
