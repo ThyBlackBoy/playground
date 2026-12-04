@@ -41,7 +41,7 @@ export const QUALITY_PRESETS = Object.freeze({
   high: Object.freeze({
     id: 'high',
     label: 'High (Ultra)',
-    pixelRatioCap: IS_TOUCH_DEVICE ? 1.15 : 1.35,
+    pixelRatioCap: IS_TOUCH_DEVICE ? 1.5 : 2.0,
     shadowMapSize: 2048,
     maxResidentTiles: 16,
     pruneRadius: 3,
