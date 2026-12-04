@@ -128,15 +128,29 @@ export function appendBuildingRoofDetails({
     }
   }
 
-  // 3. Ground-floor Lagos shopfront awning / veranda on mainland LOD0 commercial/mixed buildings (0 extra draw calls)
+  // 3. Multi-storey Overture building structural cornice + balcony band & Lagos shopfront awning (0 extra draw calls)
+  if (isLod0 && !isLuxEstate && h >= 9.0 && w >= 6.5 && d >= 6.5 && w <= 36 && d <= 36) {
+    const cornice = new THREE.BoxGeometry(w + 0.52, 0.36, d + 0.52);
+    cornice.translate(cx, gy + h * 0.52, cz);
+    wallGeos.push(paintNonIndexed(cornice, 0xede8dc));
+    if (h >= 15.0) {
+      const upperCornice = new THREE.BoxGeometry(w + 0.52, 0.36, d + 0.52);
+      upperCornice.translate(cx, gy + h * 0.78, cz);
+      wallGeos.push(paintNonIndexed(upperCornice, 0xede8dc));
+    }
+  }
   if (isLod0 && !isLuxEstate && h >= 5.2 && w >= 6.0 && d >= 6.0 && w <= 34 && d <= 34 && seedIdx % 2 === 0) {
-    const awningColors = [0x0e7c47, 0xd97706, 0x1d4e89, 0xb91c1c, 0x475569];
+    const awningColors = [0x0e7c47, 0x1a5ca3, 0xd97706, 0xb91c1c, 0x1565c0];
     const awningHex = awningColors[seedIdx % awningColors.length];
     const awW = Math.min(w * 0.78, 12);
-    const awning = new THREE.BoxGeometry(awW, 0.16, 1.85);
+    const awning = new THREE.BoxGeometry(awW, 0.16, 1.95);
     awning.rotateX(0.24);
     awning.translate(cx, gy + 3.25, cz + d * 0.5 + 0.85);
     roofGeos.push(paintNonIndexed(awning, awningHex));
+    // White stripe accent & shop signboard fascia above awning
+    const fascia = new THREE.BoxGeometry(awW * 0.92, 0.62, 0.22);
+    fascia.translate(cx, gy + 3.88, cz + d * 0.5 + 0.14);
+    roofGeos.push(paintNonIndexed(fascia, 0xf4f6f8));
   }
 
   return false;

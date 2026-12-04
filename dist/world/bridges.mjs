@@ -147,12 +147,20 @@ function getLagosBridgeRoadTexture(fourLanes = false) {
   ctx.fillStyle = 'rgba(8, 10, 12, 0.42)';
   ctx.fillRect(0, 0, 512, 3);
   ctx.fillRect(0, 256, 512, 2);
-  // Yellow edge kerbs (outer edges + center median kerbs)
+  // Double yellow center lines + black-and-yellow striped outer curbs (authentic Lagos expressway!)
   ctx.fillStyle = '#f2b705';
   ctx.fillRect(10, 0, 6, 512);
   ctx.fillRect(496, 0, 6, 512);
-  ctx.fillRect(236, 0, 6, 512);
-  ctx.fillRect(270, 0, 6, 512);
+  ctx.fillStyle = '#181c20';
+  for (let y = 0; y < 512; y += 48) {
+    ctx.fillRect(10, y, 6, 22);
+    ctx.fillRect(496, y, 6, 22);
+  }
+  ctx.fillStyle = '#f5c211';
+  ctx.fillRect(231, 0, 4, 512);
+  ctx.fillRect(238, 0, 4, 512);
+  ctx.fillRect(270, 0, 4, 512);
+  ctx.fillRect(277, 0, 4, 512);
   // Reflective amber cat's-eye road studs along inner median kerbs
   ctx.fillStyle = '#ffe580';
   for (let y = 24; y < 512; y += 64) {
@@ -454,6 +462,28 @@ export function createBridges({ scene, terrain }) {
         new THREE.BoxGeometry(1.6, 0.09, 0.94).rotateZ(0.18).translate(0, 8.15, 0),
         solarGlass, lampPositions.length
       ) : null;
+      // Vertical green-white Lagos streetlamp banners along Third Mainland Bridge (1 instanced draw call)
+      let bannersL = null, bannersR = null;
+      if (solar) {
+        const bc = document.createElement('canvas');
+        bc.width = 64; bc.height = 128;
+        const bctx = bc.getContext('2d');
+        bctx.fillStyle = '#0f6d3a'; bctx.fillRect(0, 0, 64, 128);
+        bctx.fillStyle = '#f8fafc'; bctx.fillRect(0, 42, 64, 44);
+        bctx.fillStyle = '#f2b705'; bctx.fillRect(0, 38, 64, 4); bctx.fillRect(0, 86, 64, 4);
+        bctx.fillStyle = '#0f6d3a'; bctx.font = 'bold 13px sans-serif'; bctx.textAlign = 'center';
+        bctx.fillText('LAGOS', 32, 62);
+        bctx.fillText('EKO', 32, 78);
+        const bTex = new THREE.CanvasTexture(bc);
+        bTex.colorSpace = THREE.SRGBColorSpace;
+        const bannerMat = new THREE.MeshBasicMaterial({ map: bTex, side: THREE.DoubleSide });
+        const bGeoL = new THREE.PlaneGeometry(0.75, 1.85);
+        bGeoL.translate(-0.52, 5.4, 0);
+        const bGeoR = new THREE.PlaneGeometry(0.75, 1.85);
+        bGeoR.translate(0.52, 5.4, 0);
+        bannersL = new THREE.InstancedMesh(bGeoL, bannerMat, lampPositions.length);
+        bannersR = new THREE.InstancedMesh(bGeoR, bannerMat, lampPositions.length);
+      }
       const poolGeo = new THREE.PlaneGeometry(width * 1.35, 36).rotateX(-Math.PI / 2);
       const pools = new THREE.InstancedMesh(poolGeo, poolMat, lampPositions.length);
       pools.visible = nightStrength > 0.02;
@@ -468,6 +498,8 @@ export function createBridges({ scene, terrain }) {
         poleInst.setMatrixAt(i, dummy.matrix);
         headInst.setMatrixAt(i, dummy.matrix);
         panels?.setMatrixAt(i, dummy.matrix);
+        bannersL?.setMatrixAt(i, dummy.matrix);
+        bannersR?.setMatrixAt(i, dummy.matrix);
         dummy.position.y = lp.y + 0.03;
         dummy.updateMatrix();
         pools.setMatrixAt(i, dummy.matrix);
@@ -477,6 +509,8 @@ export function createBridges({ scene, terrain }) {
       headInst.instanceMatrix.needsUpdate = true;
       bGroup.add(poleInst, headInst, pools);
       if (panels) bGroup.add(panels);
+      if (bannersL) { bannersL.instanceMatrix.needsUpdate = true; bGroup.add(bannersL); }
+      if (bannersR) { bannersR.instanceMatrix.needsUpdate = true; bGroup.add(bannersR); }
     }
 
     group.add(bGroup);

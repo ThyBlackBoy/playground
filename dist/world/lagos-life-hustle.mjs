@@ -20,7 +20,10 @@ export const LAGOS_HUSTLE_GIGS = Object.freeze([
   { id: 'gig-3mb', title: 'Danfo Express Run across Third Mainland', lat: 6.5072, lng: 3.4042, reward: 5500, xp: 380 },
   { id: 'gig-lekki', title: 'VIP Courier to Lekki–Ikoyi Link Bridge', lat: 6.4472, lng: 3.4576, reward: 6500, xp: 420 },
   { id: 'gig-balogun', title: 'Ankara Fabric Pickup at Balogun Market', lat: 6.4549, lng: 3.3886, reward: 4800, xp: 340 },
-  { id: 'gig-nnpc', title: 'Fuel & Dispatch Run to NNPC Oworonshoki', lat: 6.5442, lng: 3.3958, reward: 5000, xp: 350 }
+  { id: 'gig-nnpc', title: 'Fuel & Dispatch Run to NNPC Oworonshoki', lat: 6.5442, lng: 3.3958, reward: 5000, xp: 350 },
+  { id: 'gig-iddo', title: 'Ketu → Iddo Motor Park Danfo Express', lat: 6.4718, lng: 3.3822, reward: 5800, xp: 400 },
+  { id: 'gig-blueline', title: 'Marina Blue Line Station Commuter Drop', lat: 6.4535, lng: 3.3838, reward: 4600, xp: 330 },
+  { id: 'gig-apapa', title: 'Apapa Container Wharf Dispatch Run', lat: 6.4405, lng: 3.3685, reward: 6200, xp: 440 }
 ]);
 
 const PLOT_TWISTS = [
@@ -52,6 +55,20 @@ const PLOT_TWISTS = [
     body: 'Fresh peppered beef suya + cold Zobo steaming on the grill.',
     a: { label: 'Buy Suya (-₦500)', naira: -500, xp: 110, toast: '🔥 Suya energy boost! Sprint stamina refreshed!' },
     b: { label: 'Hustle First (+₦800)', naira: 800, xp: 60, toast: '💼 Stayed locked in on the grind (+₦800).' }
+  },
+  {
+    id: 'agbero',
+    title: '🏃‍♂️ Agbero Chasing Your Ride!',
+    body: '"Owo mi da?! Drop bus-stop booking money before you move!"',
+    a: { label: 'Settle Agbero (-₦500)', naira: -500, xp: 130, toast: '🤝 Street cleared! Agbero hailed you "Chairman!" (+130 XP).' },
+    b: { label: 'Step on Gas (+₦1,800)', naira: 1800, xp: 220, toast: '💨 Passengers cheering: "No mind them!" Dodged clean (+₦1,800)!' }
+  },
+  {
+    id: 'holdup',
+    title: '🚦 Rush-Hour Hold-Up on 3MB!',
+    body: 'Bumper-to-bumper Lagos traffic ahead — Gala & LaCasera hawkers weaving through lanes.',
+    a: { label: 'Buy Gala & Drink (-₦600)', naira: -600, xp: 120, toast: '🥤 Classic Lagos traffic survival kit! Energy restored (+120 XP).' },
+    b: { label: 'Take Shortcut (+₦1,400)', naira: 1400, xp: 180, toast: '🛣️ Smart Lagos driver! Beat the rush-hour hold-up (+₦1,400)!' }
   }
 ];
 

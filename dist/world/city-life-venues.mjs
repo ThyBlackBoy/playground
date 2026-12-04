@@ -13,6 +13,7 @@ import { NIGERIA_FUEL_STATIONS, buildFuelStationMesh } from './naija-fuel-statio
 import { NIGERIA_CIVIC_VENUES, buildCompoundMesh, buildHospitalMesh, buildSchoolMesh } from './naija-civic-kit.mjs';
 import { LAGOS_SOCIAL_HUBS, buildFreedomParkMesh, buildIcmMallMesh, buildElegushiHubMesh } from './naija-social-hubs.mjs';
 import { LAGOS_SKYLINE_TOWERS, buildNecomHouseMesh, buildAzuriTowersMesh, buildCivicTowersMesh, buildUnionBankMesh, buildEkoTower2Mesh, buildIkoyiGlassTowerMesh } from './lagos-skyline-towers.mjs';
+import { LAGOS_CORRIDOR_VENUES, buildBlueLineViaductGroup, buildApapaPortMesh, buildKetuBrtMesh, buildYabaCorridorMesh, buildIddoParkMesh } from './lagos-corridor-landmarks.mjs';
 
 // Oshodi hero-zone kit: one vertex-coloured merged mesh per venue (1 draw call).
 // paintKitGeo tints a part-geometry with its material colour so the whole kit
@@ -212,7 +213,7 @@ export const PH_LIFE_VENUES = Object.freeze([
   { id: 'rivers-omoku', city: 'rivers', name: 'Omoku Egbema Oil Hub', district: 'Omoku Rivers State', category: 'Business', lat: 5.3422, lng: 6.6583, style: 'tower', reply: 'Oil-city commerce at Omoku, Rivers State!' },
 ]);
 
-export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES, ...STATE_HOTSPOT_VENUES, ...NIGERIA_FUEL_STATIONS, ...NIGERIA_CIVIC_VENUES, ...LAGOS_SOCIAL_HUBS, ...LAGOS_SKYLINE_TOWERS]);
+export const ALL_CITY_LIFE_VENUES = Object.freeze([...LAGOS_LIFE_VENUES, ...PH_LIFE_VENUES, ...STATE_HOTSPOT_VENUES, ...NIGERIA_FUEL_STATIONS, ...NIGERIA_CIVIC_VENUES, ...LAGOS_SOCIAL_HUBS, ...LAGOS_SKYLINE_TOWERS, ...LAGOS_CORRIDOR_VENUES]);
 
 export const PORT_HARCOURT_DISTRICTS = Object.freeze([
   { id: 'ph-old-gra', name: 'Old GRA · Port Harcourt', lat: 4.785, lng: 7.014, radiusKm: 1.8 },
@@ -306,6 +307,16 @@ export function createCityLifeVenues({ scene, terrain }) {
       g.add(buildIkoyiGlassTowerMesh(getKitMat(), false));
     } else if (venue.style === 'kingsway-tower') {
       g.add(buildIkoyiGlassTowerMesh(getKitMat(), true));
+    } else if (venue.style === 'blue-line-viaduct') {
+      g.add(buildBlueLineViaductGroup(getKitMat()));
+    } else if (venue.style === 'apapa-port') {
+      g.add(buildApapaPortMesh(getKitMat()));
+    } else if (venue.style === 'ketu-brt') {
+      g.add(buildKetuBrtMesh(getKitMat()));
+    } else if (venue.style === 'yaba-corridor') {
+      g.add(buildYabaCorridorMesh(getKitMat()));
+    } else if (venue.style === 'iddo-park') {
+      g.add(buildIddoParkMesh(getKitMat()));
     } else if (venue.style === 'adire') {
       const parts = [];
       const indigo = [0x182949, 0x344a78, 0x27386e, 0x3d5b8a];
@@ -1285,6 +1296,13 @@ export function createCityLifeVenues({ scene, terrain }) {
       const last = m.children[m.children.length - 1];
       if (last && last.userData.isBeacon) {
         last.rotation.y = phase * 1.4 + i;
+      }
+      if (activeVenues[i].venue.style === 'blue-line-viaduct') {
+        const vGroup = m.children[0];
+        const train = vGroup?.children?.[1];
+        if (train && train.userData.isBlueLineTrain) {
+          train.position.z = Math.sin(phase * 0.14) * 135;
+        }
       }
     }
   }
