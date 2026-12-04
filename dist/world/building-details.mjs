@@ -53,16 +53,38 @@ export function appendBuildingRoofDetails({
   wallGeos,
   roofGeos
 }) {
-  // 1. Pitched / hipped corrugated roofs (OSM class forces gable for houses/churches, flat for trade/civic)
+  // 1. Pitched / hipped corrugated roofs + Nigerian front porch overhang on local houses across all 36 states
   if (forceFlat && !forceGable) { /* flat commercial slab: fall through to rooftop details */ }
   else if ((!isNorthSahel || forceGable) && h <= (forceGable ? 16 : 11.2) && w >= 4.2 && d >= 4.2 && w <= 34 && d <= 34 && (forceGable || seedIdx % 3 !== 0)) {
     const pitchH = Math.min(3.4, Math.max(1.3, Math.min(w, d) * 0.24));
     const hip = new THREE.ConeGeometry(0.72, pitchH, 4, 1);
     hip.rotateY(Math.PI * 0.25);
-    hip.scale(w + 0.55, 1, d + 0.55);
+    hip.scale(w + 0.72, 1, d + 0.72);
     hip.translate(cx, gy + h + pitchH * 0.5 - 0.15, cz);
     roofGeos.push(paintNonIndexed(hip, roofHex));
+    // Clean white fascia eaves trim + front verandah overhang on LOD0 local houses
+    if (isLod0 && w >= 5.5 && d >= 5.5) {
+      const eaves = new THREE.BoxGeometry(w + 0.55, 0.28, d + 0.55);
+      eaves.translate(cx, gy + h - 0.08, cz);
+      wallGeos.push(paintNonIndexed(eaves, 0xf2eee6));
+      const porchW = Math.min(w * 0.52, 5.2);
+      const porch = new THREE.BoxGeometry(porchW, 0.22, 1.45);
+      porch.translate(cx, gy + 2.95, cz + d * 0.5 + 0.65);
+      roofGeos.push(paintNonIndexed(porch, roofHex));
+    }
     return true;
+  }
+
+  // 1A. Modern Nigerian parapet bungalow/duplex finish for flat-roofed local residential buildings
+  if (!forceFlat && !isLuxEstate && h <= 11.2 && w >= 5.0 && d >= 5.0 && w <= 32 && d <= 32) {
+    const parapet = new THREE.BoxGeometry(w + 0.42, 0.75, d + 0.42);
+    parapet.translate(cx, gy + h + 0.22, cz);
+    wallGeos.push(paintNonIndexed(parapet, 0xf2eee6));
+    if (isLod0 && h >= 5.4) {
+      const ledge = new THREE.BoxGeometry(w + 0.48, 0.28, d + 0.48);
+      ledge.translate(cx, gy + 3.25, cz);
+      wallGeos.push(paintNonIndexed(ledge, 0xe8e2d5));
+    }
   }
 
   // 1B. Luxury island duplex/villa finish (Lekki / VI / Ikoyi): white parapet ring +
@@ -81,6 +103,30 @@ export function appendBuildingRoofDetails({
     rail.translate(cx, gy + h * 0.62 + 0.55, cz + d * 0.5 + balconyDepth - 0.32);
     roofGeos.push(paintNonIndexed(rail, 0x9fc3d8));
     return true;
+  }
+
+  // 2A. Flashy modern glass skyscraper crown + stepped aluminum sky-deck + spire on ALL tall towers (h >= 24m)
+  if (h >= 24.0 && w >= 8.0 && d >= 8.0) {
+    const cw = Math.min(w * 0.74, 18);
+    const cd = Math.min(d * 0.74, 18);
+    const ch = Math.min(9.5, Math.max(4.0, h * 0.14));
+    const crownBand = new THREE.BoxGeometry(w + 0.65, 1.0, d + 0.65);
+    crownBand.translate(cx, gy + h - 0.3, cz);
+    wallGeos.push(paintNonIndexed(crownBand, 0xdce4ec));
+    const upperGlass = new THREE.BoxGeometry(cw, ch, cd);
+    upperGlass.translate(cx, gy + h + ch * 0.5, cz);
+    roofGeos.push(paintNonIndexed(upperGlass, seedIdx % 2 === 0 ? 0x2a668a : 0x245675));
+    const topCap = new THREE.BoxGeometry(cw + 0.6, 0.75, cd + 0.6);
+    topCap.translate(cx, gy + h + ch + 0.35, cz);
+    wallGeos.push(paintNonIndexed(topCap, 0xe8edf2));
+    const spireH = Math.min(18, Math.max(7, h * 0.22));
+    const spire = new THREE.CylinderGeometry(0.08, 0.32, spireH, 6);
+    spire.translate(cx, gy + h + ch + 0.7 + spireH * 0.5, cz);
+    roofGeos.push(paintNonIndexed(spire, 0xd4dde6));
+    const beacon = new THREE.BoxGeometry(0.85, 0.85, 0.85);
+    beacon.translate(cx, gy + h + ch + 0.7 + spireH + 0.4, cz);
+    roofGeos.push(paintNonIndexed(beacon, 0xe83b2e));
+    return false;
   }
 
   // 2. Commercial / mid-rise / skyscraper rooftop details at LOD0 (penthouse, GeePee tank, AC units, DStv dish, antennas)

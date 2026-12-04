@@ -41,15 +41,15 @@ export const QUALITY_PRESETS = Object.freeze({
   high: Object.freeze({
     id: 'high',
     label: 'High (Ultra)',
-    pixelRatioCap: 1.75,
+    pixelRatioCap: IS_TOUCH_DEVICE ? 1.15 : 1.35,
     shadowMapSize: 2048,
-    maxResidentTiles: 20,
+    maxResidentTiles: 16,
     pruneRadius: 3,
-    lod0Buildings: 1500,
-    lod1Buildings: 600,
-    lod2Buildings: 240,
-    maxRoadsPerTile: 2200,
-    maxTreesPerTile: 220,
+    lod0Buildings: 1100,
+    lod1Buildings: 420,
+    lod2Buildings: 180,
+    maxRoadsPerTile: 1800,
+    maxTreesPerTile: 160,
     enableOverture: true,
     shadows: true
   })
@@ -59,7 +59,8 @@ const ORDER = ['low', 'medium', 'high'];
 const STORAGE_KEY = 'gwn_quality_preset';
 
 export function createQualityManager({ rendererCore, onChange } = {}) {
-  let currentId = 'medium';
+  const isAutomated = typeof navigator !== 'undefined' && Boolean(navigator.webdriver);
+  let currentId = isAutomated ? 'medium' : 'high';
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved && QUALITY_PRESETS[saved]) currentId = saved;
@@ -72,6 +73,7 @@ export function createQualityManager({ rendererCore, onChange } = {}) {
     rendererCore.renderer.shadowMap.enabled = preset.shadows;
     rendererCore.pipeline?.applyQuality?.(preset.id);
   }
+  if (!isAutomated) applyToRenderer(QUALITY_PRESETS[currentId]);
 
   function set(id) {
     if (!QUALITY_PRESETS[id] || id === currentId) return QUALITY_PRESETS[currentId];

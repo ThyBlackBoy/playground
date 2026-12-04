@@ -9,6 +9,7 @@
 //    uplights (gold/emerald/violet), symmetric white steel fan cables, and glowing golden highway deck.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
 import { latLngToLocal } from './geo.mjs';
 
@@ -451,12 +452,35 @@ export function createBridges({ scene, terrain }) {
 
     // Batch the fixtures and their night-only light pools across the bridge.
     if (lampPositions.length > 0) {
-      const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 7.6, 6);
-      poleGeo.translate(0, 3.8, 0);
-      const poleInst = new THREE.InstancedMesh(poleGeo, steelMat, lampPositions.length);
-      const headGeo = new THREE.BoxGeometry(2.6, 0.28, 0.42);
-      headGeo.translate(0, 7.65, 0);
       const solar = waypoints === THIRD_MAINLAND_WAYPOINTS;
+      let poleGeo;
+      let headGeo;
+      if (solar) {
+        // Sleek twin curved-arm gooseneck highway poles sweeping over both Third Mainland carriageways
+        const shaft = new THREE.CylinderGeometry(0.11, 0.16, 7.6, 6);
+        shaft.translate(0, 3.8, 0);
+        const armL = new THREE.CylinderGeometry(0.06, 0.08, 2.35, 5);
+        armL.rotateZ(1.12);
+        armL.translate(-1.05, 7.55, 0);
+        const armR = new THREE.CylinderGeometry(0.06, 0.08, 2.35, 5);
+        armR.rotateZ(-1.12);
+        armR.translate(1.05, 7.55, 0);
+        poleGeo = mergeGeometries([shaft, armL, armR], false);
+        shaft.dispose(); armL.dispose(); armR.dispose();
+
+        const lampL = new THREE.BoxGeometry(0.85, 0.20, 0.36);
+        lampL.translate(-2.05, 7.98, 0);
+        const lampR = new THREE.BoxGeometry(0.85, 0.20, 0.36);
+        lampR.translate(2.05, 7.98, 0);
+        headGeo = mergeGeometries([lampL, lampR], false);
+        lampL.dispose(); lampR.dispose();
+      } else {
+        poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 7.6, 6);
+        poleGeo.translate(0, 3.8, 0);
+        headGeo = new THREE.BoxGeometry(2.6, 0.28, 0.42);
+        headGeo.translate(0, 7.65, 0);
+      }
+      const poleInst = new THREE.InstancedMesh(poleGeo, steelMat, lampPositions.length);
       const headInst = new THREE.InstancedMesh(headGeo, solar ? ledWhite : lampGlowMat, lampPositions.length);
       const panels = solar ? new THREE.InstancedMesh(
         new THREE.BoxGeometry(1.6, 0.09, 0.94).rotateZ(0.18).translate(0, 8.15, 0),
