@@ -128,6 +128,17 @@ export function appendBuildingRoofDetails({
     }
   }
 
+  // 3. Ground-floor Lagos shopfront awning / veranda on mainland LOD0 commercial/mixed buildings (0 extra draw calls)
+  if (isLod0 && !isLuxEstate && h >= 5.2 && w >= 6.0 && d >= 6.0 && w <= 34 && d <= 34 && seedIdx % 2 === 0) {
+    const awningColors = [0x0e7c47, 0xd97706, 0x1d4e89, 0xb91c1c, 0x475569];
+    const awningHex = awningColors[seedIdx % awningColors.length];
+    const awW = Math.min(w * 0.78, 12);
+    const awning = new THREE.BoxGeometry(awW, 0.16, 1.85);
+    awning.rotateX(0.24);
+    awning.translate(cx, gy + 3.25, cz + d * 0.5 + 0.85);
+    roofGeos.push(paintNonIndexed(awning, awningHex));
+  }
+
   return false;
 }
 

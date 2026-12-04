@@ -534,8 +534,8 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     onSolidsChanged?.();
   }
 
-  function update(dt, focusPos) {
-    if (canonicalHidden || !focusPos) {
+  function update(dt, focusPos, timeState = null, localRain = 0) {
+    if (canonicalHidden || !focusPos || (terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z))) {
       group.visible = false;
       return;
     }
@@ -546,6 +546,12 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     const safeDt = Math.min(dt, 0.05);
     clock += safeDt;
     if (marketToastCooldown > 0) marketToastCooldown -= safeDt;
+
+    const hr = timeState?.hour ?? 14;
+    const isLateNight = hr >= 22.5 || hr < 5.5;
+    const isMorning = hr >= 5.5 && hr < 10.5;
+    const isEvening = hr >= 17.5 && hr < 22.5;
+    const isRaining = localRain > 0.35;
 
     const originKey = terrain.realMode && terrain.origin
       ? `${terrain.origin.lat.toFixed(3)},${terrain.origin.lng.toFixed(3)}`
@@ -558,25 +564,42 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
       if (spots && spots.length >= 6) layoutZonesAround(focusPos.x, focusPos.z);
     }
 
-    // Animate nearby assigned NPCs (< 75m) at alternating cadence for < 3ms JS frame budget!
+    // Time-of-day routine: quiet down market crowd late at night (keep every 3rd night-watchman active)
+    // and orient nearby NPCs (< 7 m) toward the player for living street awareness.
     animTick = (animTick + 1) | 0;
     const oddFrame = animTick & 1;
     for (let i = 0; i < allActors.length; i++) {
       if ((i & 1) !== oddFrame) continue;
       const entry = allActors[i];
+      const nightRest = isLateNight && (i % 3 !== 0);
+      entry.actor.holder.visible = !nightRest;
+      if (nightRest) { entry.solidHolder.visible = false; continue; }
       const gp = entry.actor.holder.getWorldPosition(entry.solidHolder.position);
       const dSq = (gp.x - focusPos.x) ** 2 + (gp.z - focusPos.z) ** 2;
       entry.solidHolder.visible = dSq < 5625;
+      if (dSq < 49 && entry.actor.holder.parent) {
+        const targetYaw = Math.atan2(focusPos.x - gp.x, focusPos.z - gp.z) - (entry.actor.holder.parent.rotation?.y || 0);
+        entry.actor.holder.rotation.y += (targetYaw - entry.actor.holder.rotation.y) * Math.min(1, safeDt * 6);
+      }
       if (dSq < 5625 && safeDt > 0) {
         entry.actor.update(safeDt * 2);
       }
     }
 
-    // Welcome toast when walking into the Nigerian Open-Air Market!
+    // Context-aware time & weather greeting when entering the Nigerian Open-Air Market!
     const mDist = Math.hypot(focusPos.x - marketHub.position.x, focusPos.z - marketHub.position.z);
     if (mDist < 11 && marketToastCooldown <= 0) {
-      marketToastCooldown = 35;
-      onToast?.(`🛒 ${activeMarketName} — Fresh Yams, Pepper, Provisions & Ankara Stalls!`);
+      marketToastCooldown = 32;
+      const greeting = isRaining
+        ? `🌧️ ${activeMarketName} — "Abeg rain dey fall, enter under canopy o!"`
+        : isLateNight
+          ? `🌙 ${activeMarketName} — Market closed for the night; security watch on duty.`
+          : isMorning
+            ? `🌅 ${activeMarketName} — "Good morning o! Fresh morning supply don land!"`
+            : isEvening
+              ? `🌇 ${activeMarketName} — "Evening boss! Suya & cold drinks hot for junction!"`
+              : `🛒 ${activeMarketName} — Fresh Yams, Pepper, Provisions & Ankara Stalls!`;
+      onToast?.(greeting);
     }
 
     // Cycle regional Agbero speech bubbles & check Danfo/Keke Motor-Park interaction!

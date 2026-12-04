@@ -193,7 +193,32 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
   const headInst = new THREE.InstancedMesh(headGeo, headMat, MAX_FURNITURE);
   headInst.frustumCulled = false;
 
-  group.add(bodyInst, cabinInst, shadowInst, beamInst, poleInst, headInst);
+  // 2B. Warm nighttime streetlamp light pools on urban asphalt (1 draw call, visible at dusk/night)
+  const poolCanvas = document.createElement('canvas');
+  poolCanvas.width = 64; poolCanvas.height = 64;
+  const pctx = poolCanvas.getContext('2d');
+  const pg = pctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  pg.addColorStop(0, 'rgba(255, 210, 120, 0.36)');
+  pg.addColorStop(0.55, 'rgba(255, 190, 95, 0.12)');
+  pg.addColorStop(1, 'rgba(255, 190, 95, 0.0)');
+  pctx.fillStyle = pg; pctx.fillRect(0, 0, 64, 64);
+  const poolTex = new THREE.CanvasTexture(poolCanvas);
+  const poolGeo = new THREE.PlaneGeometry(11.5, 11.5).rotateX(-Math.PI * 0.5);
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: poolTex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+  });
+  const lampPoolInst = new THREE.InstancedMesh(poolGeo, poolMat, MAX_FURNITURE);
+  lampPoolInst.frustumCulled = false;
+  lampPoolInst.visible = false;
+  lampPoolInst.renderOrder = 2;
+
+  // 2C. Overhead NEPA power cables linking adjacent street poles with natural catenary sag (1 draw call)
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x1b2026, transparent: true, opacity: 0.72 });
+  let wireLines = null;
+
+  group.add(bodyInst, cabinInst, shadowInst, beamInst, poleInst, headInst, lampPoolInst);
   const stitchGroup = new THREE.Group();
   const stitchMat = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.78, metalness: 0.04 });
   const stitchGeos = [];
@@ -290,28 +315,34 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
       if (away < 17 || away > 250) continue;
       if (trafficLaneOverlapsBuilding(spawnPoint.x, spawnPoint.y, spawnPoint.z, 1.35)) continue;
       if (cars.some((car) => Math.hypot(car.root.position.x - spawnPoint.x, car.root.position.z - spawnPoint.z) < 12)) continue;
-      const isBus = idx % 3 === 0;
-      const isKeke = !isBus && idx % 4 === 1;
+      const isBrt = real && idx % 11 === 5;
+      const isOkada = real && !isBrt && idx % 7 === 2;
+      const isBus = !isBrt && !isOkada && idx % 3 === 0;
+      const isKeke = !isBrt && !isOkada && !isBus && idx % 4 === 1;
       const car = {
         index: idx,
         root: { visible: true, position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } },
         turnSeed: (i * 0.713) % 1,
         hornCooldown: 0.2,
         speed: 0,
-        cruise: isBus ? 8.5 + (idx % 4) * 1.2 : isKeke ? 7.0 + (idx % 3) * 0.8 : 10.5 + (idx % 5) * 1.0,
-        isDanfo: isBus,
-        isKeke,
-        collisionHalfW: isBus ? 1.02 : 0.88,
-        collisionHalfL: isBus ? 2.45 : 2.15,
-        scaleX: isBus ? 1.08 : 0.92,
-        scaleY: isBus ? 1.38 : 0.88,
-        scaleZ: isBus ? 1.15 : 0.92
+        cruise: isBrt ? 9.5 : isOkada ? 12.2 : isBus ? 8.5 + (idx % 4) * 1.2 : isKeke ? 7.0 + (idx % 3) * 0.8 : 10.5 + (idx % 5) * 1.0,
+        isDanfo: isBus || isBrt,
+        isKeke: isKeke || isOkada,
+        isBrt,
+        isOkada,
+        collisionHalfW: isBrt ? 1.16 : isOkada ? 0.45 : isBus ? 1.02 : 0.88,
+        collisionHalfL: isBrt ? 3.55 : isOkada ? 1.15 : isBus ? 2.45 : 2.15,
+        scaleX: isBrt ? 1.18 : isOkada ? 0.42 : isBus ? 1.08 : 0.92,
+        scaleY: isBrt ? 1.42 : isOkada ? 0.72 : isBus ? 1.38 : 0.88,
+        scaleZ: isBrt ? 1.62 : isOkada ? 0.56 : isBus ? 1.15 : 0.92
       };
       setTrafficRoute(car, edge, distance);
       cars.push(car);
     }
     for (let i = 0; i < cars.length; i++) {
-      _col.setHex(VEHICLE_PALETTE[cars[i].index % VEHICLE_PALETTE.length]);
+      const c = cars[i];
+      const hex = c.isBrt ? 0x1b66c9 : c.isOkada ? 0xd92b2b : VEHICLE_PALETTE[c.index % VEHICLE_PALETTE.length];
+      _col.setHex(hex);
       bodyInst.setColorAt(i, _col);
     }
     for (let i = cars.length; i < glbCars.length; i++) glbCars[i].visible = false;
@@ -345,14 +376,52 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
       _dummy.position.set(wx - Math.cos(s.yaw || 0) * 0.45 * side, wy + 5.35, wz + Math.sin(s.yaw || 0) * 0.45 * side);
       _dummy.updateMatrix();
       headInst.setMatrixAt(furnitureCount, _dummy.matrix);
-      furnitureColliders.push({ x: wx, z: wz, isStreetFurniture: true, minX: wx - 0.15, maxX: wx + 0.15,
+
+      _dummy.position.set(wx - Math.cos(s.yaw || 0) * 1.4 * side, wy + 0.06, wz + Math.sin(s.yaw || 0) * 1.4 * side);
+      _dummy.rotation.set(0, 0, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      lampPoolInst.setMatrixAt(furnitureCount, _dummy.matrix);
+
+      furnitureColliders.push({ x: wx, y: wy, z: wz, isStreetFurniture: true, minX: wx - 0.15, maxX: wx + 0.15,
         minZ: wz - 0.15, maxZ: wz + 0.15, minY: wy, maxY: wy + 5.4 });
       furnitureCount++;
     }
     poleInst.count = furnitureCount;
     headInst.count = furnitureCount;
+    lampPoolInst.count = furnitureCount;
     poleInst.instanceMatrix.needsUpdate = true;
     headInst.instanceMatrix.needsUpdate = true;
+    lampPoolInst.instanceMatrix.needsUpdate = true;
+
+    // Rebuild sagging NEPA overhead power lines connecting nearby street poles (1 draw call)
+    if (wireLines) {
+      group.remove(wireLines);
+      wireLines.geometry.dispose();
+      wireLines = null;
+    }
+    const wireVerts = [];
+    for (let i = 0; i < furnitureColliders.length; i++) {
+      const a = furnitureColliders[i];
+      let best = null, bestD2 = 46 * 46;
+      for (let j = i + 1; j < furnitureColliders.length; j++) {
+        const b = furnitureColliders[j];
+        const d2 = (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+        if (d2 > 12 * 12 && d2 < bestD2) { bestD2 = d2; best = b; }
+      }
+      if (!best) continue;
+      const ay = a.y + 5.15, by = best.y + 5.15;
+      const mx = (a.x + best.x) * 0.5, mz = (a.z + best.z) * 0.5;
+      const my = (ay + by) * 0.5 - 0.65; // natural catenary sag
+      wireVerts.push(a.x, ay, a.z, mx, my, mz, mx, my, mz, best.x, by, best.z);
+    }
+    if (wireVerts.length > 0) {
+      const wGeo = new THREE.BufferGeometry();
+      wGeo.setAttribute('position', new THREE.Float32BufferAttribute(wireVerts, 3));
+      wireLines = new THREE.LineSegments(wGeo, wireMat);
+      wireLines.frustumCulled = false;
+      group.add(wireLines);
+    }
   }
 
   // Third Mainland go-slow: dense danfo crawl lanes laid along the bridge deck
@@ -380,7 +449,9 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
     jamSeededX = focusPos.x; jamSeededZ = focusPos.z;
   }
 
+  let signalClock = 0;
   function update(dt, focusPos, liveTiles, sandboxRoads, timeState, wetness) {
+    signalClock += dt;
     const real = Boolean(terrain.realMode);
     const roads = real ? liveTiles.roadSegments : sandboxRoads;
     // Seed/refresh the go-slow jam near the bridge deck
@@ -424,6 +495,7 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
     const night = timeState && (timeState.hour >= 18.2 || timeState.hour <= 6.2) ? 1 : 0;
     headMat.emissive.setHex(night ? 0xffc65c : 0x443616);
     beamInst.visible = Boolean(night);
+    lampPoolInst.visible = Boolean(night);
     const wet = Math.min(1, Math.max(wetness || 0, ENVIRONMENT_UNIFORMS.uRoadWetness.value || 0));
     stitchMat.roughness = 0.82 - wet * 0.58;
     stitchMat.color.setRGB(0.227 - wet * 0.05, 0.239 - wet * 0.05, 0.251 - wet * 0.04);
@@ -437,7 +509,7 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
       const jammed = c.speed < 2.5 && c.cruise > 6;
-      stepTrafficCar(c, dt, wetness, jammed ? onHorn : (Math.random() < 0.3 ? onHorn : null));
+      stepTrafficCar(c, dt, wetness, jammed ? onHorn : (Math.random() < 0.3 ? onHorn : null), real ? signalClock : null);
       const { x: wx, y: wy, z: wz } = c.root.position;
       const heading = c.root.rotation.y;
 
@@ -500,6 +572,9 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
       beamGeo.dispose(); beamMat.dispose(); beamTex.dispose();
       poleGeo.dispose(); poleMat.dispose();
       headGeo.dispose(); headMat.dispose();
+      poolGeo.dispose(); poolMat.dispose(); poolTex.dispose();
+      if (wireLines) wireLines.geometry.dispose();
+      wireMat.dispose();
       scene.remove(group);
     }
   };

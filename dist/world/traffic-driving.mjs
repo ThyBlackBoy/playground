@@ -30,7 +30,18 @@ export function trafficLaneOverlapsBuilding(x, y, z, margin, ignoreStreetFurnitu
   return false;
 }
 
-export function stepTrafficCar(car, dt, wetness, horn) {
+/** Deterministic 24 s traffic-light phase at 3+ way urban junctions (12 s NS green / 12 s EW green). */
+export function isJunctionRedLight(edge, signalClock) {
+  if (signalClock == null || !edge || !edge.b || !edge.b.exits || edge.b.exits.length < 3) return false;
+  const hx = Math.round((edge.b.x || 0) / 24);
+  const hz = Math.round((edge.b.z || 0) / 24);
+  const offset = Math.abs((hx * 7 + hz * 13) % 24);
+  const phase = (signalClock + offset) % 24;
+  const isNorthSouth = Math.abs(edge.uz || 0) >= Math.abs(edge.ux || 0);
+  return isNorthSouth ? phase >= 12 : phase < 12;
+}
+
+export function stepTrafficCar(car, dt, wetness, horn, signalClock = null) {
   const edge = car.edge;
   const pos = car.root.position;
   const remaining = Math.max(0, edge.len - car.distance);
@@ -40,6 +51,11 @@ export function stepTrafficCar(car, dt, wetness, horn) {
   const approach = car.collisionHalfL + 2.8 + car.speed * 1.1;
   let free = car.next ? Infinity : remaining;
   let humanInWay = false;
+
+  // Junction traffic light: brake smoothly behind stop line on red, roll on green
+  if (signalClock != null && remaining < 24 && remaining > 1.0 && isJunctionRedLight(edge, signalClock)) {
+    free = Math.min(free, Math.max(0, remaining - car.collisionHalfL - 2.2));
+  }
 
   for (let i = 0; i < _gridState.actorCount; i++) {
     const actor = _actors[i];

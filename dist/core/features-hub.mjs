@@ -525,7 +525,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
       miniGames.update(dt4, focusPos, aerial.state.active);
       radio.update(dt4);
       culturePack.update(dt4, focusPos);
-      assignedLife.update(dt4, focusPos);
+      assignedLife.update(dt4, focusPos, time.state, localStorm);
       iwajuPack.update(dt4, focusPos, spd);
     }
 

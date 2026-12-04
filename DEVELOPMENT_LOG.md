@@ -1,0 +1,16 @@
+# DEVELOPMENT_LOG.md — Project Naija World
+
+## 2026-12-03 — Bridge & Visual Artifact Fixes
+- **`95b9633`**: Fixed `latLngToLocal` `out` parameter in `dist/world/geo.mjs`; lowered Lekki–Ikoyi pylon plinth below water datum, widened A-frame legs outside 18 m deck, and aligned all 48 stay cables symmetrically to left/right outer parapets (`±8.85 m`); moved `lekki-ikoyi-bridge` billboard off roadway and fixed sparse-array double comma in `city-life-venues.mjs`. Verified `8/8 PASS` + visual Playwright checks.
+- **`ef4dd0a`**: Removed `SMAAPass` from `dist/core/ponlai-pipeline.mjs` (retaining hardware 4× MSAA) to eliminate black jagged outline artifacts on Windows GPUs. Verified `8/8 PASS`.
+
+## 2026-12-04 — Web Realism Waves 1 & 2
+- **`d6d650f`**: Upgraded Lagos Lagoon PBR water shader + scoped coastal water plane (`live-tile-materials.mjs`, `live-tiles.mjs`); masked grass off bridges & paved roads (`features-hub.mjs`, `grass.mjs`); added bridge tire-track weathering, expansion joints, cat's eyes & barrier grime (`bridges.mjs`); added GPU-instanced traffic contact shadows & night headlight/taillight pools (`live-traffic.mjs`); added 4-octave FBM soft clouds in Real Nigeria sky (`sky.mjs`); expanded Nigerian rooftop clutter (`building-details.mjs`) and normalized AI `.glb` PBR lighting (`nigeria-heroes.mjs`). Verified `8/8 PASS` + `6/6` road-traffic tests.
+- **`23024a9`**: Cleared stray street props & culture-pack fountains/stalls off bridge decks (`street-props.mjs`, `exp-culture-pack.mjs`); upgraded live traffic to glossy PBR materials; added window specular reflections & parallax interior depth + wet-road mirror reflections & animated puddle ripples (`renderer.mjs`); added coastal lagoon surf & night cricket ambient audio (`audio.mjs`); added bridge expansion-joint suspension thump (`vehicle.mjs`). Verified `8/8 PASS` + `6/6` road-traffic tests.
+
+## 2026-12-04 — Autonomous Sprint (Living Lagos & Infrastructure)
+- **Permanent Docs Created:** `GAME_VISION.md`, `DEVELOPMENT_ROADMAP.md` (102-item Web Realism & Living Nigeria roadmap), `CURRENT_STATUS.md`, `BUG_TRACKER.md`, `DEVELOPMENT_LOG.md`, `NEXT_TASKS.md`.
+- **Bridge Cleanup & Urban Infrastructure:** Hid `env-physics.mjs` rigid-body props on bridge decks (`terrain.isBridgeAt`); added sagging overhead NEPA power lines (`LineSegments`) and additive nighttime streetlamp light pools (`lampPoolInst`) in `dist/world/live-traffic.mjs`.
+- **Nigerian Architecture & Petrol Stations:** Added ground-floor Lagos shopfront awnings/verandas on LOD0 mainland commercial buildings (`building-details.mjs`); created `dist/world/naija-fuel-stations.mjs` with 4 interactive NNPC/TotalEnergies/Mobil petrol stations (Oworonshoki/3MB approach, Ikeja Allen, Lekki Phase 1, Abuja Wuse II).
+- **Living NPCs & Traffic Simulation:** Upgraded `naija-assigned-life.mjs` with time-of-day activity cycles (night market quiet-down), proximity turn-to-player, weather/time-aware Pidgin/English greetings, and bridge exclusion; added deterministic 24 s NS/EW junction traffic-light phasing (`isJunctionRedLight`) in `traffic-driving.mjs` + Blue Lagos BRT buses & Okada motorcycles in `live-traffic.mjs`.
+- **Verification:** `tests/road-traffic.test.mjs` **7/7 PASS** (added traffic-light phase test), `npm run verify` **8/8 PASS** (`jsP95=0.6ms/4.0ms`, `materials=24/28`, `longTasks=0`, `maxDelta=0.00%`).

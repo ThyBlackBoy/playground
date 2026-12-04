@@ -111,6 +111,8 @@ export function createEnvironmentPhysics({ scene, terrain, loco, vehicles, getAc
       return;
     }
     group.visible = true;
+    const onBridge = Boolean(terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z));
+    for (let i = 0; i < props.length; i++) props[i].mesh.visible = !onBridge;
 
     const pPos = loco.root.position;
     const pVel = loco.state?.vel || { x: 0, y: 0, z: 0 };

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildRoadNetwork, sampleTrafficLane } from '../dist/world/road-network.mjs';
 import { rebuildStaticWorld, resolveNpcSolidAndGround, resolvePlayerSolid, syncDynamicActors } from '../dist/world/spatial-grid.mjs';
-import { setTrafficRoute, stepTrafficCar } from '../dist/world/traffic-driving.mjs';
+import { isJunctionRedLight, setTrafficRoute, stepTrafficCar } from '../dist/world/traffic-driving.mjs';
 
 function road(x1, z1, x2, z2, y = 0, options = {}) {
   return { x1, z1, x2, z2, y1: y, y2: y, rw: 7, ...options };
@@ -108,4 +108,17 @@ test('walking NPCs stay outside solid fixtures and trigger yielding traffic', ()
   }
   assert.ok(car.speed < 0.1);
   assert.equal(horns, 1);
+});
+
+
+test('junction traffic lights alternate NS and EW phases so cross-traffic never collides', () => {
+  const node = { x: 0, z: 0, exits: [{}, {}, {}] };
+  const nsEdge = { ux: 0, uz: 1, b: node };
+  const ewEdge = { ux: 1, uz: 0, b: node };
+  // Phase 0..11: NS green (false), EW red (true)
+  assert.equal(isJunctionRedLight(nsEdge, 4), false);
+  assert.equal(isJunctionRedLight(ewEdge, 4), true);
+  // Phase 12..23: NS red (true), EW green (false)
+  assert.equal(isJunctionRedLight(nsEdge, 16), true);
+  assert.equal(isJunctionRedLight(ewEdge, 16), false);
 });
