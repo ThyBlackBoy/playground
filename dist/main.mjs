@@ -33,6 +33,8 @@ import { createWorldMap } from './ui/map.mjs';
 import { INTERACT_VEHICLE_RADIUS } from './vehicles/vehicle.mjs';
 import { createDanfo } from './vehicles/danfo.mjs';
 import { createKeke } from './vehicles/keke.mjs';
+import { createOkada } from './vehicles/okada.mjs';
+import { createLuxurySuv } from './vehicles/luxury-suv.mjs';
 import { createHelicopter } from './vehicles/heli.mjs';
 import { createLagoonBoat } from './vehicles/boat.mjs';
 import { createFeaturesHub } from './core/features-hub.mjs';
@@ -135,7 +137,23 @@ const lagoonBoat = createLagoonBoat({
   spawn: { x: -12, z: 14, yaw: 0 }
 });
 lagoonBoat.root.visible = false;
-const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja, heli, lagoonBoat];
+const okadaLagos = createOkada({
+  id: 'okada-boxer',
+  scene,
+  terrain,
+  colliders: activeColliders,
+  spawn: { x: -8, z: 8, yaw: 0 }
+});
+okadaLagos.root.visible = false;
+const luxurySuv = createLuxurySuv({
+  id: 'lekki-suv',
+  scene,
+  terrain,
+  colliders: activeColliders,
+  spawn: { x: 8, z: 8, yaw: 0 }
+});
+luxurySuv.root.visible = false;
+const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja, okadaLagos, luxurySuv, heli, lagoonBoat];
 
 let parkedAtLiveRoad = false;
 liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn, roadSpots, evicted }) => {
@@ -217,6 +235,19 @@ function snapPhotoDownload() {
     a.click();
     hud.showToast('📸 Saved snapshot to downloads & Phone Gallery!');
   } catch {}
+}
+
+function findNearestTrafficCar(pos) {
+  const list = features?.liveTraffic?.activeVehicles;
+  if (!list || list.length === 0) return null;
+  let best = null, bestD = 5.5;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (!c?.root?.position) continue;
+    const d = Math.hypot(c.root.position.x - pos.x, c.root.position.z - pos.z);
+    if (d < bestD && Math.abs(c.root.position.y - pos.y) < 3.0) { bestD = d; best = c; }
+  }
+  return best;
 }
 
 function findNearestVehicle(pos) {
@@ -461,6 +492,10 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
 
   danfoSuleja.root.position.set(-5, terrain.height(-5, 6), 6);
   kekeSuleja.root.position.set(5, terrain.height(5, 6), 6);
+  okadaLagos.root.visible = true;
+  okadaLagos.root.position.set(-8.5, terrain.height(-8.5, 9), 9);
+  luxurySuv.root.visible = true;
+  luxurySuv.root.position.set(9.5, terrain.height(9.5, 9), 9);
   heli.root.position.set(14, terrain.height(14, 12), 12);
   lagoonBoat.root.visible = true;
   lagoonBoat.root.position.set(-14, terrain.height(-14, 14), 14);
@@ -510,6 +545,8 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
 }
 
 function returnToZumaSandbox() {
+  okadaLagos.root.visible = false;
+  luxurySuv.root.visible = false;
   flightReplay.reset();
   if (bridgeRunSeconds !== null || abeokutaStage || nightRun) beacon.clear();
   nightRun = null;
@@ -608,6 +645,12 @@ function activeInteractable() {
     _vehPrompt.prompt = `Press E · Drive ${nearVeh.name}`;
     return _vehPrompt;
   }
+  const nearTraffic = terrain.realMode ? findNearestTrafficCar(loco.root.position) : null;
+  if (nearTraffic) {
+    _vehPrompt.id = 'grab-traffic';
+    _vehPrompt.prompt = `Press E · Grab Passing ${nearTraffic.isOkada ? 'Boxer Okada' : nearTraffic.isKeke ? 'Yellow Maruwa' : nearTraffic.isDanfo ? 'Danfo' : 'Luxury SUV'} (GTA)`;
+    return _vehPrompt;
+  }
   if (terrain.realMode) return features?.cityLife?.findNearestInteractable(loco.root.position) || null;
   return zuma.findNearestInteractable(loco.root.position) || street.getActivePrompt();
 }
@@ -704,6 +747,16 @@ if (input.consumeTeleport()) {
       if (nearVeh) {
         enterVehicle(nearVeh);
       } else if (terrain.realMode) {
+        const grabCar = findNearestTrafficCar(loco.root.position);
+        if (grabCar) {
+          const picked = grabCar.isOkada ? okadaLagos : grabCar.isKeke ? kekeSuleja : grabCar.isDanfo ? danfoSuleja : luxurySuv;
+          picked.root.visible = true;
+          picked.root.position.set(grabCar.root.position.x, terrain.height(grabCar.root.position.x, grabCar.root.position.z), grabCar.root.position.z);
+          picked.root.rotation.y = grabCar.root.rotation.y || 0;
+          grabCar.speed = 0;
+          enterVehicle(picked);
+          hud.showToast(`🔥 Hopped into ${picked.name}! Hit Shift+1/2 for a Lagos Street Race!`);
+        } else {
         const venue = features?.cityLife?.findNearestInteractable(loco.root.position);
         if (venue) {
           hud.showToast(venue.reply, 4.5);
@@ -714,6 +767,7 @@ if (input.consumeTeleport()) {
           else if (v.style === 'market') features?.miniGames?.startGame?.('landmark-hunt');
           else if (v.style === 'pleasure-park' || v.style === 'park') features?.miniGames?.startGame?.('football-rush');
           else if (v.style === 'airport' || v.style === 'billboard') features?.miniGames?.startGame?.('sky-rings');
+        }
         }
       } else {
         const item = zuma.findNearestInteractable(loco.root.position) || street.triggerInteract(loco.root.position);

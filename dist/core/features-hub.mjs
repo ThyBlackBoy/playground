@@ -51,6 +51,7 @@ import { createControlsPack } from '../world/exp-controls-pack.mjs';
 import { createEnvironmentPhysics } from '../world/env-physics.mjs';
 import { createLagoonBoatsAndFlags } from '../world/lagoon-boats.mjs';
 import { createLagosLifeHustle } from '../world/lagos-life-hustle.mjs';
+import { createNaijaSocialRace } from '../world/naija-social-race.mjs';
 import { createClipRecorder } from '../ui/clip-recorder.mjs';
 import { createStudioAvatarController } from '../char/studio-avatar.mjs';
 import { localToLatLng } from '../world/geo.mjs';
@@ -108,6 +109,7 @@ export function createFeaturesHub({
   const gameplayPack = createNaijaGameplayPack({ scene, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const lagoonBoats = createLagoonBoatsAndFlags({ scene, terrain, onClaim: (ev) => gameplayPack.award(ev) });
   const lagosHustle = createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCore, onToast: (msg, d) => hud.showToast(msg, d) });
+  const socialRace = createNaijaSocialRace({ scene, terrain, gameplayPack, onToast: (msg, d) => hud.showToast(msg, d) });
   const clipRecorder = createClipRecorder({ canvas: rendererCore?.renderer?.domElement, onToast: (msg, d) => hud.showToast(msg, d) });
   const aerialPack = createCharlieAerialPack({
     scene, camera: rendererCore.camera, aerial, loco, terrain,
@@ -535,6 +537,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
       iwajuPack.update(dt4, focusPos, spd);
       lagoonBoats.update(dt4, focusPos);
       lagosHustle.update(dt4, focusPos);
+      socialRace.update(dt4, focusPos);
     }
 
     // First-Person Cockpit / Flight Helmet HUD visibility (only touch DOM on change)
@@ -580,6 +583,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     envPhysics.setCanonicalHidden(canonicalMode);
     lagoonBoats.setCanonicalHidden(canonicalMode);
     lagosHustle.setCanonicalHidden(canonicalMode);
+    socialRace.setCanonicalHidden(canonicalMode);
     onSolidsChanged();
     if (canonicalMode) {
       envClock = 0;
@@ -625,6 +629,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     cityLife,
     lagoonBoats,
     lagosHustle,
+    socialRace,
     clipRecorder,
     nightLights,
     streetProps,
@@ -638,6 +643,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
       weatherFronts.dispose();
       lagoonBoats.dispose();
       lagosHustle.dispose();
+      socialRace.dispose();
       clipRecorder.dispose();
       liveTraffic.dispose();
       bridges.dispose();

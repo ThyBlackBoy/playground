@@ -29,3 +29,14 @@
 - **Dynamic Traffic Polish (`dist/world/live-traffic.mjs`):** Added GPU-instanced crimson brake-light flares (`brakeInst`) when vehicles slow/stop in go-slow or at red lights, plus animated Danfo exhaust / wet-road tire spray puffs (`puffInst`).
 - **Playable 3D Lagos Life Hustle Gigs (`dist/world/lagos-life-hustle.mjs` + `tests/lagos-life.test.mjs`):** Added `Shift+H` active 3D Lagos Hustle Gigs with glowing GPS destination beacon pillars, `+₦4,000–₦6,500` rewards, and automatic Mainland-to-Island Living Tier upgrades (`Agege Self-Contain` → `Banana Island Oga`).
 - **Verification:** `tests/road-traffic.test.mjs` + `tests/lagos-life.test.mjs` **9/9 PASS**, `npm run verify` **8/8 PASS** (`materials=24/28`, `jsP95=0.6ms/4.0ms`, `longTasks=0`, `maxDelta=0.09%`).
+
+## 2026-12-04 — Social Hubs, GTA Fleet (Boxer Okada, Yellow Maruwa, Luxury SUV), Executive Aircraft & Racing/Owambe/Crews
+- **Photo-Matched Nigerian Fleet & GTA Vehicle Grabbing:**
+  - Created `dist/vehicles/okada.mjs` (Red Bajaj Boxer Okada matching user photo: crimson tank, chrome headlight & amber indicators, telescopic forks, finned silver engine, chrome exhaust, leaning physics).
+  - Upgraded `dist/vehicles/keke.mjs` to match user's Yellow Lagos Maruwa photo (dark headlamp grille, yellow front fender, matte black draped canvas soft-top, tubular grab bars & seats).
+  - Created `dist/vehicles/luxury-suv.mjs` (Obsidian Lekki G-Class Executive SUV with chrome slatted grille, LED DRL halos, tinted glass, spare-tire carrier, 112 km/h racing pace).
+  - Wired GTA-style grabbing of any passing Lagos traffic car (`E` key near traffic) in `dist/main.mjs`.
+- **Refined Luxury Aircraft (`dist/char/air-vehicles.mjs`):** Upgraded Bush Plane, Supersonic Eagle Jet, and Mid-Air Chopper to tapered pearl-metallic fuselages, swept wings with winglets, twin turbofan pods, tinted glass canopies, red/green nav lights & blue-cyan afterburners.
+- **Photo-Referenced Social Hubs (`dist/world/naija-social-hubs.mjs`):** Built Freedom Park Lagos (brick prison arches, fish pond + timber bridge, amphitheatre, obelisk), Ikeja City Mall (glass atrium, skylight spine, Shoprite/Silverbird fascia, parking forecourt), and Elegushi Royal Beach (golden sand, breakwater boulders, stilt cabanas, thatch bars & beach stage).
+- **Racing, Owambe Parties & Crews (`dist/world/naija-social-race.mjs`):** Added 3 checkpoint races (`Shift+1` Third Mainland Drag, `Shift+2` Lekki–Ikoyi Sprint, `Shift+3` Lagoon Boat Race) with route records, Owambe Party Host (`Shift+O`) with 3D Naira money-spraying, and 4 Lagos Crews (`Shift+C`) with district control points.
+- **Verification:** `tests/road-traffic.test.mjs` + `tests/lagos-life.test.mjs` **10/10 PASS**, `npm run verify` **8/8 PASS** (`materials=24/28`, `jsP95=1.8ms/4.0ms`, `longTasks=0`, `maxDelta=0.35%`).

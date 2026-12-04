@@ -23,3 +23,16 @@ test('Lagos Hustle Gigs, Petrol Stations, and Civic Venues have valid Nigerian G
   const styles = new Set(NIGERIA_CIVIC_VENUES.map((v) => v.style));
   assert.ok(styles.has('compound') && styles.has('hospital') && styles.has('school'));
 });
+
+import { LAGOS_SOCIAL_HUBS } from '../dist/world/naija-social-hubs.mjs';
+import { LAGOS_CREWS, LAGOS_RACE_ROUTES } from '../dist/world/naija-social-race.mjs';
+
+test('Lagos Social Hubs, Race Routes, and Crews are validly configured', () => {
+  assert.equal(LAGOS_SOCIAL_HUBS.length, 3);
+  assert.equal(LAGOS_RACE_ROUTES.length, 3);
+  for (const r of LAGOS_RACE_ROUTES) {
+    assert.ok(r.checkpoints.length >= 3, `Too few checkpoints in ${r.id}`);
+    assert.ok(r.reward >= 7000);
+  }
+  assert.equal(LAGOS_CREWS.length, 4);
+});

@@ -29,25 +29,32 @@ export function createKeke({ scene, terrain, colliders = [], spawn, id = 'keke-1
     return m;
   };
 
-  // Floorpan, sloped front nose cowl, front mudguard & rear passenger tub
-  addBox(1.32, 0.22, 2.25, paintMat, 0, 0.34, -0.05);
-  addBox(1.18, 0.72, 0.56, paintMat, 0, 0.78, 0.92, -0.18);
-  addBox(0.24, 0.12, 0.42, paintMat, 0, 0.50, 1.04, 0.18);
-  addBox(1.32, 0.86, 0.62, paintMat, 0, 0.86, -0.88);
+  // Floorpan, curved Lagos yellow Maruwa nose cowl, dark headlight grille, front fender & rear tub (Photo #2)
+  addBox(1.32, 0.20, 2.28, paintMat, 0, 0.34, -0.05);
+  addBox(1.18, 0.74, 0.56, paintMat, 0, 0.78, 0.92, -0.18);
+  addBox(0.92, 0.24, 0.12, canopyMat, 0, 0.76, 1.18, -0.18);
+  addBox(0.32, 0.16, 0.48, paintMat, 0, 0.48, 1.06, 0.16);
+  addBox(1.32, 0.88, 0.72, paintMat, 0, 0.86, -0.84);
+  // Matte charcoal canvas soft-top draping cleanly down rear cab (matching TVS King / Maruwa photo)
+  addBox(1.36, 0.78, 0.68, canopyMat, 0, 1.48, -0.82);
 
-  // Side panels, stripe & open canopy pillars
+  // Side panels, checkered accent stripe & open tubular grab bars
   for (const s of [-1, 1]) {
     addBox(0.06, 0.36, 1.55, paintMat, s * 0.64, 0.62, -0.25);
     addBox(0.07, 0.08, 1.52, canopyMat, s * 0.65, 0.64, -0.25);
     addBox(0.05, 0.94, 0.05, canopyMat, s * 0.58, 1.38, 0.76, -0.15);
+    addBox(0.04, 0.94, 0.04, canopyMat, s * 0.59, 1.38, -0.04);
     addBox(0.05, 0.94, 0.05, canopyMat, s * 0.60, 1.38, -0.96);
   }
-  // Black canvas roof, windshield, handlebar & benches
-  addBox(1.34, 0.10, 2.02, canopyMat, 0, 1.84, -0.08);
-  addBox(1.04, 0.54, 0.05, glassMat, 0, 1.44, 0.84, -0.18);
+  // Black canvas roof, curved windshield with yellow frame, handlebar & driver/passenger seats
+  addBox(1.36, 0.12, 2.08, canopyMat, 0, 1.86, -0.08);
+  addBox(1.14, 0.60, 0.08, paintMat, 0, 1.44, 0.82, -0.18);
+  addBox(1.00, 0.50, 0.09, glassMat, 0, 1.44, 0.83, -0.18);
   addBox(0.72, 0.05, 0.05, trimMat, 0, 1.12, 0.62);
   addBox(0.56, 0.14, 0.42, seatMat, 0, 0.56, 0.25);
+  addBox(0.56, 0.44, 0.10, seatMat, 0, 0.84, 0.06);
   addBox(1.14, 0.16, 0.48, seatMat, 0, 0.58, -0.58);
+  addBox(1.14, 0.52, 0.12, seatMat, 0, 0.88, -0.82);
 
   // 3 spinning wheels (1 front steerable, 2 rear drive) — bound to detached Wheel_FL/RL/RR from keke_lod0.glb (§4c-bis)
   const wheelGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.16, 16).rotateZ(Math.PI * 0.5);
