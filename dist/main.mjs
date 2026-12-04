@@ -1,5 +1,6 @@
 import { NIGHT_BRIDGE_RUN, NIGHT_BRIDGE_CHECKPOINTS } from './world/night-bridge-route.mjs';
 import { createFlightReplay } from './camera/flight-replay.mjs';
+import { createLagosFlyover } from './camera/lagos-flyover.mjs';
 import { ABEOKUTA_ROUTE, ABEOKUTA_WALK, OLUMO, OLUMO_CLIMB, OLUMO_GATE } from './world/abeokuta-route.mjs';
 // Entry point for Great Wide Naija — Real Nigeria Overview Map, Live GPS Tile Streaming,
 // Sky-Drop Freefall / Wingsuit / Parachute, Zuma Rock, Ikeja Street & Drivable Danfo/Keke.
@@ -452,6 +453,10 @@ replayButton.onclick = () => {
   document.exitPointerLock?.();
   input.clear();
 };
+const _flyoverFocus = new THREE.Vector3();
+const lagosFlyover = createLagosFlyover({
+  camera, terrain, time, hud, triggerRealNigeriaSkyDrop
+});
 stopReplay.onclick = () => flightReplay.stop();
 window.addEventListener('keydown', event => {
   if (event.code === 'Escape' && flightReplay.playing) {
@@ -883,7 +888,8 @@ if (input.consumeTeleport()) {
     camRig.update(dt, loco.root.position, loco.state, _lookDelta);
   }
 
-  const focusPos = activeVehicle ? activeVehicle.root.position : loco.root.position;
+  const inFlyover = lagosFlyover.active && lagosFlyover.update(dt, _flyoverFocus);
+  const focusPos = inFlyover ? _flyoverFocus : (activeVehicle ? activeVehicle.root.position : loco.root.position);
   updateAbeokutaTrail(focusPos);
   time.update(dt);
 
@@ -1044,6 +1050,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT' && !e.ctrlKey && !e.altKey) {
     slowMo = !slowMo;
     hud.showToast(slowMo ? '⏱️ Cinematic Slow-Mo (0.25×) — Press T to resume' : '▶ Normal Speed');
+  } else if (e.code === 'KeyF' && e.shiftKey) {
+    lagosFlyover.toggle();
+  } else if (e.code === 'Escape' && lagosFlyover.active) {
+    lagosFlyover.stop();
   } else if (e.code === 'KeyL' && e.shiftKey) {
     // Sync game sun/moon to real live Nigeria time (WAT = UTC+1)
     const wat = new Date(Date.now() + 3600000);

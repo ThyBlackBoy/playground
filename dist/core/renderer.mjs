@@ -376,12 +376,30 @@ export function createToonRimMaterial(key, {
            gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.66, 0.78, 0.88), clamp(glint * 0.58 * ripple, 0.0, 0.55));
          }`}
          if (uNight > 0.01 && abs(vGWWorldNrm.y) < 0.35 && vGWWorldPos.y > 2.2) {
+           // Golden-hour twilight reflection on upper glass/tower facades as sun dips below horizon
+           float duskGlow = smoothstep(0.01, 0.28, uNight) * (1.0 - smoothstep(0.50, 0.94, uNight));
+           float tallFactor = smoothstep(10.0, 58.0, vGWWorldPos.y);
+           gl_FragColor.rgb += vec3(1.0, 0.56, 0.24) * (fresnel * duskGlow * (0.22 + 0.34 * tallFactor));
+           // Floor-by-floor progressive window ignition as dusk deepens into Lagos night
            vec2 winCell = vec2(floor((vGWWorldPos.x + vGWWorldPos.z) * 0.38), floor(vGWWorldPos.y * 0.32));
            vec2 winUv = fract(vec2((vGWWorldPos.x + vGWWorldPos.z) * 0.38, vGWWorldPos.y * 0.32));
-           float inWin = step(0.24, winUv.x) * step(winUv.x, 0.76) * step(0.26, winUv.y) * step(winUv.y, 0.74);
-           float lit = step(0.48, gwHash21(winCell));
-           vec3 glowCol = mix(vec3(1.0, 0.82, 0.45), vec3(0.78, 0.92, 1.0), step(0.82, gwHash21(winCell + 7.1)));
-           gl_FragColor.rgb = mix(gl_FragColor.rgb, glowCol, inWin * lit * uNight * 0.78);
+           float inWin = step(0.22, winUv.x) * step(winUv.x, 0.78) * step(0.24, winUv.y) * step(winUv.y, 0.76);
+           float cellRand = gwHash21(winCell);
+           float floorWave = gwHash21(vec2(winCell.y * 1.37, floor((vGWWorldPos.x - vGWWorldPos.z) * 0.06)));
+           float winThresh = 0.05 + 0.62 * fract(cellRand * 0.65 + floorWave * 0.35);
+           float winOn = smoothstep(winThresh - 0.08, winThresh + 0.10, uNight) * step(0.36, cellRand);
+           float pal = gwHash21(winCell + 7.1);
+           vec3 glowCol = pal > 0.84 ? vec3(0.76, 0.92, 1.0)
+                        : pal > 0.52 ? vec3(1.0, 0.82, 0.44)
+                        : vec3(1.0, 0.66, 0.28);
+           float crownBoost = 1.0 + 0.28 * smoothstep(38.0, 110.0, vGWWorldPos.y);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, glowCol * crownBoost, clamp(inWin * winOn * 0.86, 0.0, 0.92));
+           // Pulsing red rooftop aviation beacon glow on skyscrapers > 72m
+           if (vGWWorldPos.y > 72.0) {
+             float pulse = 0.5 + 0.5 * sin(uEnvTime * 4.2 + floor(vGWWorldPos.x * 0.02));
+             float topBand = smoothstep(72.0, 128.0, vGWWorldPos.y);
+             gl_FragColor.rgb += vec3(1.0, 0.16, 0.10) * (pulse * topBand * uNight * 0.14);
+           }
          }
        }` : ''}
        #include <dithering_fragment>`
