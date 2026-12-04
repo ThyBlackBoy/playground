@@ -62,7 +62,9 @@ export function createSky({ scene, renderer }) {
       uHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
       uHaze: { value: new THREE.Color(PALETTE.skyHazeBand) },
       uSunColor: { value: new THREE.Color(PALETTE.sunDisk) },
-      uSunDir: { value: new THREE.Vector3(0.4, 0.25, -0.8) }
+      uSunDir: { value: new THREE.Vector3(0.4, 0.25, -0.8) },
+      uRealClouds: { value: 0.0 },
+      uCloudTime: { value: 0.0 }
     },
     vertexShader: `
       varying vec3 vWorldDir;
@@ -77,6 +79,8 @@ export function createSky({ scene, renderer }) {
       uniform vec3 uHaze;
       uniform vec3 uSunColor;
       uniform vec3 uSunDir;
+      uniform float uRealClouds;
+      uniform float uCloudTime;
       varying vec3 vWorldDir;
 
       // Hash-based value noise — dome fragment shader only, no allocation.
@@ -100,6 +104,18 @@ export function createSky({ scene, renderer }) {
         float a = vnoise(p * vec2(0.85, 5.6));
         float b = vnoise(p * vec2(1.9, 12.4) + 7.3);
         return smoothstep(0.60, 0.94, a * 0.68 + b * 0.42);
+      }
+      // 4-octave soft FBM cumulus cloud deck for photorealistic Real Nigeria sky
+      float fbmClouds(vec2 p) {
+        float v = 0.0;
+        float amp = 0.52;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 4; i++) {
+          v += amp * vnoise(p);
+          p = rot * p * 2.04 + vec2(13.7, 9.2);
+          amp *= 0.48;
+        }
+        return v;
       }
 
       void main() {
@@ -128,6 +144,27 @@ export function createSky({ scene, renderer }) {
           float sunLit = 0.55 + 0.45 * pow(sunCos, 3.0);
           vec3 cirrusColor = mix(vec3(1.0), uSunColor, 0.38 * (1.0 - smoothstep(0.0, 0.45, dir.y)));
           sky = mix(sky, cirrusColor, w * band * 0.38 * sunLit);
+        }
+
+        // Photorealistic soft volumetric-style cumulus layer in Real Nigeria mode (replaces low-poly puffs)
+        if (uRealClouds > 0.5 && dir.y > 0.035) {
+          vec2 pUv = (dir.xz / max(dir.y + 0.08, 0.14)) * 0.42 + vec2(uCloudTime * 0.008, uCloudTime * 0.003);
+          float baseC = fbmClouds(pUv);
+          float density = smoothstep(0.49, 0.78, baseC);
+          float horizonFade = smoothstep(0.035, 0.22, dir.y) * (1.0 - smoothstep(0.82, 1.0, dir.y) * 0.25);
+          float alphaC = density * horizonFade * 0.86;
+          if (alphaC > 0.005) {
+            // Directional sun self-shadowing across cloud puffs (bright top/rim, cool-grey underside)
+            float litSample = fbmClouds(pUv + sd.xz * 0.14);
+            float selfLit = clamp(0.55 + (baseC - litSample) * 2.6, 0.18, 1.0);
+            float silverLining = pow(sunCos, 6.0) * (1.0 - density * 0.55) * 0.45;
+            vec3 cloudShadow = mix(uHorizon * 0.68, uZenith * 0.72, 0.45);
+            vec3 cloudTop = mix(vec3(0.98, 0.98, 0.99), uSunColor, 0.32);
+            vec3 cloudCol = mix(cloudShadow, cloudTop, selfLit) + uSunColor * silverLining;
+            // Blend into horizon haze at low angles
+            cloudCol = mix(uHaze, cloudCol, smoothstep(0.035, 0.28, dir.y));
+            sky = mix(sky, cloudCol, alphaC);
+          }
         }
 
         // Physical sun corona + Mie aureole + crisp solar disc
@@ -270,8 +307,11 @@ export function createSky({ scene, renderer }) {
     skyMat.uniforms.uHaze.value.copy(timeState.fogColor);
     skyMat.uniforms.uSunColor.value.copy(timeState.sunColor);
     skyMat.uniforms.uSunDir.value.copy(_sunDir);
+    skyMat.uniforms.uRealClouds.value = isRealNigeria ? 1.0 : 0.0;
+    skyMat.uniforms.uCloudTime.value = cloudDrift;
 
-    // Gentle cloud drift & golden-hour/Harmattan tint (re-centers around player, zero per-frame matrix rebuilds)
+    // Gentle cloud drift & golden-hour/Harmattan tint (hide low-poly puffs in Real Nigeria where soft FBM clouds render)
+    cloudInst.visible = !isRealNigeria;
     cloudDrift = (cloudDrift + dt * 3.2) % 3600;
     cloudInst.position.set(rawX + ((cloudDrift % 800) - 400) * 0.25, 0, rawZ);
     _cloudColor.setHex(PALETTE.cloudLit).lerp(timeState.sunColor, 0.28);

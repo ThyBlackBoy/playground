@@ -105,30 +105,53 @@ export function createLiveTileMaterials() {
         '#include <dithering_fragment>',
         `vec3 wV = normalize(vViewPosition);
          vec3 wN = normalize(vNormal);
-         float r1 = sin(vWaterPos.x * 0.055 + uWaterTime * 1.35) * cos(vWaterPos.z * 0.044 - uWaterTime * 0.95);
-         float r2 = sin((vWaterPos.x - vWaterPos.z) * 0.14 + uWaterTime * 2.15);
-         float r3 = cos((vWaterPos.x * 0.27 + vWaterPos.z * 0.21) - uWaterTime * 2.85);
-         vec3 ripN = normalize(wN + vec3((r1 * 0.055 + r3 * 0.025), 0.0, (r2 * 0.055 - r3 * 0.025)));
+         // 4-octave wind-driven lagoon swell + capillary ripples (zero texture fetches)
+         float t = uWaterTime;
+         float w1 = sin(vWaterPos.x * 0.048 + vWaterPos.z * 0.022 + t * 1.15);
+         float w2 = cos(vWaterPos.x * 0.036 - vWaterPos.z * 0.062 - t * 0.92);
+         float w3 = sin((vWaterPos.x * 0.145 - vWaterPos.z * 0.118) + t * 2.15);
+         float w4 = cos((vWaterPos.x * 0.31 + vWaterPos.z * 0.26) - t * 3.05);
+         float nx = w1 * 0.048 + w3 * 0.036 + w4 * 0.018;
+         float nz = w2 * 0.048 - w3 * 0.032 + w4 * 0.016;
+         float distW = length(vViewPosition);
+         float rippleAtten = 1.0 - smoothstep(120.0, 900.0, distW);
+         vec3 ripN = normalize(wN + vec3(nx, 0.0, nz) * (0.35 + 0.65 * rippleAtten));
          float ndvW = clamp(dot(ripN, wV), 0.0, 1.0);
-         float fresW = pow(1.0 - ndvW, 3.0);
-         float swell = 0.5 + 0.5 * sin(vWaterPos.x * 0.018 + vWaterPos.z * 0.014 + uWaterTime * 0.65);
-         float coastalBand = 0.5 + 0.5 * sin(vWaterPos.x * 0.008 - vWaterPos.z * 0.009);
-         vec3 deepOcean = vec3(0.03, 0.17, 0.29);
-         vec3 lagoonTeal = vec3(0.07, 0.36, 0.46);
-         vec3 shallowTurquoise = vec3(0.14, 0.52, 0.58);
-         vec3 waterCol = mix(deepOcean, lagoonTeal, swell);
-         waterCol = mix(waterCol, shallowTurquoise, coastalBand * 0.38);
-         vec3 skyRefl = mix(vec3(0.50, 0.74, 0.92), vec3(0.98, 0.88, 0.72), fresW * 0.55);
-         vec3 sunTrackDir = normalize(vec3(0.45, 0.42, 0.78));
-         float sunTight = pow(max(dot(reflect(-wV, ripN), sunTrackDir), 0.0), 48.0);
-         float sunBroad = pow(max(dot(reflect(-wV, ripN), sunTrackDir), 0.0), 10.0);
-         float foamCrest = smoothstep(0.76, 0.96, 0.5 + 0.5 * (r1 * 0.55 + r2 * 0.45)) * 0.22;
-         vec3 finalWater = mix(waterCol, skyRefl, clamp(fresW * 0.78, 0.0, 0.76));
+         float fresW = pow(1.0 - ndvW, 3.6);
+         float swell = 0.5 + 0.5 * sin(vWaterPos.x * 0.014 + vWaterPos.z * 0.011 + t * 0.52);
+         float coastalBand = 0.5 + 0.5 * sin(vWaterPos.x * 0.0065 - vWaterPos.z * 0.0075);
+         // Realistic Lagos Lagoon / Atlantic palette: deep navy channel -> lagoon emerald-teal -> shallow coastal turquoise
+         vec3 deepOcean = vec3(0.024, 0.125, 0.225);
+         vec3 lagoonTeal = vec3(0.055, 0.275, 0.345);
+         vec3 shallowCoastal = vec3(0.105, 0.385, 0.405);
+         vec3 waterCol = mix(deepOcean, lagoonTeal, swell * 0.72 + 0.18);
+         waterCol = mix(waterCol, shallowCoastal, coastalBand * 0.34);
+         // Fresnel sky & horizon reflection
+         vec3 skyZenithRefl = vec3(0.36, 0.64, 0.88);
+         vec3 skyHorizonRefl = vec3(0.94, 0.86, 0.74);
+         vec3 skyRefl = mix(skyZenithRefl, skyHorizonRefl, clamp(fresW * 0.78 + smoothstep(250.0, 1800.0, distW) * 0.35, 0.0, 1.0));
+         // Crisp dual-lobe sun glitter track across the ripples
+         vec3 reflDir = reflect(-wV, ripN);
+         vec3 sunTrackDir = normalize(vec3(0.45, 0.38, 0.78));
+         float sunDot = max(dot(reflDir, sunTrackDir), 0.0);
+         float sunSparkle = pow(sunDot, 140.0) * 1.15 * rippleAtten;
+         float sunTight = pow(sunDot, 36.0) * 0.52;
+         float sunBroad = pow(sunDot, 8.0) * 0.14;
+         // Subtle domain-warped wind streaks (no regular polka-dot grid from above)
+         float streakA = sin((vWaterPos.x * 0.21 + vWaterPos.z * 0.05) + w2 * 2.4 + t * 1.4);
+         float streakB = cos((vWaterPos.x * 0.09 - vWaterPos.z * 0.34) + w1 * 1.8 - t * 1.1);
+         float foamCrest = smoothstep(0.72, 0.98, streakA * streakB) * 0.11 * rippleAtten;
+         vec3 finalWater = mix(waterCol, skyRefl, clamp(0.08 + fresW * 0.82, 0.0, 0.84));
          finalWater += vec3(0.92, 0.96, 0.98) * foamCrest;
-         finalWater += vec3(1.0, 0.93, 0.76) * (sunTight * 0.78 + sunBroad * 0.16);
-         vec3 nightBase = vec3(0.028, 0.051, 0.086) + swell * vec3(0.022, 0.031, 0.044);
-         vec3 nightReflection = vec3(0.094, 0.126, 0.188);
-         vec3 nightWater = mix(nightBase, nightReflection, fresW * 0.64) + foamCrest * 0.12;
+         finalWater += vec3(1.0, 0.94, 0.78) * (sunSparkle + sunTight + sunBroad);
+         // Distance atmospheric perspective haze matching Lagos horizon
+         float waterHaze = smoothstep(320.0, 2600.0, distW) * 0.52;
+         finalWater = mix(finalWater, vec3(0.76, 0.84, 0.90), waterHaze);
+         // Night Lagos lagoon with warm sodium bridge-lamp shimmer on the ripples
+         vec3 nightBase = vec3(0.018, 0.038, 0.068) + swell * vec3(0.016, 0.026, 0.042);
+         vec3 nightReflection = vec3(0.075, 0.115, 0.185);
+         float nightCityGlint = pow(max(0.0, w3 * w4), 4.0) * fresW * 0.28 * rippleAtten;
+         vec3 nightWater = mix(nightBase, nightReflection, fresW * 0.68) + vec3(1.0, 0.78, 0.42) * nightCityGlint + foamCrest * 0.08;
          gl_FragColor.rgb = mix(nightWater, finalWater, uWaterDaylight);
          #include <dithering_fragment>`
       );

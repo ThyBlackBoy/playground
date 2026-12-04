@@ -412,6 +412,29 @@ export function createFeaturesHub({
     terrain.height = rawTerrainHeight;
     bridges.rebuildForOrigin(terrain.origin);
     terrain.height = terrain.realMode ? bridgeAwareHeight : rawTerrainHeight;
+    terrain.isPavedAt = terrain.realMode ? (x, z) => {
+      if (bridges.sampleDeckHeight(x, z, 999) > -1e5) return true;
+      const segs = liveTiles?.roadSegments;
+      if (!segs || segs.length === 0) return false;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        const hw = (s.rw || 8) * 0.58;
+        const minX = (s.x1 < s.x2 ? s.x1 : s.x2) - hw;
+        const maxX = (s.x1 > s.x2 ? s.x1 : s.x2) + hw;
+        if (x < minX || x > maxX) continue;
+        const minZ = (s.z1 < s.z2 ? s.z1 : s.z2) - hw;
+        const maxZ = (s.z1 > s.z2 ? s.z1 : s.z2) + hw;
+        if (z < minZ || z > maxZ) continue;
+        const dx = s.x2 - s.x1, dz = s.z2 - s.z1;
+        const len2 = dx * dx + dz * dz;
+        if (len2 < 0.01) continue;
+        const t = Math.max(0, Math.min(1, ((x - s.x1) * dx + (z - s.z1) * dz) / len2));
+        const px = s.x1 + dx * t - x;
+        const pz = s.z1 + dz * t - z;
+        if (px * px + pz * pz <= hw * hw) return true;
+      }
+      return false;
+    } : null;
     extraLandmarks.rebuildForOrigin(terrain.origin);
     cityLife.rebuildForOrigin(terrain.origin);
     if (terrain.realMode && terrain.origin) {

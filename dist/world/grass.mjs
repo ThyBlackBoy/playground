@@ -162,6 +162,7 @@ export function createWindGrass({ scene, terrain, colliders = [] }) {
       const wx = s.cx + Math.cos(a) * r;
       const wz = s.cz + Math.sin(a) * r;
       if (insideCollider(wx, wz)) continue;
+      if (terrain.realMode && terrain.isPavedAt?.(wx, wz)) continue;
 
       const wy = terrain.height(wx, wz);
       if (wy < 0.25 || (!terrain.realMode && wy > 145)) continue;

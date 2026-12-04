@@ -83,11 +83,11 @@ export function appendBuildingRoofDetails({
     return true;
   }
 
-  // 2. Commercial / mid-rise / skyscraper rooftop details at LOD0 (penthouse, setback, or water tank)
-  if (isLod0 && h > 11.2 && w >= 6.5 && d >= 6.5) {
+  // 2. Commercial / mid-rise / skyscraper rooftop details at LOD0 (penthouse, GeePee tank, AC units, DStv dish, antennas)
+  if (isLod0 && h > 6.8 && w >= 6.0 && d >= 6.0) {
     const style = seedIdx % 3;
-    if (style === 0) {
-      // Stepped upper mechanical penthouse / elevator core
+    if (style === 0 && h > 11.2) {
+      // Stepped upper mechanical penthouse / elevator core + twin rooftop masts
       const pw = Math.min(w * 0.52, 12);
       const pd = Math.min(d * 0.52, 12);
       const ph = Math.min(4.2, Math.max(2.2, h * 0.11));
@@ -97,19 +97,34 @@ export function appendBuildingRoofDetails({
       const cap = new THREE.BoxGeometry(pw + 0.3, 0.35, pd + 0.3);
       cap.translate(cx, gy + h + ph, cz);
       roofGeos.push(paintNonIndexed(cap, roofHex));
-    } else if (style === 1) {
-      // Iconic Nigerian overhead water tank (GeePee-style black/blue cylinder) + AC chiller box
-      const tank = new THREE.CylinderGeometry(0.85, 0.85, 1.9, 8);
-      tank.translate(cx + w * 0.22, gy + h + 0.95, cz - d * 0.18);
+      const mast = new THREE.CylinderGeometry(0.06, 0.09, 4.4, 5);
+      mast.translate(cx + pw * 0.32, gy + h + ph + 2.2, cz - pd * 0.28);
+      roofGeos.push(paintNonIndexed(mast, 0x9aa3ad));
+    } else if (style === 1 || h <= 11.2) {
+      // Iconic Nigerian overhead GeePee water tank on steel stand + twin AC condensers + DStv dish
+      const stand = new THREE.BoxGeometry(1.4, 0.85, 1.4);
+      stand.translate(cx + w * 0.22, gy + h + 0.42, cz - d * 0.18);
+      roofGeos.push(paintNonIndexed(stand, 0x3b4048));
+      const tank = new THREE.CylinderGeometry(0.85, 0.85, 1.85, 8);
+      tank.translate(cx + w * 0.22, gy + h + 1.72, cz - d * 0.18);
       roofGeos.push(paintNonIndexed(tank, seedIdx % 2 === 0 ? 0x1d4e89 : 0x22272c));
-      const ac = new THREE.BoxGeometry(2.1, 1.0, 1.5);
-      ac.translate(cx - w * 0.2, gy + h + 0.5, cz + d * 0.18);
+      const ac = new THREE.BoxGeometry(1.9, 0.95, 1.25);
+      ac.translate(cx - w * 0.2, gy + h + 0.48, cz + d * 0.18);
       roofGeos.push(paintNonIndexed(ac, 0xd4dbe0));
+      // Tilted DStv satellite dish on rooftop corner
+      const dish = new THREE.CylinderGeometry(0.55, 0.08, 0.16, 8);
+      dish.rotateX(0.68);
+      dish.rotateY((seedIdx % 4) * 1.1);
+      dish.translate(cx - w * 0.28, gy + h + 0.72, cz - d * 0.24);
+      roofGeos.push(paintNonIndexed(dish, 0xe8edf2));
     } else {
-      // Raised concrete rooftop parapet lip
+      // Raised concrete rooftop parapet lip + rooftop AC bank
       const lip = new THREE.BoxGeometry(w + 0.2, 0.85, d + 0.2);
       lip.translate(cx, gy + h + 0.25, cz);
       roofGeos.push(paintNonIndexed(lip, 0xd6cfc2));
+      const acBank = new THREE.BoxGeometry(2.4, 0.9, 1.4);
+      acBank.translate(cx + w * 0.18, gy + h + 0.45, cz);
+      roofGeos.push(paintNonIndexed(acBank, 0xcbd3da));
     }
   }
 

@@ -713,6 +713,15 @@ async function tryAiModel(id, gx, gy, gz, w, h, d) {
     const m = await import('../glb-assets.mjs');
     const model = await m.loadKitModel(AI_MODEL_DIR + '/' + id + '.glb', { targetHeight: h, castShadow: true });
     if (model) {
+      model.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const mat of mats) {
+          if (typeof mat.roughness === 'number') mat.roughness = Math.max(mat.roughness, 0.68);
+          if (typeof mat.metalness === 'number') mat.metalness = Math.min(mat.metalness, 0.22);
+          if (typeof mat.envMapIntensity === 'number') mat.envMapIntensity = 0.72;
+        }
+      });
       model.position.set(gx, gy, gz);
       aiCache.set(id, model);
       return model;

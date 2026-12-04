@@ -132,17 +132,33 @@ function getLagosBridgeRoadTexture(fourLanes = false) {
   // Rich dark Lagos highway asphalt
   ctx.fillStyle = '#252a30';
   ctx.fillRect(0, 0, 512, 512);
-  // Subtle asphalt aggregate texture
+  // Subtle asphalt aggregate texture + worn twin tire tracks per lane + expansion-joint seams
   for (let i = 0; i < 1800; i++) {
     ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
     ctx.fillRect((i * 73) % 512, (i * 137) % 512, 2, 2);
   }
+  const laneCenters = fourLanes ? [40, 96, 152, 208, 302, 358, 414, 470] : [48, 122, 198, 314, 390, 464];
+  ctx.fillStyle = 'rgba(10, 12, 15, 0.22)';
+  for (const cx of laneCenters) {
+    ctx.fillRect(cx - 12, 0, 7, 512);
+    ctx.fillRect(cx + 5, 0, 7, 512);
+  }
+  // Transverse bridge expansion-joint tar seam
+  ctx.fillStyle = 'rgba(8, 10, 12, 0.42)';
+  ctx.fillRect(0, 0, 512, 3);
+  ctx.fillRect(0, 256, 512, 2);
   // Yellow edge kerbs (outer edges + center median kerbs)
   ctx.fillStyle = '#f2b705';
   ctx.fillRect(10, 0, 6, 512);
   ctx.fillRect(496, 0, 6, 512);
   ctx.fillRect(236, 0, 6, 512);
   ctx.fillRect(270, 0, 6, 512);
+  // Reflective amber cat's-eye road studs along inner median kerbs
+  ctx.fillStyle = '#ffe580';
+  for (let y = 24; y < 512; y += 64) {
+    ctx.fillRect(237, y, 4, 6);
+    ctx.fillRect(271, y, 4, 6);
+  }
   // Crisp white dashed lane dividers (3 lanes each carriageway)
   ctx.fillStyle = '#f8fafc';
   for (const lx of (fourLanes ? [68, 124, 180, 330, 386, 442] : [84, 160, 352, 428])) {
@@ -181,9 +197,15 @@ function getBlackWhiteBarrierTexture() {
   c.height = 64;
   const ctx = c.getContext('2d');
   for (let x = 0; x < 256; x += 32) {
-    ctx.fillStyle = ((x / 32) % 2 === 0) ? '#f4f6f8' : '#181c20';
+    ctx.fillStyle = ((x / 32) % 2 === 0) ? '#eceee9' : '#181c20';
     ctx.fillRect(x, 0, 32, 64);
   }
+  // Subtle road-splash weathering along bottom of jersey barrier
+  const grime = ctx.createLinearGradient(0, 38, 0, 64);
+  grime.addColorStop(0, 'rgba(28, 24, 20, 0.0)');
+  grime.addColorStop(1, 'rgba(28, 24, 20, 0.38)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, 38, 256, 26);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;

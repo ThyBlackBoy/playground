@@ -137,6 +137,51 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
   const cabinInst = new THREE.InstancedMesh(cabinGeo, cabinMat, MAX_TRAFFIC);
   cabinInst.frustumCulled = false;
 
+  // 1B. Soft dark contact shadow quad under every traffic vehicle (1 draw call)
+  const shadCanvas = document.createElement('canvas');
+  shadCanvas.width = 64; shadCanvas.height = 64;
+  const sctx = shadCanvas.getContext('2d');
+  const sg = sctx.createRadialGradient(32, 32, 6, 32, 32, 30);
+  sg.addColorStop(0, 'rgba(8, 10, 14, 0.58)');
+  sg.addColorStop(0.65, 'rgba(8, 10, 14, 0.24)');
+  sg.addColorStop(1, 'rgba(8, 10, 14, 0.0)');
+  sctx.fillStyle = sg; sctx.fillRect(0, 0, 64, 64);
+  const shadTex = new THREE.CanvasTexture(shadCanvas);
+  const shadowGeo = new THREE.PlaneGeometry(2.5, 5.2).rotateX(-Math.PI * 0.5);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: shadTex, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+  });
+  const shadowInst = new THREE.InstancedMesh(shadowGeo, shadowMat, MAX_TRAFFIC);
+  shadowInst.frustumCulled = false;
+  shadowInst.renderOrder = 2;
+
+  // 1C. Nighttime projected headlight beam + red taillight glow pool (1 draw call, visible at dusk/night)
+  const beamCanvas = document.createElement('canvas');
+  beamCanvas.width = 64; beamCanvas.height = 128;
+  const bctx = beamCanvas.getContext('2d');
+  const headG = bctx.createRadialGradient(32, 26, 2, 32, 32, 30);
+  headG.addColorStop(0, 'rgba(255, 240, 190, 0.52)');
+  headG.addColorStop(0.5, 'rgba(255, 224, 150, 0.18)');
+  headG.addColorStop(1, 'rgba(255, 224, 150, 0.0)');
+  bctx.fillStyle = headG; bctx.fillRect(0, 0, 64, 68);
+  const tailG = bctx.createRadialGradient(32, 106, 2, 32, 106, 22);
+  tailG.addColorStop(0, 'rgba(255, 48, 48, 0.55)');
+  tailG.addColorStop(1, 'rgba(255, 48, 48, 0.0)');
+  bctx.fillStyle = tailG; bctx.fillRect(0, 80, 64, 48);
+  const beamTex = new THREE.CanvasTexture(beamCanvas);
+  const beamGeo = new THREE.PlaneGeometry(3.4, 11.5).rotateX(-Math.PI * 0.5);
+  beamGeo.translate(0, 0, 2.1);
+  const beamMat = new THREE.MeshBasicMaterial({
+    map: beamTex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5
+  });
+  const beamInst = new THREE.InstancedMesh(beamGeo, beamMat, MAX_TRAFFIC);
+  beamInst.frustumCulled = false;
+  beamInst.visible = false;
+  beamInst.renderOrder = 3;
+
   // 2. GPU-Instanced Road-Shoulder Streetlamps & Traffic Signs (pole + lamp/sign head = 2 draw calls)
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.10, 5.4, 6);
   const poleMat = new THREE.MeshLambertMaterial({ color: 0x626c76 });
@@ -148,7 +193,7 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
   const headInst = new THREE.InstancedMesh(headGeo, headMat, MAX_FURNITURE);
   headInst.frustumCulled = false;
 
-  group.add(bodyInst, cabinInst, poleInst, headInst);
+  group.add(bodyInst, cabinInst, shadowInst, beamInst, poleInst, headInst);
   const stitchGroup = new THREE.Group();
   const stitchMat = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.78, metalness: 0.04 });
   const stitchGeos = [];
@@ -375,14 +420,17 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
       syncTimer = 0.8;
     }
 
-    // Brighten streetlamp glow at dusk/night
+    // Brighten streetlamp glow & traffic headlight/taillight pools at dusk/night
     const night = timeState && (timeState.hour >= 18.2 || timeState.hour <= 6.2) ? 1 : 0;
     headMat.emissive.setHex(night ? 0xffc65c : 0x443616);
+    beamInst.visible = Boolean(night);
     const wet = Math.min(1, Math.max(wetness || 0, ENVIRONMENT_UNIFORMS.uRoadWetness.value || 0));
     stitchMat.roughness = 0.82 - wet * 0.58;
     stitchMat.color.setRGB(0.227 - wet * 0.05, 0.239 - wet * 0.05, 0.251 - wet * 0.04);
     const lagos = real && isLagosOrigin(terrain.origin);
 
+    shadowInst.count = cars.length;
+    beamInst.count = night ? cars.length : 0;
     if (cars.length === 0) return;
 
     // Go-slow honk bursts: jammed slow cars honk more (Lagos traffic symphony)
@@ -416,9 +464,19 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
         bodyInst.setMatrixAt(i, _dummy.matrix);
         cabinInst.setMatrixAt(i, _dummy.matrix);
       }
+
+      // Ground contact shadow + night headlight/taillight glow pool
+      _dummy.position.set(wx, wy + 0.045, wz);
+      _dummy.rotation.set(0, heading, 0);
+      _dummy.scale.set(c.scaleX || 1, 1, c.scaleZ || 1);
+      _dummy.updateMatrix();
+      shadowInst.setMatrixAt(i, _dummy.matrix);
+      if (night) beamInst.setMatrixAt(i, _dummy.matrix);
     }
     bodyInst.instanceMatrix.needsUpdate = true;
     cabinInst.instanceMatrix.needsUpdate = true;
+    shadowInst.instanceMatrix.needsUpdate = true;
+    if (night) beamInst.instanceMatrix.needsUpdate = true;
   }
 
   return {
@@ -438,6 +496,8 @@ const jamMat = new THREE.MeshLambertMaterial({ color: 0xf2b705 });
       stitchMat.dispose();
       bodyGeo.dispose(); bodyMat.dispose();
       cabinGeo.dispose(); cabinMat.dispose();
+      shadowGeo.dispose(); shadowMat.dispose(); shadTex.dispose();
+      beamGeo.dispose(); beamMat.dispose(); beamTex.dispose();
       poleGeo.dispose(); poleMat.dispose();
       headGeo.dispose(); headMat.dispose();
       scene.remove(group);

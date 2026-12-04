@@ -29,6 +29,12 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   horizonBase.position.y = -6.0;
   horizonBase.receiveShadow = false;
   group.add(horizonBase);
+  // Coastal lagoon & Atlantic sea-level PBR water plane (active in coastal states like Lagos/Rivers/Bayelsa/Calabar)
+  const coastalWaterPlane = new THREE.Mesh(horizonGeo, materials.waterMat);
+  coastalWaterPlane.position.y = -0.18;
+  coastalWaterPlane.receiveShadow = false;
+  coastalWaterPlane.visible = false;
+  group.add(coastalWaterPlane);
   const regionalHorizon = createRegionalSatelliteHorizon(group);
 
   const colliders = [];
@@ -104,6 +110,9 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     pool.activeOrigin = nextOrigin;
     const biome = nigeriaBiomeAt(lat);
     horizonMat.color.setHex(biome.ground);
+    // Only show sea-level lagoon/ocean fallback over Lagos Lagoon, Five Cowries Creek & VI/Lekki coast (never flood inland Oshodi/Ikeja!)
+    coastalWaterPlane.visible = (lat >= 6.36 && lat <= 6.548 && lng >= 3.385 && lng <= 3.58);
+    coastalWaterPlane.position.set(0, -0.18, 0);
     regionalHorizon.updateForOrigin(nextOrigin);
     group.visible = true;
     const { tx, ty } = latLngToTile(lat, lng, MVT_ZOOM);
@@ -132,6 +141,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     if (_moved < 2 && streamTimer > 0.15) { streamTimer -= dt; return; }
     _lastSX = playerPos.x; _lastSZ = playerPos.z;
     horizonBase.position.set(playerPos.x, lastHorizonY, playerPos.z);
+    if (coastalWaterPlane.visible) coastalWaterPlane.position.set(playerPos.x, -0.18, playerPos.z);
     streamTimer -= dt;
     if (streamTimer > 0) return;
 
@@ -150,6 +160,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     const localGroundY = elevation.height(playerPos.x, playerPos.z);
     lastHorizonY = Math.min(-24.0, localGroundY - 32.0);
     horizonBase.position.set(playerPos.x, lastHorizonY, playerPos.z);
+    if (coastalWaterPlane.visible) coastalWaterPlane.position.set(playerPos.x, -0.18, playerPos.z);
     regionalHorizon.updateForPosition(activeOrigin, here.lat, here.lng, localGroundY);
 
     const hereTile = latLngToTile(here.lat, here.lng, MVT_ZOOM);
