@@ -858,7 +858,7 @@ if (input.consumeTeleport()) {
   windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
   features.update(dt, focusPos, _focusVel);
   weather.update(dt, focusPos, time.state, features.localRain);
-  sound.update(dt, aerial.state, time.state, features.localRain, Boolean(nightRun));
+  sound.update(dt, aerial.state, time.state, features.localRain, Boolean(nightRun), Boolean(terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z)));
   weatherPanel.update();
   worldMap.update(dt, focusPos, camRig.state.yaw);
 

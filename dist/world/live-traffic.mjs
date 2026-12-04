@@ -126,14 +126,14 @@ export function createLiveTrafficAndProps({ scene, terrain, onHorn, onSolidsChan
   group.visible = false;
   scene.add(group);
 
-  // 1. Complete GPU-Instanced Nigerian Traffic Vehicles (painted body + detailed trim/wheels/lights = 2 draw calls)
+  // 1. Complete GPU-Instanced Nigerian Traffic Vehicles (glossy painted body + reflective glass/trim = 2 draw calls)
   const bodyGeo = buildVehicleBodyGeo();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.22, envMapIntensity: 1.05 });
   const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, MAX_TRAFFIC);
   bodyInst.frustumCulled = false;
 
   const cabinGeo = buildVehicleTrimGeo();
-  const cabinMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+  const cabinMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.16, metalness: 0.35, envMapIntensity: 1.25 });
   const cabinInst = new THREE.InstancedMesh(cabinGeo, cabinMat, MAX_TRAFFIC);
   cabinInst.frustumCulled = false;
 

@@ -275,23 +275,26 @@ export function createToonRimMaterial(key, {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
+         float gwWetPool = 0.0;
          if (uRoadWetness > 0.003) {
            vec2 road = vGWWorldPos.xz;
-           float distanceFade = 1.0 - smoothstep(70.0, 170.0, length(vViewPosition));
+           float distanceFade = 1.0 - smoothstep(70.0, 190.0, length(vViewPosition));
            float roadWet = uRoadWetness * smoothstep(0.68, 0.92, vGWWorldNrm.y);
            float depressions = gwVNoise(road * 0.33) * 0.76 + gwVNoise(road * 1.38) * 0.24;
-           float pool = smoothstep(0.52, 0.72, depressions) * distanceFade;
-           float pooledWater = pool * smoothstep(0.13, 0.63, roadWet);
-           float slick = clamp(roadWet * 0.72 + pooledWater * 0.25, 0.0, 1.0);
-           roughnessFactor = mix(roughnessFactor, mix(0.39, 0.13, pooledWater), slick);
-           diffuseColor.rgb *= 1.0 - 0.32 * roadWet - 0.12 * pooledWater;
+           float pool = smoothstep(0.50, 0.70, depressions) * distanceFade;
+           float pooledWater = pool * smoothstep(0.12, 0.60, roadWet);
+           gwWetPool = pooledWater;
+           float slick = clamp(roadWet * 0.78 + pooledWater * 0.32, 0.0, 1.0);
+           roughnessFactor = mix(roughnessFactor, mix(0.32, 0.06, pooledWater), slick);
+           diffuseColor.rgb *= 1.0 - 0.36 * roadWet - 0.16 * pooledWater;
          }`
       );
     }
     if (facadeGrid) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
-        `#ifdef USE_MAP
+        `float gwWindowMask = 0.0;
+         #ifdef USE_MAP
           float gwVarIdx = clamp(floor((vMapUv.y + 1.0) / 16.0), 0.0, uFacadeMaxIdx);
           float gwLocalVy = vMapUv.y - gwVarIdx * 16.0;
           vec2 gwContUv = vec2(vMapUv.x, gwLocalVy);
@@ -300,6 +303,15 @@ export function createToonRimMaterial(key, {
           vec2 gwPad = vec2(0.003, 0.003);
           vec2 gwAtlasUv = gwCellOrig + mix(gwPad, (vec2(1.0) / uFacadeGrid) - gwPad, gwTileUv);
           vec4 sampledDiffuseColor = textureGrad( map, gwAtlasUv, dFdx(gwContUv) / uFacadeGrid, dFdy(gwContUv) / uFacadeGrid );
+          // Detect glass window panes (cool slate-blue low-luma pixels in facade atlas) for specular sky glint + interior depth
+          float gwLum = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          gwWindowMask = smoothstep(0.02, 0.08, sampledDiffuseColor.b - sampledDiffuseColor.r) * (1.0 - smoothstep(0.42, 0.62, gwLum));
+          if (gwWindowMask > 0.05) {
+            // Subtle parallax interior room shading (depth illusion as camera orbits/walks past)
+            vec2 parShift = normalize(vViewPosition).xy * 0.16;
+            float roomShade = 0.72 + 0.28 * fract(sin(dot(floor(gwContUv * 3.0 + parShift), vec2(12.9898, 78.233))) * 43758.5453);
+            sampledDiffuseColor.rgb *= mix(1.0, roomShade, gwWindowMask * 0.55);
+          }
           diffuseColor *= sampledDiffuseColor;
          #endif`
       );
@@ -317,7 +329,23 @@ export function createToonRimMaterial(key, {
        float specBase = clamp(dot(gwN, vec3(0.42, 0.82, 0.38)), 0.0, 1.0) * ndv;
        float specLobe = specBase * specBase * specBase * specBase;
        gl_FragColor.rgb = mix(gl_FragColor.rgb, skyEnv, clamp(fresnel * ${envRefStr}, 0.0, 0.62));
-       gl_FragColor.rgb += vec3(1.0, 0.96, 0.86) * (specLobe * ${specStrStr});
+       gl_FragColor.rgb += vec3(1.0, 0.96, 0.86) * (specLobe * ${specStrStr});${facadeGrid ? `
+       if (gwWindowMask > 0.05) {
+         // Crisp architectural glass reflection on window panes (plaster walls stay matte!)
+         vec3 glassSky = mix(vec3(0.45, 0.68, 0.88), vec3(0.98, 0.90, 0.76), fresnel);
+         float glassSun = pow(max(dot(reflect(-gwV, gwN), normalize(vec3(0.42, 0.68, 0.58))), 0.0), 28.0);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, glassSky, gwWindowMask * clamp(0.18 + fresnel * 0.62, 0.0, 0.72));
+         gl_FragColor.rgb += vec3(1.0, 0.95, 0.82) * (glassSun * gwWindowMask * 0.55);
+       }` : ''}${wetRoad ? `
+       if (gwWetPool > 0.04) {
+         // Wet-road mirror reflections + animated concentric raindrop puddle ripples
+         vec2 pCell = fract(vGWWorldPos.xz * 0.55) - 0.5;
+         float pDist = length(pCell);
+         float pWave = sin(pDist * 38.0 - uEnvTime * 8.5) * exp(-pDist * 5.2) * uRain;
+         vec3 wetReflCol = mix(skyEnv * 0.85, vec3(0.95, 0.72, 0.36) * 0.48 + vec3(0.10, 0.14, 0.24), uNight);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, wetReflCol, clamp(gwWetPool * (0.28 + fresnel * 0.58), 0.0, 0.76));
+         gl_FragColor.rgb += vec3(0.75, 0.84, 0.92) * (max(0.0, pWave) * gwWetPool * 0.24);
+       }` : ''}
        gl_FragColor.rgb *= (1.0 - fresnel * omNdv * 0.14);
        float viewZDepth = clamp(length(vViewPosition) / 400.0, 0.0, 1.0);
        float depthRimFade = 1.0 - smoothstep(0.02, 0.25, viewZDepth);

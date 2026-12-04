@@ -19,7 +19,11 @@ export function createSoundEngine() {
   let unlocked = false;
   let muted = false;
   let wasBoosting = false;
-let crowdGain = null;
+  let crowdGain = null;
+  let waterGain = null;
+  let waterFilter = null;
+  let cricketGain = null;
+  let ambClock = 0;
   let lastHorn = -Infinity;
 
   function ensureContext() {
@@ -92,6 +96,29 @@ let crowdGain = null;
       crowdGain.gain.value = 0;
       crowdSrc.connect(crowdFilter).connect(crowdGain).connect(masterGain);
       crowdSrc.start();
+
+      // 5. Coastal lagoon wave surf & bridge breeze channel
+      const waterSrc = ctx.createBufferSource();
+      waterSrc.buffer = buf;
+      waterSrc.loop = true;
+      waterSrc.playbackRate.value = 0.42;
+      waterFilter = ctx.createBiquadFilter();
+      waterFilter.type = 'lowpass';
+      waterFilter.frequency.value = 280;
+      waterGain = ctx.createGain();
+      waterGain.gain.value = 0;
+      waterSrc.connect(waterFilter).connect(waterGain).connect(masterGain);
+      waterSrc.start();
+
+      // 6. Night tropical cricket ambience (gentle modulated 4.1 kHz chirp bed)
+      const cricketOsc = ctx.createOscillator();
+      cricketOsc.type = 'sine';
+      cricketOsc.frequency.value = 4120;
+      cricketGain = ctx.createGain();
+      cricketGain.gain.value = 0;
+      cricketOsc.connect(cricketGain).connect(masterGain);
+      cricketOsc.start();
+
       rainSrc.start();
 
       unlocked = true;
@@ -171,8 +198,9 @@ function onFirstGesture() {
     window.addEventListener('keydown', onFirstGesture, { passive: true });
   }
 
-  function update(dt, aerialState, timeState, localRain = 0, bridgeRun = false) {
+  function update(dt, aerialState, timeState, localRain = 0, bridgeRun = false, onBridge = false) {
     if (!unlocked || !ctx || ctx.state !== 'running') return;
+    ambClock += dt;
     const now = ctx.currentTime;
     if (muted) {
       masterGain.gain.setTargetAtTime(0, now, 0.08);
@@ -206,9 +234,26 @@ function onFirstGesture() {
 
     // Rain patter
     rainGain.gain.setTargetAtTime(rainW * 0.16, now, 0.15);
-    // Lagos street crowd murmur near ground in city areas
+    // Lagos street crowd murmur near ground in city areas (softer out over lagoon bridges)
     const nearGround = isAir ? Math.max(0, 1 - (aerialState.agl || 0) / 60) : 1;
-    if (crowdGain) crowdGain.gain.setTargetAtTime(nearGround * 0.05, now, 0.2);
+    if (crowdGain) crowdGain.gain.setTargetAtTime(nearGround * (onBridge ? 0.018 : 0.05), now, 0.2);
+
+    // Coastal lagoon surf swell on bridges / low coastal flight
+    if (waterGain && waterFilter) {
+      const waveLfo = 0.6 + 0.4 * Math.sin(ambClock * 0.65);
+      const wantWater = (onBridge || bridgeRun) ? nearGround * 0.095 * waveLfo : 0;
+      waterGain.gain.setTargetAtTime(wantWater, now, 0.25);
+      waterFilter.frequency.setTargetAtTime(210 + waveLfo * 180, now, 0.25);
+    }
+
+    // Tropical night crickets after dusk when dry and near ground
+    if (cricketGain) {
+      const hr = timeState?.hour ?? 14;
+      const isNight = (hr >= 18.8 || hr <= 5.5) ? 1 : 0;
+      const chirp = Math.sin(ambClock * 18.0) > 0.2 && Math.sin(ambClock * 2.1) > -0.1 ? 1 : 0;
+      const wantCricket = isNight && rainW < 0.25 && !onBridge ? nearGround * 0.008 * chirp : 0;
+      cricketGain.gain.setTargetAtTime(wantCricket, now, 0.04);
+    }
   }
 
   return {

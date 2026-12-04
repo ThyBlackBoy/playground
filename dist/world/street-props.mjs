@@ -89,7 +89,7 @@ export function createStreetProps({ scene, terrain }) {
   }
 
   function update(dt, focusPos, focusVel, windStrength = 1, active = true) {
-    if (!active) {
+    if (!active || (terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z))) {
       group.visible = false;
       return;
     }

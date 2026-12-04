@@ -132,7 +132,7 @@ export function createCulturePack({ scene, terrain }) {
   }
 
   function update(dt, focusPos) {
-    if (canonicalHidden || !focusPos) {
+    if (canonicalHidden || !focusPos || (terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z))) {
       group.visible = false;
       return;
     }

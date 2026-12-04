@@ -252,11 +252,17 @@ export function createVehicle({
     }
 
     const targetGroundY = wheels.length ? sumY / wheels.length : sampleWorldGroundY(terrain, root.position.x, root.position.z);
-    // Spring-damper vertical bounce
+    // Spring-damper vertical bounce + bridge expansion-joint road feel every ~18 m at speed
     const stiffnessK = 48.0;
     const dampingK = 9.5;
     const disp = targetGroundY - root.position.y;
     state.suspVel += (disp * stiffnessK - state.suspVel * dampingK) * safeDt;
+    if (state.occupied && Math.abs(fwdVel) > 5.5 && terrain.realMode && terrain.isBridgeAt?.(root.position.x, root.position.z)) {
+      const jointDist = Math.abs(root.position.x * 0.35 + root.position.z * 0.94);
+      const prevJoint = Math.floor((jointDist - Math.abs(fwdVel) * safeDt) / 18);
+      const curJoint = Math.floor(jointDist / 18);
+      if (curJoint !== prevJoint) state.suspVel += 0.32 * Math.min(1.4, Math.abs(fwdVel) / 18);
+    }
     root.position.y += state.suspVel * safeDt;
     if (root.position.y < targetGroundY - 0.18) {
       root.position.y = targetGroundY - 0.18;

@@ -137,12 +137,8 @@ export function createLiveTileMaterials() {
          float sunSparkle = pow(sunDot, 140.0) * 1.15 * rippleAtten;
          float sunTight = pow(sunDot, 36.0) * 0.52;
          float sunBroad = pow(sunDot, 8.0) * 0.14;
-         // Subtle domain-warped wind streaks (no regular polka-dot grid from above)
-         float streakA = sin((vWaterPos.x * 0.21 + vWaterPos.z * 0.05) + w2 * 2.4 + t * 1.4);
-         float streakB = cos((vWaterPos.x * 0.09 - vWaterPos.z * 0.34) + w1 * 1.8 - t * 1.1);
-         float foamCrest = smoothstep(0.72, 0.98, streakA * streakB) * 0.11 * rippleAtten;
-         vec3 finalWater = mix(waterCol, skyRefl, clamp(0.08 + fresW * 0.82, 0.0, 0.84));
-         finalWater += vec3(0.92, 0.96, 0.98) * foamCrest;
+         // Silky wind-rippled lagoon surface (pure Fresnel reflection + sun glitter, zero repeating dot artifacts)
+         vec3 finalWater = mix(waterCol, skyRefl, clamp(0.10 + fresW * 0.84, 0.0, 0.86));
          finalWater += vec3(1.0, 0.94, 0.78) * (sunSparkle + sunTight + sunBroad);
          // Distance atmospheric perspective haze matching Lagos horizon
          float waterHaze = smoothstep(320.0, 2600.0, distW) * 0.52;
@@ -151,7 +147,7 @@ export function createLiveTileMaterials() {
          vec3 nightBase = vec3(0.018, 0.038, 0.068) + swell * vec3(0.016, 0.026, 0.042);
          vec3 nightReflection = vec3(0.075, 0.115, 0.185);
          float nightCityGlint = pow(max(0.0, w3 * w4), 4.0) * fresW * 0.28 * rippleAtten;
-         vec3 nightWater = mix(nightBase, nightReflection, fresW * 0.68) + vec3(1.0, 0.78, 0.42) * nightCityGlint + foamCrest * 0.08;
+         vec3 nightWater = mix(nightBase, nightReflection, fresW * 0.68) + vec3(1.0, 0.78, 0.42) * nightCityGlint;
          gl_FragColor.rgb = mix(nightWater, finalWater, uWaterDaylight);
          #include <dithering_fragment>`
       );
