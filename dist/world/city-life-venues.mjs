@@ -7,7 +7,7 @@ import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { getCachedToonMaterial, PALETTE } from '../core/renderer.mjs';
+import { getCachedToonMaterial, PALETTE, ENVIRONMENT_UNIFORMS } from '../core/renderer.mjs';
 import { IJAGUN_DROP, latLngToLocal } from './geo.mjs';
 import { NIGERIA_FUEL_STATIONS, buildFuelStationMesh } from './naija-fuel-stations.mjs';
 import { NIGERIA_CIVIC_VENUES, buildCompoundMesh, buildHospitalMesh, buildSchoolMesh } from './naija-civic-kit.mjs';
@@ -30,7 +30,59 @@ function paintKitGeo(geo, mat) {
 }
 let _kitMat = null;
 function getKitMat() {
-  if (!_kitMat) _kitMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (!_kitMat) {
+    // World-space procedural PBR material for all authored Lagos landmarks:
+    // adds weathered concrete micro-grain, glass curtain-wall mullions + sky reflection,
+    // ground-contact AO, and warm glowing night windows with 0 extra draw calls & 0 new cached materials.
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.72,
+      metalness: 0.14
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uKitNight = ENVIRONMENT_UNIFORMS.uNight;
+      shader.uniforms.uKitTime = ENVIRONMENT_UNIFORMS.uEnvTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vKitPos;\nvarying vec3 vKitNrm;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvKitPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvKitNrm = normalize(mat3(modelMatrix) * objectNormal);');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uKitNight;\nuniform float uKitTime;\nvarying vec3 vKitPos;\nvarying vec3 vKitNrm;\nfloat kitHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+        .replace('#include <dithering_fragment>', `
+          // 1. Weathered architectural concrete / ribbed steel micro-grain
+          float grain = kitHash(floor(vKitPos.xz * 1.4 + vKitPos.y * 0.9)) * 0.08 - 0.04;
+          float panelLine = step(0.94, fract(vKitPos.y * 0.34)) * 0.07;
+          gl_FragColor.rgb *= (1.0 + grain - panelLine);
+          // 2. Ground-contact ambient occlusion so landmarks sit firmly planted
+          if (abs(vKitNrm.y) < 0.5) {
+            gl_FragColor.rgb *= mix(0.76, 1.0, smoothstep(0.0, 2.8, vKitPos.y));
+          }
+          // 3. Architectural glass curtain-wall reflection + mullions on blue/glass-tinted faces
+          vec3 kN = normalize(vNormal);
+          vec3 kV = normalize(vViewPosition);
+          float kFres = pow(1.0 - clamp(dot(kN, kV), 0.0, 1.0), 3.0);
+          float isGlass = smoothstep(0.05, 0.14, gl_FragColor.b - gl_FragColor.r) * step(0.12, gl_FragColor.b) * step(abs(vKitNrm.y), 0.4);
+          if (isGlass > 0.05) {
+            vec2 mUv = fract(vec2((vKitPos.x + vKitPos.z) * 0.42, vKitPos.y * 0.32));
+            float mullion = step(0.90, mUv.x) + step(0.88, mUv.y);
+            vec3 skyRefl = mix(vec3(0.45, 0.70, 0.92), vec3(0.98, 0.76, 0.48), clamp(uKitNight * 1.6, 0.0, 1.0));
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, skyRefl, isGlass * clamp(0.16 + kFres * 0.55, 0.0, 0.65));
+            gl_FragColor.rgb *= (1.0 - clamp(mullion, 0.0, 1.0) * isGlass * 0.35);
+          }
+          // 4. Warm night interior window illumination on tall Lagos towers & landmarks
+          if (uKitNight > 0.01 && abs(vKitNrm.y) < 0.35 && vKitPos.y > 4.0) {
+            vec2 wc = vec2(floor((vKitPos.x + vKitPos.z) * 0.42), floor(vKitPos.y * 0.32));
+            vec2 wu = fract(vec2((vKitPos.x + vKitPos.z) * 0.42, vKitPos.y * 0.32));
+            float inW = step(0.18, wu.x) * step(wu.x, 0.82) * step(0.22, wu.y) * step(wu.y, 0.78);
+            float r = kitHash(wc);
+            float on = smoothstep(0.08 + r * 0.55, 0.22 + r * 0.55, uKitNight) * step(0.38, r);
+            vec3 wCol = r > 0.82 ? vec3(0.78, 0.93, 1.0) : vec3(1.0, 0.82, 0.44);
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, wCol, inW * on * (0.55 + 0.35 * isGlass));
+          }
+          #include <dithering_fragment>
+        `);
+    };
+    _kitMat = mat;
+  }
   return _kitMat;
 }
 

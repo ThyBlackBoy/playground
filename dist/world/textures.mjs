@@ -197,6 +197,49 @@ export function getRoadTexture() {
   return tex;
 }
 
+let _lagosLiveRoadTex = null;
+/** Real Nigeria live road texture: dark asphalt, black-and-yellow striped Lagos curbs & zebra crosswalk bars. */
+export function getLagosLiveRoadTexture() {
+  if (_lagosLiveRoadTex) return _lagosLiveRoadTex;
+  const W = 256, H = 256;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#5c6066';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(24, 27, 32, 0.20)';
+  ctx.fillRect(66, 0, 26, H);
+  ctx.fillRect(W - 92, 0, 26, H);
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(18,20,24,0.14)';
+    ctx.fillRect((i * 53) % W, (i * 97) % H, 2, 2);
+  }
+  ctx.fillStyle = '#cfd3d8';
+  ctx.fillRect(0, 0, 11, H);
+  ctx.fillRect(W - 11, 0, 11, H);
+  for (let y = 0; y < H; y += 32) {
+    ctx.fillStyle = (y / 32) % 2 === 0 ? '#f2b705' : '#181c22';
+    ctx.fillRect(11, y, 7, 32);
+    ctx.fillRect(W - 18, y, 7, 32);
+  }
+  ctx.fillStyle = '#f7f9fb';
+  ctx.fillRect(20, 0, 5, H);
+  ctx.fillRect(W - 25, 0, 5, H);
+  ctx.fillStyle = '#f5c542';
+  ctx.fillRect(W * 0.5 - 3, 12, 6, 86);
+  ctx.fillRect(W * 0.5 - 3, 140, 6, 86);
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.80)';
+  for (let x = 34; x < W - 34; x += 24) ctx.fillRect(x, 2, 12, 18);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  _lagosLiveRoadTex = tex;
+  return tex;
+}
+
 export function applyBuildingBoxUVs(boxGeo, w, h, d, variantIndex = 0) {
   const uv = boxGeo.attributes.uv;
   if (!uv) return boxGeo;

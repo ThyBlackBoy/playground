@@ -13,7 +13,7 @@ import { buildRoadNetwork, nextRoadEdge, sampleTrafficLane } from './road-networ
 import { setTrafficRoute, stepTrafficCar, trafficLaneOverlapsBuilding } from './traffic-driving.mjs';
 import { detectNigerianLocation } from './state-identity.mjs';
 
-const MAX_TRAFFIC = 64;
+const MAX_TRAFFIC = 88;
 const GLB_TRAFFIC_COUNT = 24;
 const MAX_FURNITURE = 120;
 function isLagosOrigin(origin) {

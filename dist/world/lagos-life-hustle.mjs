@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { latLngToLocal } from './geo.mjs';
+import { createLagosAgberoChase } from './lagos-agbero.mjs';
 
 const TIERS = [
   { minNaira: 0, label: 'Agege Self-Contain' },
@@ -78,12 +79,13 @@ export function getLivingTier(naira = 0) {
   return t.label;
 }
 
-export function createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCore, onToast }) {
+export function createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCore, getActiveVehicle, onToast }) {
   let canonicalHidden = false;
   let eventTimer = 95;
   let twistIdx = 0;
   let blackoutTimer = 0;
   let cardEl = null;
+  const agberoChase = createLagosAgberoChase({ scene, terrain, gameplayPack, getActiveVehicle, onToast });
 
   // Active 3D Hustle Gig Beacon Pillar (1 mesh, hidden unless a gig is active)
   const beaconGeo = new THREE.CylinderGeometry(1.1, 2.2, 68, 12, 1, true);
@@ -206,6 +208,7 @@ export function createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCo
       blackoutTimer = Math.max(0, blackoutTimer - dt);
       if (rendererCore?.renderer) rendererCore.renderer.toneMappingExposure = blackoutTimer > 0 ? 0.52 : 1.0;
     }
+    agberoChase.update(dt, focusPos);
     eventTimer -= dt;
     if (eventTimer <= 0) {
       eventTimer = 115;
@@ -217,10 +220,15 @@ export function createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCo
   return {
     startHustleGig,
     exportLagosLifeCard,
-    setCanonicalHidden(h) { canonicalHidden = Boolean(h); if (canonicalHidden) { dismissCard(); gigBeacon.visible = false; } },
+    setCanonicalHidden(h) {
+      canonicalHidden = Boolean(h);
+      agberoChase.setCanonicalHidden(canonicalHidden);
+      if (canonicalHidden) { dismissCard(); gigBeacon.visible = false; }
+    },
     update,
     dispose() {
       dismissCard();
+      agberoChase.dispose();
       beaconGeo.dispose(); beaconMat.dispose();
       if (scene) scene.remove(gigBeacon);
       if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);

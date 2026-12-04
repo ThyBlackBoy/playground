@@ -108,7 +108,7 @@ export function createFeaturesHub({
   });
   const gameplayPack = createNaijaGameplayPack({ scene, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const lagoonBoats = createLagoonBoatsAndFlags({ scene, terrain, onClaim: (ev) => gameplayPack.award(ev) });
-  const lagosHustle = createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCore, onToast: (msg, d) => hud.showToast(msg, d) });
+  const lagosHustle = createLagosLifeHustle({ scene, terrain, gameplayPack, rendererCore, getActiveVehicle, onToast: (msg, d) => hud.showToast(msg, d) });
   const socialRace = createNaijaSocialRace({ scene, terrain, gameplayPack, onToast: (msg, d) => hud.showToast(msg, d) });
   const clipRecorder = createClipRecorder({ canvas: rendererCore?.renderer?.domElement, onToast: (msg, d) => hud.showToast(msg, d) });
   const aerialPack = createCharlieAerialPack({

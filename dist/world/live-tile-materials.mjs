@@ -7,7 +7,7 @@ import {
   getBuildingArmTexture,
   getGlassTowerTexture,
   getRoofArmTexture,
-  getRoadTexture,
+  getLagosLiveRoadTexture,
   getRoadArmTexture
 } from './textures.mjs';
 
@@ -80,7 +80,7 @@ export function createLiveTileMaterials() {
     color: 0xffffff,
     vertexColors: true,
     rimAlpha: 0.025,
-    map: getRoadTexture(),
+    map: getLagosLiveRoadTexture(),
     aoMap: roadArm,
     roughnessMap: roadArm,
     metalnessMap: roadArm
