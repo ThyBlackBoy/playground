@@ -415,11 +415,30 @@ export function createBridges({ scene, terrain }) {
       }
     }
 
-    for (const transforms of Object.values(pierParts)) {
+    for (const [kind, transforms] of Object.entries(pierParts)) {
       if (!transforms.length) continue;
       const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), concreteMat, transforms.length);
       transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
       bGroup.add(mesh);
+      // Translucent white water-line foam collars around lagoon bridge piers (1 draw call)
+      if (kind === 'columns' && addPiers) {
+        const foamMat = new THREE.MeshBasicMaterial({ color: 0xe6f6fc, transparent: true, opacity: 0.36, depthWrite: false });
+        const foamInst = new THREE.InstancedMesh(new THREE.RingGeometry(2.1, 3.6, 14).rotateX(-Math.PI * 0.5), foamMat, transforms.length);
+        const fPos = new THREE.Vector3();
+        const fQuat = new THREE.Quaternion();
+        const fScale = new THREE.Vector3();
+        const fDummy = new THREE.Object3D();
+        for (let i = 0; i < transforms.length; i++) {
+          transforms[i].decompose(fPos, fQuat, fScale);
+          fDummy.position.set(fPos.x, 0.14, fPos.z);
+          fDummy.rotation.set(0, 0, 0);
+          fDummy.scale.set(1, 1, 1);
+          fDummy.updateMatrix();
+          foamInst.setMatrixAt(i, fDummy.matrix);
+        }
+        foamInst.instanceMatrix.needsUpdate = true;
+        bGroup.add(foamInst);
+      }
     }
 
     // Batch the fixtures and their night-only light pools across the bridge.

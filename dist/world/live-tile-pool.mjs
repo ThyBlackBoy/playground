@@ -97,6 +97,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
   }
 
   function mountBuiltTile(key, tx, ty, built, layers, keepLayers) {
+    built.tileGroup.position.y = -2.2;
     group.add(built.tileGroup);
     loadedTiles.set(key, {
       tx, ty,
@@ -105,6 +106,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
       lastUsed: performance.now(),
       layers: keepLayers ? layers : null,
       group: built.tileGroup,
+      riseAlpha: 0,
       ground: built.ground,
       colliders: built.tileColliders,
       roadSegments: built.roadSegments,
@@ -173,6 +175,14 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
   }
 
   function flushOneQueuedTile(dt = 0.016) {
+    // Smoothly ease newly mounted building tiles up from -2.2m -> 0m (kills jarring pop-in!)
+    const riseStep = 1 - Math.exp(-9.0 * Math.min(0.05, Math.max(0.001, dt)));
+    for (const t of loadedTiles.values()) {
+      if (t.group && t.group.position.y < -0.005) {
+        t.group.position.y += (0 - t.group.position.y) * riseStep;
+        if (t.group.position.y > -0.01) t.group.position.y = 0;
+      }
+    }
     if (mountCooldown > 0) {
       mountCooldown -= dt;
       return;

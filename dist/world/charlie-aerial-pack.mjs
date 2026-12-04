@@ -95,7 +95,8 @@ export function createCharlieAerialPack({ scene, camera, aerial, loco, terrain, 
   }));
   let thermalSeedX = 1e9, thermalSeedZ = 1e9;
 
-  // #6 Low-Altitude Water Skim Spray
+  // #6 Low-Altitude Water Skim Spray & Proximity Flying Thrill
+  let proxTimer = 0;
   const sprayGeo = new THREE.DodecahedronGeometry(0.42, 0);
   const sprayMat = new THREE.MeshBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.6, depthWrite: false });
   const sprayInst = new THREE.InstancedMesh(sprayGeo, sprayMat, SPRAY_COUNT);
@@ -264,7 +265,18 @@ export function createCharlieAerialPack({ scene, camera, aerial, loco, terrain, 
       loco.model.rotation.z = p * Math.PI * 2;
     }
 
-    // #6 Water Skim Hydroplane Wake Spray when flying low (< 10 m AGL) fast
+    // #6 Water Skim Hydroplane Wake Spray & Proximity Flying Thrill (< 14 m AGL fast!)
+    const proximityFly = inAir && (aState.agl || 99) < 14 && (aState.agl || 99) > 1.2 && spd > 24;
+    if (proximityFly) {
+      proxTimer += dt;
+      if (camera) camera.position.y += Math.sin(clock * 48) * 0.045;
+      if (proxTimer >= 3.2) {
+        proxTimer = 0;
+        onScore?.({ naira: 400, xp: 55, reason: '🔥 PROXIMITY FLYING!' });
+      }
+    } else {
+      proxTimer = Math.max(0, proxTimer - dt * 1.5);
+    }
     const skimming = inAir && (aState.agl || 99) < 10 && spd > 22;
     sprayInst.visible = skimming;
     if (skimming) {

@@ -23,6 +23,10 @@ export function createSoundEngine() {
   let waterGain = null;
   let waterFilter = null;
   let cricketGain = null;
+  let engineOsc = null;
+  let engineFilter = null;
+  let engineGain = null;
+  let noiseBuf = null;
   let ambClock = 0;
   let lastHorn = -Infinity;
 
@@ -40,6 +44,7 @@ export function createSoundEngine() {
       const sampleRate = ctx.sampleRate;
       const len = sampleRate * 2;
       const buf = ctx.createBuffer(1, len, sampleRate);
+      noiseBuf = buf;
       const data = buf.getChannelData(0);
       let seed = 1337;
       for (let i = 0; i < len; i++) {
@@ -118,6 +123,18 @@ export function createSoundEngine() {
       cricketGain.gain.value = 0;
       cricketOsc.connect(cricketGain).connect(masterGain);
       cricketOsc.start();
+
+      // 7. Procedural vehicle engine RPM synthesis (Danfo diesel, Keke 2-stroke, Boat, Heli)
+      engineOsc = ctx.createOscillator();
+      engineOsc.type = 'sawtooth';
+      engineOsc.frequency.value = 55;
+      engineFilter = ctx.createBiquadFilter();
+      engineFilter.type = 'lowpass';
+      engineFilter.frequency.value = 260;
+      engineGain = ctx.createGain();
+      engineGain.gain.value = 0;
+      engineOsc.connect(engineFilter).connect(engineGain).connect(masterGain);
+      engineOsc.start();
 
       rainSrc.start();
 
@@ -256,10 +273,64 @@ function onFirstGesture() {
     }
   }
 
+  /** Smooth procedural engine RPM pitch & filter sweep for the active drivable vehicle. */
+  function updateVehicleEngine(activeVehicle) {
+    if (!unlocked || !ctx || ctx.state !== 'running' || !engineGain || !engineOsc) return;
+    const now = ctx.currentTime;
+    if (muted || !activeVehicle) {
+      engineGain.gain.setTargetAtTime(0, now, 0.08);
+      return;
+    }
+    const spd = Math.abs(activeVehicle.state?.speed || 0);
+    const kind = String(activeVehicle.id || activeVehicle.kind || 'danfo').toLowerCase();
+    // Simulate 4-gear RPM sawtooth progression
+    const gearMod = (spd % 7.5) / 7.5;
+    let baseFreq = 52 + gearMod * 56 + Math.min(1, spd / 28) * 42;
+    let cutoff = 240 + Math.min(1, spd / 24) * 420;
+    if (kind.includes('keke')) { baseFreq = 82 + gearMod * 78 + spd * 2.2; cutoff = 420 + spd * 18; }
+    else if (kind.includes('heli')) { baseFreq = 36 + Math.min(1, spd / 35) * 48; cutoff = 190 + spd * 6; }
+    else if (kind.includes('boat')) { baseFreq = 62 + spd * 3.2; cutoff = 310 + spd * 14; }
+    engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.06);
+    engineFilter.frequency.setTargetAtTime(cutoff, now, 0.06);
+    engineGain.gain.setTargetAtTime(0.055 + Math.min(0.085, spd * 0.0035), now, 0.08);
+  }
+
+  /** Surface-aware footstep tap: asphalt, bridge hollow concrete, wet puddle splash, or dirt/grass crunch. */
+  function playFootstep(surface = 'asphalt', isSprint = false) {
+    if (!unlocked || muted || !ctx || ctx.state !== 'running' || !noiseBuf) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const gain = ctx.createGain();
+    const vol = isSprint ? 0.075 : 0.048;
+    if (surface === 'wet') {
+      filter.frequency.value = 2600 + Math.random() * 600;
+      filter.Q.value = 1.4;
+    } else if (surface === 'bridge') {
+      filter.frequency.value = 780 + Math.random() * 180;
+      filter.Q.value = 2.4;
+    } else if (surface === 'asphalt') {
+      filter.frequency.value = 1150 + Math.random() * 250;
+      filter.Q.value = 1.8;
+    } else {
+      filter.frequency.value = 480 + Math.random() * 160;
+      filter.Q.value = 1.1;
+    }
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    src.connect(filter).connect(gain).connect(masterGain);
+    src.start(now, Math.random() * 1.4, 0.08);
+    src.onended = () => { try { gain.disconnect(); } catch {} };
+  }
+
   return {
     triggerSonicBoom,
-  triggerThunder,
+    triggerThunder,
     playTrafficHorn,
+    updateVehicleEngine,
+    playFootstep,
     setMuted(m) { muted = Boolean(m); },
     isMuted: () => muted,
     update,

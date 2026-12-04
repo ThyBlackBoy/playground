@@ -11,8 +11,8 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 6. [x] Shadow-map texel snapping (`±42 m`, 2048px) for shimmer-free walking shadows
 7. [x] Wet-road mirror reflections & animated concentric raindrop puddle ripples
 8. [ ] Multi-cascade shadow maps (2–3 cascades: crisp 0–35 m near player, soft 35–300 m skyline)
-9. [ ] Shoreline & bridge-pier animated water foam collars where piers meet the lagoon
-10. [ ] Dynamic cloud shadows drifting slowly across terrain and lagoon water
+9. [x] Shoreline & bridge-pier animated water foam collars where piers meet the lagoon
+10. [x] Dynamic cloud shadows drifting slowly across terrain and lagoon water
 11. [ ] Volumetric-style golden-hour sun shafts through Ikoyi/VI towers and bridge pylons
 12. [ ] Real-time moon disc + moonlit water reflection track at night
 13. [ ] Heat-shimmer mirage effect over midday asphalt on Third Mainland & Kano roads
@@ -72,7 +72,7 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 61. [ ] Tire spray mist behind vehicles when driving on wet rainy roads
 62. [ ] Working vehicle headlights & interior dashboard gauges in first-person cockpit view
 63. [ ] Honk reaction: nearby pedestrians step aside & jammed Danfos honk back
-64. [ ] Lagoon wooden Makoko canoes & Lagos Ferry (LAGFERRY) commuter boats moving on water
+64. [x] Lagoon wooden Makoko canoes & Lagos Ferry (LAGFERRY) commuter boats moving on water
 
 ## E. Living NPCs, Daily Routines & Nigerian Street Life (65–78)
 65. [x] Rigged Nigerian NPC archetypes (Danfo driver, Agbero, Market Mama, LASTMA, Senator, Chief, Youth)
@@ -109,11 +109,11 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 92. [x] Spatial coastal lagoon surf swell & dry-night tropical cricket ambience
 93. [x] Hardware 4x MSAA post-processing pipeline (removed artifact-prone SMAAPass)
 94. [x] Dynamic resolution scaling, gated tile streaming & ~20 Hz minimap redraws
-95. [ ] Engine RPM pitch synthesis for drivable Danfo, Keke, Boat & Helicopter
-96. [ ] Surface-dependent footsteps (asphalt tap, dirt crunch, wet puddle splash, wooden jetty creak)
+95. [x] Engine RPM pitch synthesis for drivable Danfo, Keke, Boat & Helicopter
+96. [x] Surface-dependent footsteps (asphalt tap, dirt crunch, wet puddle splash, wooden jetty creak)
 97. [ ] Distance-attenuated roadside Afrobeats speakers outside Lagos shops & lounges
 98. [ ] Adaptive LOD distance scaling based on live FPS telemetry (keeps 60fps on Intel UHD & mobile)
 99. [ ] IndexedDB tile & elevation cache for instant repeat loads of visited Nigerian cities
-100. [ ] Smooth fade-in dithering on newly streamed OSM building tiles (eliminates pop-in)
+100. [x] Smooth fade-in dithering on newly streamed OSM building tiles (eliminates pop-in)
 101. [ ] Automated multi-district visual regression tests (Third Mainland, Lekki, Oshodi, Abuja, night, rain)
 102. [ ] Clean mobile touch HUD ergonomics & gamepad controller support

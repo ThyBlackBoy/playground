@@ -137,9 +137,10 @@ export function createLiveTileMaterials() {
          float sunSparkle = pow(sunDot, 140.0) * 1.15 * rippleAtten;
          float sunTight = pow(sunDot, 36.0) * 0.52;
          float sunBroad = pow(sunDot, 8.0) * 0.14;
-         // Silky wind-rippled lagoon surface (pure Fresnel reflection + sun glitter, zero repeating dot artifacts)
-         vec3 finalWater = mix(waterCol, skyRefl, clamp(0.10 + fresW * 0.84, 0.0, 0.86));
-         finalWater += vec3(1.0, 0.94, 0.78) * (sunSparkle + sunTight + sunBroad);
+         // Silky wind-rippled lagoon surface + drifting overhead cloud shadows
+         float cloudShad = 0.88 + 0.12 * sin(vWaterPos.x * 0.0026 + t * 0.08) * cos(vWaterPos.z * 0.0022 + t * 0.06);
+         vec3 finalWater = mix(waterCol, skyRefl, clamp(0.10 + fresW * 0.84, 0.0, 0.86)) * cloudShad;
+         finalWater += vec3(1.0, 0.94, 0.78) * (sunSparkle + sunTight + sunBroad) * cloudShad;
          // Distance atmospheric perspective haze matching Lagos horizon
          float waterHaze = smoothstep(320.0, 2600.0, distW) * 0.52;
          finalWater = mix(finalWater, vec3(0.76, 0.84, 0.90), waterHaze);

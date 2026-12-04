@@ -44,6 +44,7 @@ const MAX_DT = 0.033;
 const _prevFocus = new THREE.Vector3();
 const _focusVel = { x: 0, y: 0, z: 0 };
 let _prevFocusValid = false;
+let _footstepAccum = 0;
 
 const canvas = document.getElementById('stage');
 const hudElement = document.getElementById('budgetHud');
@@ -858,7 +859,21 @@ if (input.consumeTeleport()) {
   windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
   features.update(dt, focusPos, _focusVel);
   weather.update(dt, focusPos, time.state, features.localRain);
-  sound.update(dt, aerial.state, time.state, features.localRain, Boolean(nightRun), Boolean(terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z)));
+  const onBridgeNow = Boolean(terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z));
+  sound.update(dt, aerial.state, time.state, features.localRain, Boolean(nightRun), onBridgeNow);
+  sound.updateVehicleEngine?.(activeVehicle);
+  if (!activeVehicle && !aerial.state.active && loco.state.grounded) {
+    const moveSpd = Math.hypot(loco.state.vel?.x || 0, loco.state.vel?.z || 0);
+    if (moveSpd > 0.6) {
+      _footstepAccum += dt * moveSpd;
+      const stride = moveSpd > 5.5 ? 2.4 : 1.75;
+      if (_footstepAccum >= stride) {
+        _footstepAccum = 0;
+        const surf = features.localRain > 0.25 ? 'wet' : onBridgeNow ? 'bridge' : (terrain.realMode && terrain.isPavedAt?.(focusPos.x, focusPos.z)) ? 'asphalt' : 'dirt';
+        sound.playFootstep?.(surf, moveSpd > 5.5);
+      }
+    }
+  }
   weatherPanel.update();
   worldMap.update(dt, focusPos, camRig.state.yaw);
 
@@ -953,10 +968,44 @@ installVerifyHooks({
   setRafPaused: (p) => { rafPaused = Boolean(p); }
 });
 
-const requestedRun = new URLSearchParams(location.search).get('run');
+const _urlParams = new URLSearchParams(location.search);
+const requestedRun = _urlParams.get('run');
 if (requestedRun === bridgeRun.id) triggerRealNigeriaSkyDrop(bridgeRun);
 else if (requestedRun === NIGHT_BRIDGE_RUN.id) triggerRealNigeriaSkyDrop(NIGHT_BRIDGE_RUN);
 else if (requestedRun === ABEOKUTA_ROUTE.id) triggerRealNigeriaSkyDrop(ABEOKUTA_ROUTE);
+else if (_urlParams.has('lat') && _urlParams.has('lng')) {
+  const lat = parseFloat(_urlParams.get('lat'));
+  const lng = parseFloat(_urlParams.get('lng'));
+  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    const spotName = _urlParams.get('name') || 'Shared Naija Spot';
+    const hr = parseFloat(_urlParams.get('hour'));
+    if (Number.isFinite(hr)) time.setHour(hr);
+    triggerRealNigeriaSkyDrop({ lat, lng, dropAlt: 220, name: spotName });
+  }
+}
+
+let slowMo = false;
+window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.code === 'KeyT' && !e.ctrlKey && !e.altKey) {
+    slowMo = !slowMo;
+    hud.showToast(slowMo ? '⏱️ Cinematic Slow-Mo (0.25×) — Press T to resume' : '▶ Normal Speed');
+  } else if (e.code === 'KeyL' && e.shiftKey) {
+    // Sync game sun/moon to real live Nigeria time (WAT = UTC+1)
+    const wat = new Date(Date.now() + 3600000);
+    const liveH = wat.getUTCHours() + wat.getUTCMinutes() / 60;
+    time.setHour(liveH);
+    hud.showToast(`🕐 Live Lagos Time (WAT): ${String(wat.getUTCHours()).padStart(2, '0')}:${String(wat.getUTCMinutes()).padStart(2, '0')}`);
+  } else if (e.code === 'KeyU' && e.shiftKey && terrain.realMode && terrain.origin) {
+    const p = activeVehicle ? activeVehicle.root.position : loco.root.position;
+    const g = localToLatLng(p.x, p.z, terrain.origin, {});
+    const shareUrl = `${location.origin}${location.pathname}?lat=${g.lat.toFixed(5)}&lng=${g.lng.toFixed(5)}&hour=${time.getHour().toFixed(1)}&name=${encodeURIComponent(terrain.origin.name || 'Lagos')}`;
+    navigator.clipboard?.writeText(shareUrl).then(
+      () => hud.showToast('🔗 Share My Spot link copied! Send it to friends!'),
+      () => hud.showToast(`🔗 ${shareUrl}`)
+    );
+  }
+});
 
 let lastTime = performance.now();
 function animate(now) {
@@ -968,7 +1017,7 @@ function animate(now) {
   const rawDt = Math.max(0.001, (now - lastTime) / 1000);
   lastTime = now;
   // smoothed: ignore huge tab-switch gaps so physics never explodes on return
-  const dt = Math.min(MAX_DT, rawDt);
+  const dt = Math.min(MAX_DT, rawDt) * (slowMo ? 0.25 : 1.0);
 
   const jsStart = performance.now();
   stepSimulation(dt);
