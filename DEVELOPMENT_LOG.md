@@ -103,3 +103,7 @@
 - Exposed city-life venue positions and placed instanced speaker cabinets/horns outside 16 qualifying Lagos food, market, shopping, business and nightlife venues.
 - Added a synthesized kick/hat/mallet beat with square-law attenuation over 34 m. Only the two nearest audible venues play; cabinets pulse in time. Audio cost is flat and the pack hides with canonical/photo mode.
 - Verified at Ikeja City Mall: 16 venues, 32 cabinets, beats scheduled at 8.5 m with volume 0.073. All 36 unit tests pass and no page/shader errors appeared.
+
+## 2026-12-05 - Epics 1–6 final regression gate
+- `node tests/verify.mjs`: 8/8 browser checks PASS — no console errors, frame budget (1 draw / 1.8M tris / 1 ms p95), locomotion, streaming/sky-drop, deterministic cells, camera clearance, persistence and 0.35% max screenshot delta.
+- `node --test tests/*.test.mjs`: 36/36 unit tests PASS. All six epics committed locally; no push performed.
