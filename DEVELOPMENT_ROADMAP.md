@@ -50,10 +50,10 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 41. [x] GPU-instanced NEPA utility poles & sagging overhead power lines along urban streets
 42. [x] Warm additive nighttime streetlamp light pools under bridge & expressway lamps
 43. [x] Overhead Lagos highway gantry signs with real route names (Ikeja / Island / Oworonshoki / Lekki)
-44. [ ] Concrete street drainage gutters & pedestrian culvert slabs along mainland roads
-45. [ ] Speed bumps (sleeping policemen) with painted yellow/black stripes on estate & campus roads
-46. [ ] Pedestrian zebra crossings & BRT dedicated lane markings on Ikorodu Road / Oshodi
-47. [ ] Lagos bus-stop lay-bys & blue BRT shelter bays with route boards
+44. [x] Concrete street drainage gutters & pedestrian culvert slabs along mainland roads
+45. [x] Speed bumps (sleeping policemen) with painted yellow/black stripes on estate & campus roads
+46. [x] Pedestrian zebra crossings & BRT dedicated lane markings on Ikorodu Road / Oshodi
+47. [x] Lagos bus-stop lay-bys & blue BRT shelter bays with route boards
 48. [ ] Bridge pier concrete fenders & lagoon navigation marker buoys under Third Mainland
 
 ## D. Traffic, Vehicles & Driving Physics (49–64)

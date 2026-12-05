@@ -10,6 +10,7 @@ import { QUALITY_PRESETS } from '../core/quality.mjs';
 import { createLiveTileMaterials } from './live-tile-materials.mjs';
 import { MVT_ZOOM, buildLiveTileGroup } from './live-tile-builder.mjs';
 import { createLiveTilePool } from './live-tile-pool.mjs';
+import { createSpeedBumpIndex, querySpeedBump } from './street-detail.mjs';
 
 const LOOK_AHEAD_SEC = 26;
 const LOOK_AHEAD_MAX_M = 3200;
@@ -43,6 +44,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   const colliders = [];
   const roadSegments = [];
   const waterFeatures = [];
+  const speedBumps = [];
   const waterGps = { lat: 0, lng: 0 };
   const terrainHeight = elevation.height;
   const onTileBuiltRef = { current: null };
@@ -93,6 +95,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     colliders,
     roadSegments,
     waterFeatures,
+    speedBumps,
     onTileBuiltRef
   });
 
@@ -197,6 +200,18 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     }
   }
 
+  // Speed-bump index is rebuilt lazily only when tile residency changes.
+  let bumpIndex = new Map();
+  let bumpRevision = -1;
+  function speedBumpAt(x, z) {
+    if (!group.visible) return null;
+    if (bumpRevision !== pool.roadRevision) {
+      bumpRevision = pool.roadRevision;
+      bumpIndex = createSpeedBumpIndex(speedBumps);
+    }
+    return querySpeedBump(bumpIndex, x, z);
+  }
+
   function waterSurfaceAt(x, z) {
     if (!group.visible || !pool.activeOrigin) return -Infinity;
     const mapped = sampleMappedWaterHeight(waterFeatures, x, z);
@@ -212,6 +227,8 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     group,
     colliders,
     roadSegments,
+    speedBumps,
+    speedBumpAt,
     waterSurfaceAt,
     isWaterAt(x, z) { return Number.isFinite(waterSurfaceAt(x, z)); },
     get roadRevision() { return pool.roadRevision; },

@@ -11,6 +11,7 @@ import { hash3 } from './terrain.mjs';
 import { getLagosDistrictAt, LAGOS_STYLE_PALETTES } from './lagos-districts.mjs';
 import { getOgunDistrictAt } from './state-architecture.mjs';
 import { buildRegionalStreetEdges, getRegionalStreetStyle } from './regional-streets.mjs';
+import { buildStreetDetail } from './street-detail.mjs';
 import { getRegionalArchitectureAt } from './state-architecture.mjs';
 import { applyBuildingBoxUVs, pickBuildingFacadeVariant, encodeFacadeVariantUV } from './textures.mjs';
 import { buildExactPolygonBuilding, appendConnectedRoadSegment } from './real-geometry.mjs';
@@ -432,12 +433,19 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     });
   }
 
+  const speedBumps = [];
   if (lod === 0 && roadSegments.length && !suppressBuildings) {
     const streetEdges = buildRegionalStreetEdges({
       roads: roadSegments, style: streetStyle, water: waterBoxes, buildings: tileColliders,
       elevation, urban: bCount >= 18, budget: Math.min(550, limits.maxRoads)
     });
     if (streetEdges) tileGroup.add(streetEdges);
+    const detail = buildStreetDetail({
+      roads: roadSegments, style: streetStyle, water: waterBoxes, buildings: tileColliders,
+      elevation, urban: bCount >= 18, budget: 200
+    });
+    if (detail.mesh) tileGroup.add(detail.mesh);
+    speedBumps.push(...detail.bumps);
   }
 
   const castsShadow = lod === 0;
@@ -498,5 +506,5 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     applyWetBeach(ground, rasterizeWetBeach(beachPolygons, shorelineBounds), materials.waterUniforms);
   }
   tileGroup.add(ground);
-  return { tileGroup, ground, waterFeatures, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) + (ground.userData.wetBeach?.image.data.byteLength || 0) };
+  return { tileGroup, ground, waterFeatures, tileColliders, roadSegments, roadSpots, speedBumps, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) + (ground.userData.wetBeach?.image.data.byteLength || 0) };
 }

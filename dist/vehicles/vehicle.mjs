@@ -28,6 +28,11 @@ const _vehColOut = { x: 0, z: 0, hitHard: false, hitActor: false };
 const clamp = THREE.MathUtils.clamp;
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 
+/** Fraction of forward speed scrubbed by a sleeping policeman at a crossing speed (Roadmap #45). */
+export function speedBumpScrub(crossSpeed) {
+  return clamp(0.05 + Math.max(0, crossSpeed) * 0.016, 0.05, 0.34);
+}
+
 /** Determines ground surface type at (x, z) for §9.1 surface grip. */
 export function sampleSurface(terrain, x, z) {
   if (Math.hypot(x - STREET_ANCHOR.x, z - STREET_ANCHOR.z) < 95) return 'asphalt';
@@ -109,6 +114,7 @@ export function createVehicle({
     seatOffset,
     rattleClock: 0,
     doorTimer: 0,
+    bumpCooldown: 0,
     wasOccupied: false
   };
 
@@ -200,6 +206,25 @@ export function createVehicle({
     if (flooding > 0) {
       fwdVel *= Math.exp(-4.8 * flooding * safeDt);
       latVel *= Math.exp(-5.4 * flooding * safeDt);
+    }
+
+    // Sleeping policemen (§Roadmap 45): scrub speed, kick the suspension, jolt the body.
+    state.bumpCooldown = Math.max(0, state.bumpCooldown - safeDt);
+    const bump = terrain.speedBumpAt?.(px, pz);
+    if (bump && state.bumpCooldown <= 0) {
+      const crossSpeed = Math.abs(fwdVel);
+      if (crossSpeed > 0.8) {
+        const scrub = speedBumpScrub(crossSpeed);
+        fwdVel *= 1 - scrub;
+        if (state.occupied) {
+          state.suspVel += Math.min(0.6, 0.05 + crossSpeed * 0.05);
+          state.impactPitch = clamp(state.impactPitch + (fwdVel >= 0 ? 1 : -1) * Math.min(0.07, crossSpeed * 0.006), -0.16, 0.16);
+          state.impactShake = Math.max(state.impactShake, Math.min(0.5, crossSpeed * 0.05));
+        }
+        state.bumpCooldown = 0.5;
+      } else {
+        state.bumpCooldown = 0.2;
+      }
     }
 
     if (braking) {

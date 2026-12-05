@@ -88,3 +88,8 @@
 - Built the Marina Executive V12 with original lofted bodywork, clearcoat, grille slats, LED strips, rotating alloy spokes and fixed calipers. It uses the common driving, suspension, crash and water response systems and a dedicated engine tone.
 - Added Phone Garage summons for the Marina V12 and existing G-Class. Check solid ground and nearby vehicles before parking. Hidden models no longer offer a driving prompt.
 - Reviewed the [Khronos CC0 Toy Car](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar), [Kenney CC0 Car Kit](https://kenney.nl/assets/car-kit), and [Quaternius CC0 Cars Pack](https://quaternius.com/packs/cars.html). The original batched mesh keeps the required silhouette and avoids a runtime asset download.
+
+## 2026-12-05 - Epic 4: Lagos street furniture (Roadmap #44–47)
+- Added batched street detail per streamed tile: zebra bars on wider streets, drainage grate collars on Lagos gutters, and blue-roofed bus-stop shelters with benches on arterial roads.
+- Painted striped sleeping policemen on estate/campus streets, capped at eight per tile. A spatial index streams with tile residency; vehicles scrub speed and kick the suspension/body on crossing, with a short debounce.
+- Verified in-browser at Ikeja: one street-detail mesh with 1,344 painted vertices, eight registered bumps, correct hit/miss lookup and terrain hook. All 28 unit tests pass and no page/shader errors appeared.

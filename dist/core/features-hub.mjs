@@ -426,6 +426,7 @@ export function createFeaturesHub({
     terrain.height = terrain.realMode ? bridgeAwareHeight : rawTerrainHeight;
     terrain.getRoadSegCount = terrain.realMode ? () => (liveTiles?.roadSegments?.length || 0) : null;
     terrain.waterSurfaceAt = terrain.realMode ? liveTiles.waterSurfaceAt : null;
+    terrain.speedBumpAt = terrain.realMode ? liveTiles.speedBumpAt : null;
     terrain.isWaterAt = terrain.realMode ? liveTiles.isWaterAt : null;
     terrain.isBridgeAt = terrain.realMode ? (x, z) => bridges.sampleDeckHeight(x, z, 999) > -1e5 : null;
     terrain.isPavedAt = terrain.realMode ? (x, z) => {

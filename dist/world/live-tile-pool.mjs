@@ -8,7 +8,7 @@ import { MVT_ZOOM } from './live-tile-builder.mjs';
 const PLANET_TILEJSON = 'https://tiles.openfreemap.org/planet';
 const GRID_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
 
-export function createLiveTilePool({ group, getPreset, buildTile, colliders, roadSegments = [], waterFeatures = [], onTileBuiltRef }) {
+export function createLiveTilePool({ group, getPreset, buildTile, colliders, roadSegments = [], waterFeatures = [], speedBumps = [], onTileBuiltRef }) {
   let tileUrlTemplate = null;
   let templatePromise = null;
   const loadedTiles = new Map();
@@ -75,8 +75,10 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
     colliders.length = 0;
     roadSegments.length = 0;
     waterFeatures.length = 0;
+    speedBumps.length = 0;
     for (const t of loadedTiles.values()) {
       if (t.waterFeatures) waterFeatures.push(...t.waterFeatures);
+      if (t.speedBumps) speedBumps.push(...t.speedBumps);
       if (t.colliders) {
         for (let i = 0; i < t.colliders.length; i++) colliders.push(t.colliders[i]);
       }
@@ -114,6 +116,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
       colliders: built.tileColliders,
       roadSegments: built.roadSegments,
       waterFeatures: built.waterFeatures,
+      speedBumps: built.speedBumps || [],
       roadSpots: built.roadSpots,
       buildingCount: built.bCount,
       roadCount: built.roadCount
@@ -289,6 +292,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
     colliders.length = 0;
     roadSegments.length = 0;
     waterFeatures.length = 0;
+    speedBumps.length = 0;
     roadRevision++;
     activeRoadSpawn = null;
     lastFlightSpeed = 0;
