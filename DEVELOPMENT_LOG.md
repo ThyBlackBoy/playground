@@ -74,3 +74,7 @@
 ## 2026-12-05 - Epic 2: water impacts and flooded road grip
 - Added a single bounded instance pool for spray, entry rings and moving wakes. It stays off until contact and clears on map-origin changes.
 - Flooded roads now reduce grip and driving speed based on depth below the mapped water plane, without affecting bridge decks above it. Unit coverage checks splash growth, capacity and expiry.
+
+## 2026-12-05 - Epic 2: wet Atlantic beach surfaces
+- Rasterize landward strips from Ocean/Sea shoreline edges on near tiles. Darken the existing satellite sand and add a grazing-angle sheen as each wash reaches shore, without an overlay draw call.
+- Keep masks across tile upgrades, account for their bytes, and dispose them on eviction. Unit coverage checks inland falloff and excludes artificial tile boundaries.

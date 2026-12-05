@@ -91,6 +91,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
       o.userData.disposed = true;
       if (o.isMesh && o.geometry) o.geometry.dispose();
       if (o.isMesh && o.userData.disposeMaterial && o.material) {
+        o.userData.wetBeach?.dispose();
         if (o.material.map) o.material.map.dispose();
         o.material.dispose();
       }

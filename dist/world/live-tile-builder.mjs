@@ -1,3 +1,4 @@
+import { applyWetBeach, rasterizeWetBeach } from './wet-beach.mjs';
 import { buildShorelineRibbon } from './shoreline.mjs';
 import { groupWaterRings } from './water-coverage.mjs';
 import { ijagunSitesInWorld, replacesIjagunBuilding } from './ijagun-campus.mjs';
@@ -354,6 +355,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const waterGeos = [];
   const waterBoxes = [];
   const waterFeatures = [];
+  const beachPolygons = [];
   const nw = latLngToLocal(bounds.north, bounds.west, origin);
   const se = latLngToLocal(bounds.south, bounds.east, origin);
   const shorelineBounds = { minX: nw.x, minZ: nw.z, maxX: se.x, maxZ: se.z };
@@ -376,7 +378,9 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         waterBoxes.push(box);
         rings.push({ ...box, points });
       }
+      const openSea = f.props.class === 'ocean' || f.props.class === 'sea';
       for (const polygon of groupWaterRings(rings)) {
+        if (openSea && lod === 0 && !residentGround?.userData.wetBeach) beachPolygons.push(polygon);
         const outer = polygon[0].points;
         const shape = new THREE.Shape();
         for (let i = 0; i < outer.length; i += 2) {
@@ -400,7 +404,6 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         water.setAttribute('shoreData', new THREE.BufferAttribute(new Float32Array(vertices * 2), 2));
         waterGeos.push(water);
         if (shoreBudget > 0) {
-          const openSea = f.props.class === 'ocean' || f.props.class === 'sea';
           const foam = buildShorelineRibbon(polygon, shorelineBounds, waterLevel + 0.035,
             openSea ? 22 : 7.5, openSea ? 1 : 0.38, shoreBudget);
           if (foam) {
@@ -491,6 +494,9 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     z: MVT_ZOOM, tx, ty, bounds, origin, elevation, biome, residentGround,
     segs: lod === 0 ? 24 : lod === 1 ? 16 : 8
   });
+  if (beachPolygons.length) {
+    applyWetBeach(ground, rasterizeWetBeach(beachPolygons, shorelineBounds), materials.waterUniforms);
+  }
   tileGroup.add(ground);
-  return { tileGroup, ground, waterFeatures, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
+  return { tileGroup, ground, waterFeatures, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) + (ground.userData.wetBeach?.image.data.byteLength || 0) };
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { rasterizeWetBeach } from '../dist/world/wet-beach.mjs';
 import { PerspectiveCamera, Scene } from 'three';
 import { createWaterContactEffects, splashRadius } from '../dist/world/water-contact-fx.mjs';
 import { WATER_DRY, WATER_WADE, WATER_SWIM, waterTravelMode } from '../dist/char/water-travel.mjs';
@@ -129,4 +130,15 @@ test('water contact effects are pooled, expand and clear after a burst', () => {
   fx.update(1);
   assert.equal(mesh.visible, false);
   assert.equal(mesh.count, 0);
+});
+
+test('wet beach mask falls inland and leaves sea and tile clipping edges clear', () => {
+  const bounds = { minX: 0, minZ: 0, maxX: 100, maxZ: 100 };
+  const water = [[{ points: [0, 0, 50, 0, 50, 100, 0, 100] }]];
+  const pixels = rasterizeWetBeach(water, bounds, 100);
+  const at = (x, z) => pixels[(99 - z) * 100 + x];
+  assert.equal(at(40, 50), 0);
+  assert.ok(at(52, 50) > at(62, 50));
+  assert.equal(at(75, 50), 0);
+  assert.equal(at(1, 20), 0);
 });
