@@ -98,3 +98,8 @@
 - Bus bays now stream their positions with the tile data. Up to three nearby shelters seed a four-to-six-person boarding queue, a tray vendor under a parasol and a patrolling hawker.
 - The queue shuffles toward the kerb and boards on a 4-second cycle; hawkers approach the player and award ₦350/30 XP for a suya/zobo purchase once every 45 seconds. All figures are five instanced meshes.
 - Verified live in Ikeja: six figures, four in a queue, one hawker, no page/shader errors. All 32 unit tests pass.
+
+## 2026-12-05 - Epic 6: roadside Afrobeats speakers (Roadmap #97)
+- Exposed city-life venue positions and placed instanced speaker cabinets/horns outside 16 qualifying Lagos food, market, shopping, business and nightlife venues.
+- Added a synthesized kick/hat/mallet beat with square-law attenuation over 34 m. Only the two nearest audible venues play; cabinets pulse in time. Audio cost is flat and the pack hides with canonical/photo mode.
+- Verified at Ikeja City Mall: 16 venues, 32 cabinets, beats scheduled at 8.5 m with volume 0.073. All 36 unit tests pass and no page/shader errors appeared.

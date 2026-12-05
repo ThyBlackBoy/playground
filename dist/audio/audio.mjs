@@ -317,6 +317,51 @@ function onFirstGesture() {
     engineGain.gain.setTargetAtTime(0.055 + Math.min(0.085, spd * 0.0035), now, 0.08);
   }
 
+  /** Roadside Afrobeats speaker: distance-attenuated kick + hat + mallet note (Roadmap #97). */
+  function playRoadsideBeat(distance = 0, variant = 0) {
+    if (!unlocked || muted || !ctx || ctx.state !== 'running' || !noiseBuf) return;
+    const falloff = Math.max(0, 1 - Math.max(0, distance) / 34);
+    const vol = falloff * falloff * 0.13;
+    if (vol < 0.002) return;
+    const now = ctx.currentTime;
+
+    const kick = ctx.createOscillator();
+    kick.type = 'sine';
+    kick.frequency.setValueAtTime(112, now);
+    kick.frequency.exponentialRampToValueAtTime(48, now + 0.13);
+    const kickGain = ctx.createGain();
+    kickGain.gain.setValueAtTime(vol, now);
+    kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    kick.connect(kickGain).connect(masterGain);
+    kick.start(now);
+    kick.stop(now + 0.26);
+
+    const hat = ctx.createBufferSource();
+    hat.buffer = noiseBuf;
+    const hatFilter = ctx.createBiquadFilter();
+    hatFilter.type = 'highpass';
+    hatFilter.frequency.value = 6200;
+    const hatGain = ctx.createGain();
+    hatGain.gain.setValueAtTime(vol * 0.42, now + 0.14);
+    hatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+    hat.connect(hatFilter).connect(hatGain).connect(masterGain);
+    hat.start(now + 0.14, Math.random() * 1.2, 0.1);
+    hat.onended = () => { try { hatGain.disconnect(); } catch {} };
+    kick.onended = () => { try { kickGain.disconnect(); } catch {} };
+
+    const notes = [196, 220, 261.63, 174.61, 246.94];
+    const mallet = ctx.createOscillator();
+    mallet.type = 'triangle';
+    mallet.frequency.value = notes[Math.abs(Math.floor(variant)) % notes.length];
+    const malletGain = ctx.createGain();
+    malletGain.gain.setValueAtTime(vol * 0.32, now);
+    malletGain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+    mallet.connect(malletGain).connect(masterGain);
+    mallet.start(now);
+    mallet.stop(now + 0.2);
+    mallet.onended = () => { try { malletGain.disconnect(); } catch {} };
+  }
+
   /** Surface-aware footstep tap: asphalt, bridge hollow concrete, wet puddle splash, or dirt/grass crunch. */
   function playFootstep(surface = 'asphalt', isSprint = false) {
     if (!unlocked || muted || !ctx || ctx.state !== 'running' || !noiseBuf) return;
@@ -354,6 +399,7 @@ function onFirstGesture() {
     playVehicleImpact,
     updateVehicleEngine,
     playFootstep,
+    playRoadsideBeat,
     setMuted(m) { muted = Boolean(m); },
     isMuted: () => muted,
     update,

@@ -111,7 +111,7 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 94. [x] Dynamic resolution scaling, gated tile streaming & ~20 Hz minimap redraws
 95. [x] Engine RPM pitch synthesis for drivable Danfo, Keke, Boat & Helicopter
 96. [x] Surface-dependent footsteps (asphalt tap, dirt crunch, wet puddle splash, wooden jetty creak)
-97. [ ] Distance-attenuated roadside Afrobeats speakers outside Lagos shops & lounges
+97. [x] Distance-attenuated roadside Afrobeats speakers outside Lagos shops & lounges
 98. [ ] Adaptive LOD distance scaling based on live FPS telemetry (keeps 60fps on Intel UHD & mobile)
 99. [ ] IndexedDB tile & elevation cache for instant repeat loads of visited Nigerian cities
 100. [x] Smooth fade-in dithering on newly streamed OSM building tiles (eliminates pop-in)

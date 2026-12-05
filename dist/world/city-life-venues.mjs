@@ -1429,6 +1429,7 @@ _promptObj.venue = best.venue;
     update,
     findNearestInteractable,
     get activeCount() { return activeVenues.length; },
+    get venues() { return activeVenues; },
     dispose() {
       clear();
       scene.remove(group);

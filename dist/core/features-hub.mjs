@@ -25,6 +25,7 @@ import { createSkyRings } from '../world/sky-rings.mjs';
 import { createStreetProps } from '../world/street-props.mjs';
 import { createExtraNigerianLandmarks } from '../world/landmarks/nigeria-extra.mjs';
 import { createCityLifeVenues } from '../world/city-life-venues.mjs';
+import { createRoadsideSpeakers } from '../world/roadside-speakers.mjs';
 import { createRadio } from '../audio/radio.mjs';
 import { createNaijaPhone } from '../ui/phone.mjs';
 import { createLiveMinimap } from '../ui/minimap.mjs';
@@ -99,6 +100,7 @@ export function createFeaturesHub({
   const bridges = createBridges({ scene, terrain });
   const extraLandmarks = createExtraNigerianLandmarks({ scene, terrain });
   const cityLife = createCityLifeVenues({ scene, terrain });
+  const roadsideSpeakers = createRoadsideSpeakers({ scene, cityLife, sound });
   const streetProps = createStreetProps({ scene, terrain });
   const wildlife = createWildlifeAndNature({ scene, terrain });
   const contactShadows = createContactShadows({ scene, terrain });
@@ -537,6 +539,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
       }
       cityLife.update(dt4);
       streetVendors.update(dt4, focusPos);
+      roadsideSpeakers.update(dt4, focusPos);
     } else if (slot4 === 2) {
       wildlife.update(dt4, focusPos, time.state.month, vehicles, liveTraffic.activeVehicles);
       glbDressings.updateLodAround?.(focusPos);
@@ -599,6 +602,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     lagosHustle.setCanonicalHidden(canonicalMode);
     socialRace.setCanonicalHidden(canonicalMode);
     streetVendors.group.visible = !canonicalMode;
+    roadsideSpeakers.setVisible(!canonicalMode);
     onSolidsChanged();
     if (canonicalMode) {
       envClock = 0;
@@ -646,6 +650,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     lagosHustle,
     socialRace,
     streetVendors,
+    roadsideSpeakers,
     clipRecorder,
     nightLights,
     streetProps,
@@ -661,6 +666,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
       lagosHustle.dispose();
       socialRace.dispose();
       streetVendors.dispose();
+      roadsideSpeakers.dispose();
       clipRecorder.dispose();
       liveTraffic.dispose();
       bridges.dispose();
