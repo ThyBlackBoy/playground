@@ -53,6 +53,7 @@ import { createLagoonBoatsAndFlags } from '../world/lagoon-boats.mjs';
 import { createLagosLifeHustle } from '../world/lagos-life-hustle.mjs';
 import { createNaijaSocialRace } from '../world/naija-social-race.mjs';
 import { createClipRecorder } from '../ui/clip-recorder.mjs';
+import { createStreetVendors } from '../world/street-vendors.mjs';
 import { createStudioAvatarController } from '../char/studio-avatar.mjs';
 import { localToLatLng } from '../world/geo.mjs';
 
@@ -146,6 +147,10 @@ export function createFeaturesHub({
     onToast: (msg, d) => hud.showToast(msg, d)
   });
   const rpgPack = createRpgPack({ scene, terrain, gameplayPack, aerial, onToast: (msg, d) => hud.showToast(msg, d) });
+  const streetVendors = createStreetVendors({
+    scene, terrain, liveTiles, gameplayPack,
+    onToast: (msg) => hud.showToast(msg)
+  });
   const controlsPack = createControlsPack({ aerial, camRig, loco, vehicles, time, terrain, onToast: (msg, d) => hud.showToast(msg, d) });
   const envPhysics = createEnvironmentPhysics({ scene, terrain, loco, vehicles, getActiveVehicle });
   const studioAvatar = createStudioAvatarController({ loco, aerial, onToast: (msg) => hud.showToast(msg) });
@@ -531,6 +536,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
         } catch (e) {}
       }
       cityLife.update(dt4);
+      streetVendors.update(dt4, focusPos);
     } else if (slot4 === 2) {
       wildlife.update(dt4, focusPos, time.state.month, vehicles, liveTraffic.activeVehicles);
       glbDressings.updateLodAround?.(focusPos);
@@ -592,6 +598,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     lagoonBoats.setCanonicalHidden(canonicalMode);
     lagosHustle.setCanonicalHidden(canonicalMode);
     socialRace.setCanonicalHidden(canonicalMode);
+    streetVendors.group.visible = !canonicalMode;
     onSolidsChanged();
     if (canonicalMode) {
       envClock = 0;
@@ -638,6 +645,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
     lagoonBoats,
     lagosHustle,
     socialRace,
+    streetVendors,
     clipRecorder,
     nightLights,
     streetProps,
@@ -652,6 +660,7 @@ multiplayer.update(dt, focusPos, loco.root.rotation.y, gpsRich, wardrobe.current
       lagoonBoats.dispose();
       lagosHustle.dispose();
       socialRace.dispose();
+      streetVendors.dispose();
       clipRecorder.dispose();
       liveTraffic.dispose();
       bridges.dispose();

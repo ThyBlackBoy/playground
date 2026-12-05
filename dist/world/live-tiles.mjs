@@ -45,6 +45,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   const roadSegments = [];
   const waterFeatures = [];
   const speedBumps = [];
+  const busShelters = [];
   const waterGps = { lat: 0, lng: 0 };
   const terrainHeight = elevation.height;
   const onTileBuiltRef = { current: null };
@@ -96,6 +97,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     roadSegments,
     waterFeatures,
     speedBumps,
+    busShelters,
     onTileBuiltRef
   });
 
@@ -228,6 +230,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     colliders,
     roadSegments,
     speedBumps,
+    busShelters,
     speedBumpAt,
     waterSurfaceAt,
     isWaterAt(x, z) { return Number.isFinite(waterSurfaceAt(x, z)); },

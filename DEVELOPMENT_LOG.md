@@ -93,3 +93,8 @@
 - Added batched street detail per streamed tile: zebra bars on wider streets, drainage grate collars on Lagos gutters, and blue-roofed bus-stop shelters with benches on arterial roads.
 - Painted striped sleeping policemen on estate/campus streets, capped at eight per tile. A spatial index streams with tile residency; vehicles scrub speed and kick the suspension/body on crossing, with a short debounce.
 - Verified in-browser at Ikeja: one street-detail mesh with 1,344 painted vertices, eight registered bumps, correct hit/miss lookup and terrain hook. All 28 unit tests pass and no page/shader errors appeared.
+
+## 2026-12-05 - Epic 5: active street life (Roadmap #71, #73)
+- Bus bays now stream their positions with the tile data. Up to three nearby shelters seed a four-to-six-person boarding queue, a tray vendor under a parasol and a patrolling hawker.
+- The queue shuffles toward the kerb and boards on a 4-second cycle; hawkers approach the player and award ₦350/30 XP for a suya/zobo purchase once every 45 seconds. All figures are five instanced meshes.
+- Verified live in Ikeja: six figures, four in a queue, one hawker, no page/shader errors. All 32 unit tests pass.

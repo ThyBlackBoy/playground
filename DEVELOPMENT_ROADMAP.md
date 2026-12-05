@@ -81,9 +81,9 @@ Status key: `[x]` Implemented & verified | `[~]` In progress / partial | `[ ]` P
 68. [x] Time-of-day NPC activity cycles (morning rush, midday market, evening suya, quiet night)
 69. [x] Player-proximity NPC awareness (turn toward player + contextual Pidgin/English greetings)
 70. [ ] Sidewalk-following pedestrian pathing & zebra-crossing waiting behaviour
-71. [ ] Active street hawkers weaving between slow Third Mainland / Oshodi traffic with gala & water
+71. [x] Active street hawkers weaving between slow Third Mainland / Oshodi traffic with gala & water
 72. [ ] LASTMA traffic officers directing junctions with hand gestures
-73. [ ] Bus-stop boarding queues where NPCs wait for and board arriving Danfos/BRTs
+73. [x] Bus-stop boarding queues where NPCs wait for and board arriving Danfos/BRTs
 74. [ ] Street vendor stalls with animated grilling, serving & customer idle chats
 75. [ ] Church/mosque gathering crowds on Sunday mornings & Friday afternoons
 76. [ ] Campus student groups walking & chatting at UNILAG, LASU, Covenant & Ijagun

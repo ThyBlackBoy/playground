@@ -434,6 +434,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   }
 
   const speedBumps = [];
+  const busShelters = [];
   if (lod === 0 && roadSegments.length && !suppressBuildings) {
     const streetEdges = buildRegionalStreetEdges({
       roads: roadSegments, style: streetStyle, water: waterBoxes, buildings: tileColliders,
@@ -446,6 +447,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     });
     if (detail.mesh) tileGroup.add(detail.mesh);
     speedBumps.push(...detail.bumps);
+    busShelters.push(...detail.shelters);
   }
 
   const castsShadow = lod === 0;
@@ -506,5 +508,5 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     applyWetBeach(ground, rasterizeWetBeach(beachPolygons, shorelineBounds), materials.waterUniforms);
   }
   tileGroup.add(ground);
-  return { tileGroup, ground, waterFeatures, tileColliders, roadSegments, roadSpots, speedBumps, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) + (ground.userData.wetBeach?.image.data.byteLength || 0) };
+  return { tileGroup, ground, waterFeatures, tileColliders, roadSegments, roadSpots, speedBumps, busShelters, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) + (ground.userData.wetBeach?.image.data.byteLength || 0) };
 }

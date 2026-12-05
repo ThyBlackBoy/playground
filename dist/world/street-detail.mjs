@@ -55,10 +55,11 @@ export function querySpeedBump(index, x, z) {
   return null;
 }
 
-export function buildStreetDetail({ roads, style, elevation, water, buildings, urban, budget = 260, bumpBudget = 8 }) {
+export function buildStreetDetail({ roads, style, elevation, water, buildings, urban, budget = 260, bumpBudget = 8, shelterBudget = 6 }) {
   const positions = [];
   const colors = [];
   const bumps = [];
+  const shelters = [];
   const tint = new THREE.Color();
   const waterList = water || [];
   const buildingList = buildings || [];
@@ -170,7 +171,7 @@ export function buildStreetDetail({ roads, style, elevation, water, buildings, u
     }
 
     // Bus-stop lay-by with shelter on wider streets, roughly one per 90 m of road.
-    if (road.rw >= 9 && len >= 60 && hashRoad(road, 7) > 0.45) {
+    if (road.rw >= 4.5 && len >= 20 && shelters.length < shelterBudget && hashRoad(road, 7) > 0.5) {
       const t = 0.35 + hashRoad(road, 8) * 0.3;
       const side = hashRoad(road, 9) > 0.5 ? 1 : -1;
       const base = pointOn(road, t, side * (halfW + 2.7), 0);
@@ -192,6 +193,7 @@ export function buildStreetDetail({ roads, style, elevation, water, buildings, u
         // Flat canopy and bench
         const roof = [at(-2.5, -1.05, 2.45), at(-2.5, 1.05, 2.45), at(2.5, 1.05, 2.5), at(2.5, -1.05, 2.5)];
         quad(roof, roofHex, shade);
+        shelters.push({ x: base[0], z: base[2], y: gy, dirX: dx, dirZ: dz, sideX: sx, sideZ: sz });
         const bench = [at(-1.6, -0.55, 0.45), at(-1.6, 0.05, 0.45), at(1.6, 0.05, 0.5), at(1.6, -0.55, 0.5)];
         quad(bench, 0x6b4a2f, shade);
         pieces += 3;
@@ -210,5 +212,5 @@ export function buildStreetDetail({ roads, style, elevation, water, buildings, u
     mesh.receiveShadow = true;
     mesh.castShadow = false;
   }
-  return { mesh, bumps };
+  return { mesh, bumps, shelters };
 }
