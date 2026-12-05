@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { normalImpactImpulse, transferRoadImpulse } from '../dist/vehicles/road-impact.mjs';
 import { buildRoadNetwork, sampleTrafficLane } from '../dist/world/road-network.mjs';
-import { rebuildStaticWorld, resolveNpcSolidAndGround, resolvePlayerSolid, syncDynamicActors } from '../dist/world/spatial-grid.mjs';
+import { rebuildStaticWorld, resolveNpcSolidAndGround, resolveVehicleSolid, resolvePlayerSolid, syncDynamicActors } from '../dist/world/spatial-grid.mjs';
 import { isJunctionRedLight, setTrafficRoute, stepTrafficCar } from '../dist/world/traffic-driving.mjs';
 
 function road(x1, z1, x2, z2, y = 0, options = {}) {
@@ -121,4 +122,32 @@ test('junction traffic lights alternate NS and EW phases so cross-traffic never 
   // Phase 12..23: NS red (true), EW green (false)
   assert.equal(isJunctionRedLight(nsEdge, 16), true);
   assert.equal(isJunctionRedLight(ewEdge, 16), false);
+});
+
+test('vehicle contact impulses conserve momentum and respect restitution', () => {
+  const m1 = 1530, m2 = 2450, before = 14;
+  const impulse = normalImpactImpulse(before, m1, m2, 0.12);
+  const a = before - impulse / m1;
+  const b = impulse / m2;
+  assert.ok(Math.abs(a * m1 + b * m2 - before * m1) < 1e-8);
+  assert.ok(Math.abs(b - a - before * 0.12) < 1e-8);
+  assert.equal(normalImpactImpulse(-3, m1, m2, 0.12), 0);
+  const wall = normalImpactImpulse(before, m1, Infinity, 0.12);
+  assert.ok(Math.abs(before - wall / m1 + before * 0.12) < 1e-8);
+});
+
+test('road solid solver reports the normal and approach speed of a wall impact', () => {
+  const wall = { minX: -20, maxX: 20, minZ: 2, maxZ: 3, maxY: 8 };
+  rebuildStaticWorld({ colliders: [wall] });
+  syncDynamicActors({});
+  const vehicle = { kind: 'danfo', state: { vx: 3, vz: 12 }, root: { position: { x: 0, z: -1 } } };
+  const result = resolveVehicleSolid(vehicle, 0.3, 0.2, 0, 0, [wall], {});
+  assert.equal(result.hitHard, true);
+  assert.ok(Math.abs(result.normalX) < 1e-8);
+  assert.equal(result.normalZ, -1);
+  assert.equal(result.closing, 12);
+  const traffic = { root: { rotation: { y: 0 } }, speed: 4, cruise: 10 };
+  transferRoadImpulse(traffic, 3, 4);
+  assert.equal(traffic.speed, 8);
+  assert.ok(traffic.impactOffsetX > 0);
 });

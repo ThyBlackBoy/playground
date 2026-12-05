@@ -29,6 +29,7 @@ export function createSoundEngine() {
   let noiseBuf = null;
   let ambClock = 0;
   let lastHorn = -Infinity;
+  let lastImpact = -Infinity;
 
   function ensureContext() {
     if (unlocked || typeof window === 'undefined') return;
@@ -187,6 +188,26 @@ function onFirstGesture() {
     }
   }
 
+  function playVehicleImpact(strength) {
+    if (!unlocked || muted || !noiseBuf || ctx.state !== 'running' || strength < 2) return;
+    const now = ctx.currentTime;
+    if (now - lastImpact < 0.32) return;
+    lastImpact = now;
+    const src = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    src.buffer = noiseBuf;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1050, now);
+    filter.frequency.exponentialRampToValueAtTime(130, now + 0.22);
+    filter.Q.value = 1.45;
+    gain.gain.setValueAtTime(Math.min(0.65, strength * 0.065), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+    src.connect(filter).connect(gain).connect(masterGain);
+    src.start(now, 0, 0.24);
+    if (strength >= 5) playTrafficHorn(0, 3);
+  }
+
   function playTrafficHorn(distance, variant) {
     if (!unlocked || muted || !ctx || ctx.state !== 'running' || distance > 42) return;
     const now = ctx.currentTime;
@@ -329,6 +350,7 @@ function onFirstGesture() {
     triggerSonicBoom,
     triggerThunder,
     playTrafficHorn,
+    playVehicleImpact,
     updateVehicleEngine,
     playFootstep,
     setMuted(m) { muted = Boolean(m); },

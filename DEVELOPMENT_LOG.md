@@ -44,3 +44,8 @@
 ## 2026-12-05 - Epic 1: dry pedestrian movement
 - Preserve streamed water rings for gameplay, including island holes, and combine them with the Lagos coastal fallback. Ambient and assigned citizens, stall actors, the Agbero chase and the ground tag bot now reject wet placements or steps. Vehicle shoves also respect the shoreline.
 - Added a regression for polygon holes, offshore spawns and shoreline sliding. Reused coordinate scratch storage in the DEM query path.
+
+## 2026-12-05 - Epic 1: directional vehicle impacts
+- Reused OBB contact normals for relative-speed impulses with class-based masses. Glancing motion survives a scrape, barriers rebound the car, and traffic receives a bounded displacement before recovering its lane.
+- Added suspension and camera feedback plus a rate-limited procedural crunch and horn for strong player impacts. Added wall-normal and momentum/restitution regressions.
+- Remaining Epic 1 work: predictive pedestrian avoidance, stumble feedback and impact skid/smoke in a live street test.

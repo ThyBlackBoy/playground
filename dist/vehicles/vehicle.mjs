@@ -1,3 +1,4 @@
+import { normalImpactImpulse, roadVehicleMass, transferRoadImpulse } from './road-impact.mjs';
 // Shared arcade Vehicle base with raycast suspension & surface grip (GAME-DESIGN §9.1, §9.3).
 //
 // No external physics engine: 4-point (or 3-point) terrain raycast suspension computes
@@ -93,6 +94,10 @@ export function createVehicle({
     steer: 0,
     bodyRoll: 0,
     bodyPitch: 0,
+    impactPitch: 0,
+    impactYawRate: 0,
+    impactShake: 0,
+    impactStrength: 0,
     suspBounce: 0,
     suspVel: 0,
     surface: 'grass',
@@ -152,10 +157,15 @@ export function createVehicle({
         slider.position.z = slider.userData.closedZ - openAmt * 0.85;
       }
     }
-    if (!state.occupied && state.doorTimer <= 0 && Math.abs(state.speed) < 0.01 && Math.abs(state.suspVel) < 0.01 && Math.abs(state.vx) < 0.01 && Math.abs(state.vz) < 0.01) {
+    if (!state.occupied && state.doorTimer <= 0 && Math.abs(state.speed) < 0.01 && Math.abs(state.suspVel) < 0.01 && Math.abs(state.vx) < 0.01 && Math.abs(state.vz) < 0.01 && state.impactShake < 0.005) {
       return;
     }
     state.rattleClock += safeDt;
+    state.impactStrength = 0;
+    state.impactPitch = expSpring(state.impactPitch, 0, 10, safeDt);
+    state.impactShake = expSpring(state.impactShake, 0, 10, safeDt);
+    state.impactYawRate = expSpring(state.impactYawRate, 0, 7, safeDt);
+    root.rotation.y += state.impactYawRate * safeDt;
 
     const throttle = state.occupied && driverInput ? (driverInput.forward || 0) : 0;
     const steerIn = state.occupied && driverInput ? -(driverInput.right || 0) : 0;
@@ -212,18 +222,32 @@ export function createVehicle({
     state.speed = fwdVel;
 
     // §9c: Oriented Bounding Box (OBB) collision vs buildings, nearest 3 vehicles, player & animals.
-    // Building/vehicle impact stops forward motion with ~0.1 restitution bounce (no wall-sliding rails!).
+    // Normal impulse preserves glancing motion and transfers momentum to the other vehicle.
     const nextX = root.position.x + state.vx * safeDt;
     const nextZ = root.position.z + state.vz * safeDt;
     resolveVehicleSolid(api, nextX, nextZ, root.position.y, newYaw, colliders, _vehColOut, terrain);
     root.position.x = _vehColOut.x;
     root.position.z = _vehColOut.z;
-    if (_vehColOut.hitHard) {
-      fwdVel = -fwdVel * 0.1;
-      latVel = 0;
-      state.vx = _fwd.x * fwdVel;
-      state.vz = _fwd.z * fwdVel;
+    if (_vehColOut.hitHard && _vehColOut.closing > 0) {
+      const other = _vehColOut.otherVehicle;
+      const ownMass = roadVehicleMass(api);
+      const otherMass = roadVehicleMass(other);
+      const impulse = normalImpactImpulse(_vehColOut.closing, ownMass, otherMass, 0.12);
+      const nx = _vehColOut.normalX;
+      const nz = _vehColOut.normalZ;
+      const deltaSpeed = impulse / ownMass;
+      state.vx += nx * deltaSpeed;
+      state.vz += nz * deltaSpeed;
+      fwdVel = state.vx * _fwd.x + state.vz * _fwd.z;
       state.speed = fwdVel;
+      state.impactStrength = deltaSpeed;
+      if (deltaSpeed > 1.2) {
+        state.impactPitch = clamp(-(_fwd.x * nx + _fwd.z * nz) * deltaSpeed * 0.013, -0.16, 0.16);
+        state.impactYawRate = clamp((nx * _fwd.z - nz * _fwd.x) * deltaSpeed * 0.12, -1.5, 1.5);
+        state.impactShake = Math.min(1, deltaSpeed / 12);
+        state.suspVel += Math.min(0.6, deltaSpeed * 0.044);
+      }
+      transferRoadImpulse(other, -nx * impulse / otherMass, -nz * impulse / otherMass);
     } else if (_vehColOut.hitActor) {
       fwdVel *= 0.85;
       state.vx = _fwd.x * fwdVel + _right.x * latVel;
@@ -280,7 +304,7 @@ export function createVehicle({
     const turnSign = leanIntoTurn ? -1 : 1;
     const turnRoll = clamp(state.steer * (fwdVel / maxSpeed) * rollGain * turnSign, -0.18, 0.18);
 
-    state.bodyPitch = expSpring(state.bodyPitch, state.slopePitch + accelPitch, 9.0, safeDt);
+    state.bodyPitch = expSpring(state.bodyPitch, state.slopePitch + accelPitch + state.impactPitch, 9.0, safeDt);
     state.bodyRoll = expSpring(state.bodyRoll, slopeRoll + turnRoll, 9.0, safeDt);
 
     if (bodyPivot) {

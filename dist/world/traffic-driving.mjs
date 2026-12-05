@@ -44,6 +44,9 @@ export function isJunctionRedLight(edge, signalClock) {
 export function stepTrafficCar(car, dt, wetness, horn, signalClock = null) {
   const edge = car.edge;
   const pos = car.root.position;
+  const recover = Math.exp(-4.5 * dt);
+  car.impactOffsetX = (car.impactOffsetX || 0) * recover;
+  car.impactOffsetZ = (car.impactOffsetZ || 0) * recover;
   const remaining = Math.max(0, edge.len - car.distance);
   const brake = 5.2 - wetness * 1.6;
   const yaw = car.root.rotation.y;
@@ -99,7 +102,7 @@ export function stepTrafficCar(car, dt, wetness, horn, signalClock = null) {
       car.speed += Math.max(-brake * dt * 2, 0 - car.speed);
       car.distance += Math.min(car.speed * dt, Math.max(0, free));
       sampleTrafficLane(car.edge, car.distance, car.previous, car.next, lanePoint);
-      pos.x = lanePoint.x; pos.y = lanePoint.y; pos.z = lanePoint.z;
+      pos.x = lanePoint.x + car.impactOffsetX; pos.y = lanePoint.y; pos.z = lanePoint.z + car.impactOffsetZ;
       return;
     }
   }
@@ -122,9 +125,9 @@ export function stepTrafficCar(car, dt, wetness, horn, signalClock = null) {
   car.distance = Math.min(car.distance, car.edge.len);
 
   sampleTrafficLane(car.edge, car.distance, car.previous, car.next, lanePoint);
-  pos.x = lanePoint.x + weaveX;
+  pos.x = lanePoint.x + weaveX + car.impactOffsetX;
   pos.y = lanePoint.y;
-  pos.z = lanePoint.z + weaveZ;
+  pos.z = lanePoint.z + weaveZ + car.impactOffsetZ;
   const turnDelta = Math.atan2(Math.sin(car.edge.yaw - yaw), Math.cos(car.edge.yaw - yaw));
   car.root.rotation.y += turnDelta * (1 - Math.exp(-8 * dt));
 }

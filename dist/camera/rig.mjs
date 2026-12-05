@@ -402,7 +402,8 @@ export function createCameraRig({
     const vState = vehicle.state;
     const spd = Math.abs(vState.speed);
     const cockpit = state.mode === 'FP';
-    state.roll = expSpring(state.roll, vState.bodyRoll * (cockpit ? 0.45 : 0.30), 7.5, safeDt);
+    const impact = (vState.impactShake || 0) * Math.sin((vState.rattleClock || 0) * 46);
+    state.roll = expSpring(state.roll, vState.bodyRoll * (cockpit ? 0.45 : 0.30) + impact * 0.035, 7.5, safeDt);
 
     if (cockpit) {
       mountedFirstPerson = true;
@@ -452,7 +453,7 @@ export function createCameraRig({
     camera.near = 0.1;
     camera.updateProjectionMatrix();
 
-    _pivot.set(vPos.x, vPos.y + 1.55, vPos.z);
+    _pivot.set(vPos.x, vPos.y + 1.55 + impact * 0.07, vPos.z);
     const cosP = Math.cos(state.pitch);
     _tpDesiredPos.set(
       _pivot.x + Math.sin(state.yaw) * cosP * wantDist,

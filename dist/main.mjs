@@ -823,6 +823,7 @@ if (input.consumeTeleport()) {
     const v = vehicles[i];
     if (!v.root.visible) continue;
     v.update(dt, v === activeVehicle ? input.state : null);
+    if (v === activeVehicle && v.state.impactStrength >= 2) sound.playVehicleImpact(v.state.impactStrength);
   }
 
   if (aerial.state.active) {

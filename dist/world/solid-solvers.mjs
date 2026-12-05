@@ -1,3 +1,4 @@
+import { recordRoadContact } from '../vehicles/road-impact.mjs';
 import { keepNpcOnDryLand } from './water-coverage.mjs';
 const dryNpcStep = { x: 0, z: 0 };
 // Narrowphase Solid-World Collision & Grounding Solvers (§9a–9c, §9f).
@@ -260,6 +261,8 @@ export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackCollid
 
   out.hitHard = false;
   out.hitActor = false;
+  out.closing = 0;
+  out.otherVehicle = null;
 
   const boxes = gatherNearbyAabbs(x, z, fallbackColliders);
   const cx = Math.floor(x * INV_CELL);
@@ -302,6 +305,7 @@ export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackCollid
         x += _pushTmp.dx;
         z += _pushTmp.dz;
         out.hitHard = true;
+        recordRoadContact(out, veh, null, _pushTmp.dx, _pushTmp.dz);
       }
     }
 
@@ -314,6 +318,7 @@ export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackCollid
         x += _pushTmp.dx;
         z += _pushTmp.dz;
         out.hitHard = true;
+        recordRoadContact(out, veh, o.ref, _pushTmp.dx, _pushTmp.dz);
       }
     }
   }
@@ -330,6 +335,7 @@ export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackCollid
             x -= _pushTmp.dx;
             z -= _pushTmp.dz;
             out.hitHard = true;
+            recordRoadContact(out, veh, null, -_pushTmp.dx, -_pushTmp.dz);
           } else if (a.kind === 3 && a.ref) {
             const pMag = Math.hypot(_pushTmp.dx, _pushTmp.dz) || 1;
             const cap = Math.min(MAX_FRAME_PUSH_M, pMag);
