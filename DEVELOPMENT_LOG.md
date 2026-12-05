@@ -49,3 +49,8 @@
 - Reused OBB contact normals for relative-speed impulses with class-based masses. Glancing motion survives a scrape, barriers rebound the car, and traffic receives a bounded displacement before recovering its lane.
 - Added suspension and camera feedback plus a rate-limited procedural crunch and horn for strong player impacts. Added wall-normal and momentum/restitution regressions.
 - Remaining Epic 1 work: predictive pedestrian avoidance, stumble feedback and impact skid/smoke in a live street test.
+
+## 2026-12-05 - Epic 1: pedestrian evasions and impact feedback
+- Nearby ambient citizens predict approaching road vehicles and sidestep through the dry-land solver. Contact adds a brief stumble to ambient and assigned citizens, with a cooldown on the player warning and horn.
+- Strong impacts reuse the existing dust pool for tyre puffs. Added approach, retreat, slow-speed and stacked-road avoidance regression cases.
+- Reference review: sampled all five posts. The PH Lifestyle post supplied a still. Use layered curb/detail zones, time-dependent water glints, readable vehicle silhouettes, terrain-scale vistas and warm lighting around separate furnished room zones as benchmarks for original Nigerian scenes.

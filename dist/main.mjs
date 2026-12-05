@@ -660,6 +660,9 @@ function activeInteractable() {
   return zuma.findNearestInteractable(loco.root.position) || street.getActivePrompt();
 }
 
+let pedestrianWarningCooldown = 0;
+let skidCooldown = 0;
+
 function stepSimulation(dt) {
   if (flightReplay.playing) {
     flightReplay.update(dt);
@@ -819,11 +822,28 @@ if (input.consumeTeleport()) {
     animals: features?.wildlife?.streetAnimals
   });
 
+  pedestrianWarningCooldown = Math.max(0, pedestrianWarningCooldown - dt);
+  skidCooldown = Math.max(0, skidCooldown - dt);
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
     if (!v.root.visible) continue;
     v.update(dt, v === activeVehicle ? input.state : null);
-    if (v === activeVehicle && v.state.impactStrength >= 2) sound.playVehicleImpact(v.state.impactStrength);
+    if (v !== activeVehicle) continue;
+    if (v.state.impactStrength >= 2) sound.playVehicleImpact(v.state.impactStrength);
+    if (v.state.impactStrength >= 4 && skidCooldown === 0) {
+      const p = v.root.position;
+      const yaw = v.root.rotation.y;
+      const x = p.x - Math.sin(yaw) * 0.8;
+      const z = p.z - Math.cos(yaw) * 0.8;
+      loco.emitLandingBurst(x, terrain.height(x, z), z, 7);
+      skidCooldown = 0.35;
+    }
+    if (v.state.pedestrianHit && pedestrianWarningCooldown === 0) {
+      hud.showToast('Easy! Watch for pedestrians.', 2.5);
+      sound.playTrafficHorn(4, 2);
+      pedestrianWarningCooldown = 4;
+    }
+    loco.updateDust(dt);
   }
 
   if (aerial.state.active) {
@@ -916,7 +936,7 @@ if (input.consumeTeleport()) {
     zuma.update(dt, focusPos);
   }
   sky.update(dt, time.state, focusPos, terrain.realMode);
-  life.update(dt, focusPos);
+  life.update(dt, focusPos, activeVehicle);
   windGrass.update(dt, focusPos, aerial.state.active, time.state.windStrength);
   features.update(dt, focusPos, _focusVel);
   weather.update(dt, focusPos, time.state, features.localRain);

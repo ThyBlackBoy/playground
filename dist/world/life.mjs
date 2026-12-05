@@ -1,3 +1,4 @@
+import { pedestrianEscapeSide } from './pedestrian-avoidance.mjs';
 // Ambient Nigerian Living World: Moving Yellow Danfo Traffic, Wheeling Sky Birds, and
 // Fully-Rigged, Skeletal-Animated Diverse Nigerian Citizens (Blender 5.3 + Mixamo Mocap).
 //
@@ -416,6 +417,7 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
       scale: 0.95 + rng() * 0.11,
       phaseOffset: rng() * 3.2,
       farAccum: 0,
+      dodgeX: 0, dodgeZ: 0, dodgeTime: 0, stumble: 0,
       holder: null,
       mixer: null,
       idleAct: null,
@@ -614,7 +616,7 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
   let clock = 0;
   let trafficTick = 0;
 
-  function update(dt, focusPos) {
+  function update(dt, focusPos, driver = null) {
     const safeDt = Math.min(dt, 0.05);
     clock += safeDt;
     trafficTick++;
@@ -644,8 +646,31 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         }
 
         const ang = n.angle + clock * n.angVel;
-        const wx = n.cx + Math.cos(ang) * n.radius;
-        const wz = n.cz + Math.sin(ang) * n.radius;
+        const anchorX = n.cx + Math.cos(ang) * n.radius;
+        const anchorZ = n.cz + Math.sin(ang) * n.radius;
+        const side = n.holder.visible
+          ? pedestrianEscapeSide(driver, n.holder.position.x, n.holder.position.y, n.holder.position.z, i % 2 ? -1 : 1)
+          : 0;
+        if (side && n.dodgeTime <= 0) {
+          const speed = Math.hypot(driver.state.vx, driver.state.vz);
+          n.dodgeX = side * 3.1 * driver.state.vz / speed;
+          n.dodgeZ = -side * 3.1 * driver.state.vx / speed;
+          if (terrain.isWaterAt?.(anchorX + n.dodgeX, anchorZ + n.dodgeZ)) {
+            n.dodgeX *= -1;
+            n.dodgeZ *= -1;
+          }
+          n.dodgeTime = 1.1;
+        } else {
+          n.dodgeTime = Math.max(0, n.dodgeTime - safeDt * 2);
+          if (n.dodgeTime === 0) {
+            const settle = Math.exp(-2.2 * safeDt * 2);
+            n.dodgeX *= settle;
+            n.dodgeZ *= settle;
+          }
+        }
+        n.stumble = Math.max(0, n.stumble - safeDt * 2);
+        const wx = anchorX + n.dodgeX;
+        const wz = anchorZ + n.dodgeZ;
         const distSq = (wx - fx) * (wx - fx) + (wz - fz) * (wz - fz);
 
         if (distSq > 13225 || !resolveNpcSolidAndGround(n, wx, wz, safeDt * 2, terrain, colliders)) {
@@ -685,7 +710,9 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         }
 
         n.holder.position.set(rx, wy, rz);
+        if (n.dodgeTime > 0) heading = Math.atan2(n.dodgeX, n.dodgeZ);
         n.holder.rotation.y = heading;
+        n.holder.rotation.z = Math.sin(n.stumble * 12) * n.stumble * 0.26;
         const isSnowing = (ENVIRONMENT_UNIFORMS.uSnow?.value || 0) > 0.22;
         const isRaining = !isSnowing && (ENVIRONMENT_UNIFORMS.uRain?.value || 0) > 0.22;
         if (n.rainGear && n.rainGear.visible !== isRaining) n.rainGear.visible = isRaining;

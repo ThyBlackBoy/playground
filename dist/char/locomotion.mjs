@@ -553,6 +553,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     root,
     model: rig.model,
     emitLandingBurst,
+    updateDust,
     update,
     updateSeated,
     dispose() {

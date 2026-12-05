@@ -263,6 +263,7 @@ export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackCollid
   out.hitActor = false;
   out.closing = 0;
   out.otherVehicle = null;
+  out.pedestrianHit = false;
 
   const boxes = gatherNearbyAabbs(x, z, fallbackColliders);
   const cx = Math.floor(x * INV_CELL);
@@ -354,6 +355,14 @@ export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackCollid
             if (!terrain || keepNpcOnDryLand(terrain, position.x, position.z, nextX, nextZ, dryNpcStep)) {
               position.x = terrain ? dryNpcStep.x : nextX;
               position.z = terrain ? dryNpcStep.z : nextZ;
+              if (a.ref.solidX !== undefined) {
+                a.ref.solidX = position.x;
+                a.ref.solidZ = position.z;
+              }
+            }
+            if (Math.hypot(veh.state.vx, veh.state.vz) > 4.5) {
+              a.ref.stumble = 0.55;
+              out.pedestrianHit = true;
             }
             out.hitActor = true;
           }

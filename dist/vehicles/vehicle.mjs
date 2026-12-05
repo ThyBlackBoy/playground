@@ -98,6 +98,7 @@ export function createVehicle({
     impactYawRate: 0,
     impactShake: 0,
     impactStrength: 0,
+    pedestrianHit: false,
     suspBounce: 0,
     suspVel: 0,
     surface: 'grass',
@@ -162,6 +163,7 @@ export function createVehicle({
     }
     state.rattleClock += safeDt;
     state.impactStrength = 0;
+    state.pedestrianHit = false;
     state.impactPitch = expSpring(state.impactPitch, 0, 10, safeDt);
     state.impactShake = expSpring(state.impactShake, 0, 10, safeDt);
     state.impactYawRate = expSpring(state.impactYawRate, 0, 7, safeDt);
@@ -226,6 +228,7 @@ export function createVehicle({
     const nextX = root.position.x + state.vx * safeDt;
     const nextZ = root.position.z + state.vz * safeDt;
     resolveVehicleSolid(api, nextX, nextZ, root.position.y, newYaw, colliders, _vehColOut, terrain);
+    state.pedestrianHit = _vehColOut.pedestrianHit;
     root.position.x = _vehColOut.x;
     root.position.z = _vehColOut.z;
     if (_vehColOut.hitHard && _vehColOut.closing > 0) {

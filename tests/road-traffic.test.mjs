@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { normalImpactImpulse, transferRoadImpulse } from '../dist/vehicles/road-impact.mjs';
 import { buildRoadNetwork, sampleTrafficLane } from '../dist/world/road-network.mjs';
 import { rebuildStaticWorld, resolveNpcSolidAndGround, resolveVehicleSolid, resolvePlayerSolid, syncDynamicActors } from '../dist/world/spatial-grid.mjs';
+import { pedestrianEscapeSide } from '../dist/world/pedestrian-avoidance.mjs';
 import { isJunctionRedLight, setTrafficRoute, stepTrafficCar } from '../dist/world/traffic-driving.mjs';
 
 function road(x1, z1, x2, z2, y = 0, options = {}) {
@@ -150,4 +151,14 @@ test('road solid solver reports the normal and approach speed of a wall impact',
   transferRoadImpulse(traffic, 3, 4);
   assert.equal(traffic.speed, 8);
   assert.ok(traffic.impactOffsetX > 0);
+});
+
+test('pedestrians evade an approaching car on their level and side of the lane', () => {
+  const car = { root: { position: { x: 0, y: 0, z: 0 } }, state: { vx: 0, vz: 10 } };
+  assert.equal(pedestrianEscapeSide(car, -1, 0, 9, 1), -1);
+  assert.equal(pedestrianEscapeSide(car, 1, 0, 9, -1), 1);
+  assert.equal(pedestrianEscapeSide(car, 0, 5, 9, 1), 0);
+  assert.equal(pedestrianEscapeSide(car, 0, 0, -9, 1), 0);
+  car.state.vz = 2;
+  assert.equal(pedestrianEscapeSide(car, 0, 0, 1, 1), 0);
 });

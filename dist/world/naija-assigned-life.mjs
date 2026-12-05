@@ -402,8 +402,9 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
         actor.mixer.update(i * 0.23);
         s.parent.add(actor.holder);
         const solidHolder = { visible: false, position: new THREE.Vector3() };
-        allActors.push({ actor, solidHolder });
-        solidNpcs.push({ holder: solidHolder });
+        const solid = { holder: solidHolder, stumble: 0 };
+        allActors.push({ actor, solidHolder, solid });
+        solidNpcs.push(solid);
         if (s.agberoIdx !== undefined) agberoStops[s.agberoIdx].actor = actor;
       } catch {}
     }
@@ -571,6 +572,8 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
     for (let i = 0; i < allActors.length; i++) {
       if ((i & 1) !== oddFrame) continue;
       const entry = allActors[i];
+      entry.solid.stumble = Math.max(0, entry.solid.stumble - safeDt * 2);
+      entry.actor.holder.rotation.z = Math.sin(entry.solid.stumble * 12) * entry.solid.stumble * 0.3;
       const nightRest = isLateNight && (i % 3 !== 0);
       entry.actor.holder.visible = !nightRest;
       if (nightRest) { entry.solidHolder.visible = false; continue; }
