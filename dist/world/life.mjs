@@ -458,34 +458,70 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
       const holder = new THREE.Group();
       holder.add(cloned);
 
-      // Weather-reactive NPC wardrobe (auto-equips umbrella/raincoat in Rain & thick winter puffer/scarf/beanie in Snow!)
+      // Sculpted weather-reactive NPC wardrobe (curved 12-panel dome umbrella + quilted puffer winter parka)
       if (!createLivingWorld._weatherGeos) {
-        const umbPole = new THREE.CylinderGeometry(0.015, 0.015, 0.95, 5);
+        // 1. Curved 12-panel spherical dome umbrella with finial tip, chrome shaft & curved wooden J-handle
+        const rainParts = [];
+        const umbPole = new THREE.CylinderGeometry(0.014, 0.014, 0.94, 6);
         umbPole.translate(0.24, 1.56, 0.12);
-        const umbDome = new THREE.ConeGeometry(0.62, 0.24, 8);
-        umbDome.translate(0.24, 2.08, 0.12);
-        const rainCoat = new THREE.CylinderGeometry(0.21, 0.26, 0.72, 8);
-        rainCoat.translate(0, 1.06, 0);
-        const rainGeo = mergeGeometries([paintNonIndexed(umbPole, 0x262b33), paintNonIndexed(umbDome, 0x16a34a), paintNonIndexed(rainCoat, 0x1e3a5f)], false);
-        umbPole.dispose(); umbDome.dispose(); rainCoat.dispose();
+        rainParts.push(paintNonIndexed(umbPole, 0x9ca3af));
+        const jHandle = new THREE.TorusGeometry(0.055, 0.016, 6, 10, Math.PI);
+        jHandle.rotateZ(Math.PI);
+        jHandle.translate(0.185, 1.09, 0.12);
+        rainParts.push(paintNonIndexed(jHandle, 0x6b3f1d));
+        const canopy = new THREE.SphereGeometry(0.64, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.36);
+        canopy.scale(1.0, 0.72, 1.0);
+        canopy.translate(0.24, 1.72, 0.12);
+        rainParts.push(paintNonIndexed(canopy, 0x0f766e));
+        const trimRim = new THREE.TorusGeometry(0.575, 0.016, 5, 16);
+        trimRim.rotateX(Math.PI * 0.5);
+        trimRim.translate(0.24, 1.92, 0.12);
+        rainParts.push(paintNonIndexed(trimRim, 0xf2b705));
+        const finial = new THREE.CylinderGeometry(0.008, 0.022, 0.10, 6);
+        finial.translate(0.24, 2.22, 0.12);
+        rainParts.push(paintNonIndexed(finial, 0x1f2937));
+        const rainGeo = mergeGeometries(rainParts, false);
+        for (const p of rainParts) p.dispose();
 
-        const puffer = new THREE.CylinderGeometry(0.26, 0.28, 0.68, 8);
-        puffer.translate(0, 1.12, 0);
-        const scarf = new THREE.TorusGeometry(0.16, 0.055, 6, 12);
-        scarf.rotateX(Math.PI * 0.5);
-        scarf.translate(0, 1.46, 0);
-        const beanie = new THREE.SphereGeometry(0.145, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58);
+        // 2. Sculpted quilted winter puffer parka (3 stacked rounded baffles, shoulder pads, draped scarf & ribbed beanie)
+        const winParts = [];
+        for (let b = 0; b < 3; b++) {
+          const baffle = new THREE.SphereGeometry(0.265 - b * 0.012, 10, 7);
+          baffle.scale(1.06, 0.46, 0.78);
+          baffle.translate(0, 0.96 + b * 0.18, 0);
+          winParts.push(paintNonIndexed(baffle, b % 2 === 0 ? 0x1e3a5f : 0x172d4a));
+        }
+        const zipLine = new THREE.BoxGeometry(0.035, 0.58, 0.05);
+        zipLine.translate(0, 1.14, 0.20);
+        winParts.push(paintNonIndexed(zipLine, 0xd1d5db));
+        for (const sx of [-0.24, 0.24]) {
+          const sh = new THREE.SphereGeometry(0.115, 8, 6);
+          sh.translate(sx, 1.36, 0);
+          winParts.push(paintNonIndexed(sh, 0x1e3a5f));
+        }
+        // Faux-fur lined collar + draped crimson wool scarf
+        const collar = new THREE.TorusGeometry(0.155, 0.055, 7, 14);
+        collar.rotateX(Math.PI * 0.5);
+        collar.translate(0, 1.46, 0);
+        winParts.push(paintNonIndexed(collar, 0xb91c1c));
+        const scarfTail = new THREE.BoxGeometry(0.09, 0.34, 0.045);
+        scarfTail.rotateZ(-0.12);
+        scarfTail.translate(0.08, 1.28, 0.21);
+        winParts.push(paintNonIndexed(scarfTail, 0xdc2626));
+        const beanie = new THREE.SphereGeometry(0.148, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.56);
         beanie.translate(0, 1.66, 0);
-        const pom = new THREE.SphereGeometry(0.045, 6, 6);
+        winParts.push(paintNonIndexed(beanie, 0x991b1b));
+        const cuff = new THREE.TorusGeometry(0.142, 0.026, 6, 12);
+        cuff.rotateX(Math.PI * 0.5);
+        cuff.translate(0, 1.67, 0);
+        winParts.push(paintNonIndexed(cuff, 0xf3f4f6));
+        const pom = new THREE.SphereGeometry(0.045, 7, 6);
         pom.translate(0, 1.82, 0);
-        const winterGeo = mergeGeometries([
-          paintNonIndexed(puffer, 0x1f2937),
-          paintNonIndexed(scarf, 0xdc2626),
-          paintNonIndexed(beanie, 0x991b1b),
-          paintNonIndexed(pom, 0xf8fafc)
-        ], false);
-        puffer.dispose(); scarf.dispose(); beanie.dispose(); pom.dispose();
-        const weatherMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+        winParts.push(paintNonIndexed(pom, 0xf8fafc));
+        const winterGeo = mergeGeometries(winParts, false);
+        for (const p of winParts) p.dispose();
+
+        const weatherMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.06 });
         createLivingWorld._weatherGeos = { rainGeo, winterGeo, weatherMat };
       }
       const { rainGeo, winterGeo, weatherMat } = createLivingWorld._weatherGeos;

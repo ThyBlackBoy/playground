@@ -108,7 +108,7 @@ export function createWeatherFronts({ scene }) {
     const stormVis = 0.55 + rainSeason * 0.45;
     stormMat.opacity = 0.72 * stormVis;
     // Hide giant conical rain shafts (realistic rain is rendered by ultra-fine falling rain streaks in weather.mjs)
-    shafts.visible = false;
+    shaftInst.visible = false;
     shaftMat.opacity = 0;
 
     let maxLocal = 0;

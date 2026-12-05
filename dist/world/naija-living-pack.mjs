@@ -259,37 +259,8 @@ export function createNaijaLivingPack({ scene, terrain, onThunder }) {
       }
     }
 
-    // #21 Rain gear: umbrellas over walkers + yellow nylon raincoats, only when raining
-    const rainW = timeState?.seasonWeights?.rainy ?? 0;
-    const showRainGear = rainW > 0.35 && focusPos.y < 60;
-    umbCanopyInst.visible = showRainGear; umbStickInst.visible = showRainGear; coatInst.visible = showRainGear;
-    if (showRainGear) {
-      for (let i = 0; i < UMB_COUNT; i++) {
-        const a = i * 2.4 + clock * 0.12;
-        const r = 5 + (i % 5) * 3.4;
-        const ux = focusPos.x + Math.cos(a) * r;
-        const uz = focusPos.z + Math.sin(a) * r;
-        const uy = focusPos.y + 2.35;
-        _dummy.position.set(ux, uy, uz);
-        _dummy.rotation.set(0, a, 0);
-        _dummy.scale.setScalar(1);
-        _dummy.updateMatrix();
-        umbCanopyInst.setMatrixAt(i, _dummy.matrix);
-        _dummy.position.set(ux, uy - 0.7, uz);
-        _dummy.updateMatrix();
-        umbStickInst.setMatrixAt(i, _dummy.matrix);
-        const cx = focusPos.x + Math.cos(a + 1.2) * (r + 2);
-        const cz = focusPos.z + Math.sin(a + 1.2) * (r + 2);
-        _dummy.position.set(cx, focusPos.y + 1.0, cz);
-        _dummy.rotation.set(0, 0, 0);
-        _dummy.scale.setScalar(0.9 + (i % 3) * 0.15);
-        _dummy.updateMatrix();
-        coatInst.setMatrixAt(i, _dummy.matrix);
-      }
-      umbCanopyInst.instanceMatrix.needsUpdate = true;
-      umbStickInst.instanceMatrix.needsUpdate = true;
-      coatInst.instanceMatrix.needsUpdate = true;
-    }
+    // #21 Rain gear handled directly on rigged NPCs in life.mjs (disable disembodied orbiting cones)
+    umbCanopyInst.visible = false; umbStickInst.visible = false; coatInst.visible = false;
 
     // #19 Harmattan Blowing Dust Streaks
     const isHarmattan = Boolean(timeState?.harmattan);

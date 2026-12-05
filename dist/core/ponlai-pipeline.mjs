@@ -202,7 +202,7 @@ export function createPonlaiPipeline({ renderer, scene, camera, environmentUnifo
     width = Math.max(1, w || 1280);
     height = Math.max(1, h || 720);
     if (broken || !composer) return;
-    const basePr = qualityId === 'high' ? (isTouch ? 1.5 : 2.0) : qualityId === 'low' ? 1.0 : (isTouch ? 1.0 : 1.2);
+    const basePr = qualityId === 'high' ? (isTouch ? 1.25 : 1.5) : qualityId === 'low' ? 1.0 : (isTouch ? 1.0 : 1.2);
     const pr = Math.min(basePr, window.devicePixelRatio || 1) * (qualityId === 'high' ? 1.0 : dynScale);
     composer.setPixelRatio(Math.max(0.75, pr));
     composer.setSize(width, height);

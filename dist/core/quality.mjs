@@ -41,15 +41,15 @@ export const QUALITY_PRESETS = Object.freeze({
   high: Object.freeze({
     id: 'high',
     label: 'High (Ultra)',
-    pixelRatioCap: IS_TOUCH_DEVICE ? 1.5 : 2.0,
-    shadowMapSize: 2048,
-    maxResidentTiles: 16,
+    pixelRatioCap: IS_TOUCH_DEVICE ? 1.25 : 1.5,
+    shadowMapSize: 1536,
+    maxResidentTiles: 12,
     pruneRadius: 3,
-    lod0Buildings: 1100,
-    lod1Buildings: 420,
-    lod2Buildings: 180,
-    maxRoadsPerTile: 1800,
-    maxTreesPerTile: 160,
+    lod0Buildings: 900,
+    lod1Buildings: 320,
+    lod2Buildings: 140,
+    maxRoadsPerTile: 1600,
+    maxTreesPerTile: 130,
     enableOverture: true,
     shadows: true
   })
