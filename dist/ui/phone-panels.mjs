@@ -16,6 +16,7 @@ export const APPS = [
   { id: 'beaches', icon: '🏖️', label: 'Beaches', bg: 'linear-gradient(135deg,#0284c7,#06b6d4)' },
   { id: 'games', icon: '🎮', label: 'Games', bg: 'linear-gradient(135deg,#e11d48,#f43f5e)' },
   { id: 'radio', icon: '🎵', label: 'Naija FM', bg: 'linear-gradient(135deg,#ea580c,#f59e0b)' },
+  { id: 'garage', icon: '\u{1F697}', label: 'Garage', bg: 'linear-gradient(135deg,#263653,#5277a5)' },
   { id: 'campuses', icon: '\u{1F393}', label: 'Campuses', bg: 'linear-gradient(135deg,#0e7c47,#34d399)' },
   { id: 'life', icon: '🏙️', label: 'City Life', bg: 'linear-gradient(135deg,#7c3aed,#c084fc)' },
   { id: 'air', icon: '🛩️', label: 'Rides', bg: 'linear-gradient(135deg,#dc2626,#fb7185)' },
@@ -469,6 +470,20 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
     }
   }
 
+  function renderGarage() {
+    appHeader('Garage', 'Summon a car');
+    for (const vehicle of deps.garageVehicles || []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'np-item';
+      button.textContent = vehicle.name;
+      button.addEventListener('click', () => {
+        if (deps.summonGarageVehicle?.(vehicle.id)) setOpen(false);
+      });
+      screenEl.appendChild(button);
+    }
+  }
+
   function renderAir() {
     appHeader('🛩️ Jets, Boost & Water', 'Instant Switch');
     const craftRow = document.createElement('div'); craftRow.className = 'np-row';
@@ -616,6 +631,7 @@ export function createPhonePanelRenderers({ screenEl, state, deps, setOpen, rend
       renderVenueDrops(ALL_CITY_LIFE_VENUES.filter((venue) => venue.category === 'Campus'));
     }
     else if (activeApp === 'air') renderAir();
+    else if (activeApp === 'garage') renderGarage();
     else if (activeApp === 'outfits') renderOutfits();
     else if (activeApp === 'spots') renderSpots();
     else if (activeApp === 'passport') renderPassportHub({

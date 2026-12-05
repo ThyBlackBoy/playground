@@ -83,3 +83,8 @@
 - Share seven coastal stops between map search and City Life. Check landward anchors against the game water polygons and replace old flat water/sand props with dry-side shelters and viewpoints.
 - Split Ibeno from inland Ibom Plaza and add Lekki and Finima. Retain Kuramo as a historic shore and give Eko Atlantic a separate landfall at the present seawall.
 - Geographic references: [Lagos beach survey](https://www.longdom.org/pdfdownload.php?aid=100591&download=open-access%2Fspatial-assessment-of-the-textural-characteristics-and-sorting-of-beach-deposits-on-the-barrier-lagoon-coastal-complex-lagos-niger-2381-8719-1000334.pdf), [Great Wall of Lagos](https://ekoatlantic.com/about/facts), [Bonny Explorer](https://explorer.discoverbonny.com/places/finima-beach), [Tarkwa Bay](https://www.wikidata.org/wiki/Q25042468), [Ibeno field survey](https://archive.mundusmaris.org/images/stories/projects/2018/WOD2018/Winners/EN_CalabarUnivTeam_21-24ys_Nigeria.pdf).
+
+## 2026-12-05 - Epic 3: executive sedan and phone garage
+- Built the Marina Executive V12 with original lofted bodywork, clearcoat, grille slats, LED strips, rotating alloy spokes and fixed calipers. It uses the common driving, suspension, crash and water response systems and a dedicated engine tone.
+- Added Phone Garage summons for the Marina V12 and existing G-Class. Check solid ground and nearby vehicles before parking. Hidden models no longer offer a driving prompt.
+- Reviewed the [Khronos CC0 Toy Car](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar), [Kenney CC0 Car Kit](https://kenney.nl/assets/car-kit), and [Quaternius CC0 Cars Pack](https://quaternius.com/packs/cars.html). The original batched mesh keeps the required silhouette and avoids a runtime asset download.

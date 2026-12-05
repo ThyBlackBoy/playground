@@ -1,3 +1,4 @@
+import { createExecutiveSedan } from './vehicles/executive-sedan.mjs';
 import { createWaterContactEffects } from './world/water-contact-fx.mjs';
 import { NIGHT_BRIDGE_RUN, NIGHT_BRIDGE_CHECKPOINTS } from './world/night-bridge-route.mjs';
 import { createFlightReplay } from './camera/flight-replay.mjs';
@@ -32,7 +33,7 @@ import { createHud } from './ui/hud.mjs';
 import { createWeatherPanel } from './ui/weather-panel.mjs';
 import { createSoundEngine } from './audio/audio.mjs';
 import { createWorldMap } from './ui/map.mjs';
-import { INTERACT_VEHICLE_RADIUS } from './vehicles/vehicle.mjs';
+import { INTERACT_VEHICLE_RADIUS, isPointInColliders } from './vehicles/vehicle.mjs';
 import { createDanfo } from './vehicles/danfo.mjs';
 import { createKeke } from './vehicles/keke.mjs';
 import { createOkada } from './vehicles/okada.mjs';
@@ -159,7 +160,12 @@ const luxurySuv = createLuxurySuv({
   spawn: { x: 8, z: 8, yaw: 0 }
 });
 luxurySuv.root.visible = false;
-const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja, okadaLagos, luxurySuv, heli, lagoonBoat];
+const executiveSedan = createExecutiveSedan({
+  scene, terrain, colliders: activeColliders, spawn: { x: 8, z: 13 }
+});
+executiveSedan.root.visible = false;
+const garageVehicles = [luxurySuv, executiveSedan];
+const vehicles = [danfoSuleja, kekeSuleja, danfoIkeja, okadaLagos, luxurySuv, executiveSedan, heli, lagoonBoat];
 
 let parkedAtLiveRoad = false;
 liveTiles.setOnTileBuilt(({ buildings, roads, roadSpawn, roadSpots, evicted }) => {
@@ -261,10 +267,37 @@ function findNearestVehicle(pos) {
   let bestD = INTERACT_VEHICLE_RADIUS;
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
+    if (!v.root.visible) continue;
     const d = Math.hypot(pos.x - v.root.position.x, pos.z - v.root.position.z);
     if (d < bestD) { bestD = d; best = v; }
   }
   return best;
+}
+
+function summonGarageVehicle(id) {
+  const vehicle = garageVehicles.find(entry => entry.id === id);
+  if (!vehicle || activeVehicle || aerial.state.active || !loco.state.grounded || loco.state.inWater) {
+    hud.showToast('Stand on solid ground to summon a car.');
+    return false;
+  }
+  const p = loco.root.position;
+  const yaw = loco.root.rotation.y;
+  for (let i = 0; i < 8; i++) {
+    const angle = yaw + i * Math.PI / 4;
+    const x = p.x + Math.sin(angle) * 5.6;
+    const z = p.z + Math.cos(angle) * 5.6;
+    if (terrain.isWaterAt?.(x, z) || isPointInColliders(x, z, 3.1, activeColliders)) continue;
+    if (vehicles.some(other => other !== vehicle && other.root.visible
+      && Math.hypot(other.root.position.x - x, other.root.position.z - z) < 5.7)) continue;
+    vehicle.root.position.set(x, terrain.height(x, z), z);
+    vehicle.root.rotation.y = yaw;
+    vehicle.state.vx = vehicle.state.vz = vehicle.state.speed = 0;
+    vehicle.root.visible = true;
+    hud.showToast(vehicle.name + ' is parked nearby. Press E to drive.');
+    return true;
+  }
+  hud.showToast('No parking space nearby. Move to an open spot.');
+  return false;
 }
 
 function enterVehicle(v) {
@@ -508,6 +541,7 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
   kekeSuleja.root.position.set(5, terrain.height(5, 6), 6);
   okadaLagos.root.visible = true;
   okadaLagos.root.position.set(-8.5, terrain.height(-8.5, 9), 9);
+  executiveSedan.root.visible = false;
   luxurySuv.root.visible = true;
   luxurySuv.root.position.set(9.5, terrain.height(9.5, 9), 9);
   heli.root.position.set(14, terrain.height(14, 12), 12);
@@ -559,6 +593,7 @@ function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeri
 }
 
 function returnToZumaSandbox() {
+  executiveSedan.root.visible = false;
   okadaLagos.root.visible = false;
   luxurySuv.root.visible = false;
   flightReplay.reset();
@@ -1026,7 +1061,7 @@ if (input.consumeTeleport()) {
 const features = createFeaturesHub({
   scene, rendererCore, debug, liveTiles, heroLandmarks, terrain, rig, loco, aerial, camRig, time, hud, vehicles, sandboxRoads: street.roadSegments, sound,
   onSolidsChanged: () => { featureSolidsDirty = true; },
-  triggerRealNigeriaSkyDrop, getActiveVehicle: () => activeVehicle, isRafPaused: () => rafPaused
+  triggerRealNigeriaSkyDrop, garageVehicles, summonGarageVehicle, getActiveVehicle: () => activeVehicle, isRafPaused: () => rafPaused
 });
 appendFeatureColliders = features.appendStaticColliders;
 

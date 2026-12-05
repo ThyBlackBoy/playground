@@ -177,6 +177,7 @@ function insertActorToCell(idx, gx, gz) {
 export function vehicleHalfExtents(kind, out) {
   if (kind === 'danfo') { out.halfW = 0.96; out.halfL = 2.28; }
   else if (kind === 'keke') { out.halfW = 0.70; out.halfL = 1.24; }
+  else if (kind === 'executive-sedan') { out.halfW = 1.06; out.halfL = 2.8; }
   else if (kind === 'heli') { out.halfW = 1.08; out.halfL = 2.05; }
   else if (kind === 'boat') { out.halfW = 1.15; out.halfL = 2.70; }
   else { out.halfW = 0.95; out.halfL = 2.15; }

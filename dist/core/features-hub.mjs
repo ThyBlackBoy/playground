@@ -74,6 +74,8 @@ export function createFeaturesHub({
   sound,
   onSolidsChanged,
   triggerRealNigeriaSkyDrop,
+  garageVehicles,
+  summonGarageVehicle,
   getActiveVehicle,
   isRafPaused
 }) {
@@ -280,6 +282,8 @@ export function createFeaturesHub({
   });
 
   phone = createNaijaPhone({
+    garageVehicles,
+    summonGarageVehicle,
     radio,
     wardrobe,
     persistence,

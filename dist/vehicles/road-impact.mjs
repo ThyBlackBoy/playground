@@ -5,6 +5,7 @@
   if (vehicle.isDanfo || kind === 'danfo') return 2450;
   if (vehicle.isOkada || kind === 'okada') return 220;
   if (vehicle.isKeke || kind === 'keke') return 480;
+  if (kind === 'executive-sedan') return 2580;
   if (kind === 'luxury-suv' || kind === 'suv') return 2550;
   return 1530;
 }

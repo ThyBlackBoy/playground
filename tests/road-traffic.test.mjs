@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Scene } from 'three';
+import { createExecutiveSedan } from '../dist/vehicles/executive-sedan.mjs';
 import { normalImpactImpulse, transferRoadImpulse } from '../dist/vehicles/road-impact.mjs';
 import { buildRoadNetwork, sampleTrafficLane } from '../dist/world/road-network.mjs';
 import { rebuildStaticWorld, resolveNpcSolidAndGround, resolveVehicleSolid, resolvePlayerSolid, syncDynamicActors } from '../dist/world/spatial-grid.mjs';
@@ -161,4 +163,13 @@ test('pedestrians evade an approaching car on their level and side of the lane',
   assert.equal(pedestrianEscapeSide(car, 0, 0, -9, 1), 0);
   car.state.vz = 2;
   assert.equal(pedestrianEscapeSide(car, 0, 0, 1, 1), 0);
+});
+
+test('executive sedan has four drivable axles and a batched body', () => {
+  const scene = new Scene();
+  const sedan = createExecutiveSedan({ scene, terrain: { height: () => 0 }, colliders: [], spawn: { x: 0, z: 0 } });
+  assert.equal(sedan.kind, 'executive-sedan');
+  assert.equal(sedan.root.children.filter(o => o.userData.axle).length, 4);
+  assert.ok(sedan.root.children[0].children.length <= 6);
+  assert.ok(sedan.root.children[0].children.every(mesh => mesh.geometry?.getAttribute('normal')));
 });

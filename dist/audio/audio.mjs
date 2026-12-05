@@ -308,7 +308,8 @@ function onFirstGesture() {
     const gearMod = (spd % 7.5) / 7.5;
     let baseFreq = 52 + gearMod * 56 + Math.min(1, spd / 28) * 42;
     let cutoff = 240 + Math.min(1, spd / 24) * 420;
-    if (kind.includes('keke')) { baseFreq = 82 + gearMod * 78 + spd * 2.2; cutoff = 420 + spd * 18; }
+    if (activeVehicle.kind === 'executive-sedan') { baseFreq = 66 + gearMod * 42 + spd * 2.8; cutoff = 375 + spd * 23; }
+    else if (kind.includes('keke')) { baseFreq = 82 + gearMod * 78 + spd * 2.2; cutoff = 420 + spd * 18; }
     else if (kind.includes('heli')) { baseFreq = 36 + Math.min(1, spd / 35) * 48; cutoff = 190 + spd * 6; }
     else if (kind.includes('boat')) { baseFreq = 62 + spd * 3.2; cutoff = 310 + spd * 14; }
     engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.06);
