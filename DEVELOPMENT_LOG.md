@@ -62,3 +62,7 @@
 ## 2026-12-05 - Epic 2: surf on mapped banks
 - Added two travelling foam crests and nearshore colour on real polygon banks, with stronger ocean surf and calmer inland/lagoon ripples. Ribbons skip clipped tile edges and merge into each tile water mesh with capped detail and no added draw calls or cached materials.
 - Regression checks cover tile clipping and the ribbon budget. Unit suite 17/17, game verification 8/8.
+
+## 2026-12-05 - Epic 2: mapped boat buoyancy
+- Share the rendered water height with the boat and jet ski. Add position-dependent bob, pitch and roll, with shoreline sliding and reduced dry-ground launch speed.
+- Preserve sandbox boat handling and add regressions for water height, blocked land crossings and re-entry.

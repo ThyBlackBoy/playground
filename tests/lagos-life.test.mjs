@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { chooseBoatStep, hullWave } from '../dist/vehicles/boat-water.mjs';
 import { shorelineEdges, buildShorelineRibbon } from '../dist/world/shoreline.mjs';
-import { containsMappedWater, groupWaterRings, keepNpcOnDryLand } from '../dist/world/water-coverage.mjs';
+import { sampleMappedWaterHeight, groupWaterRings, keepNpcOnDryLand } from '../dist/world/water-coverage.mjs';
 import { getLivingTier, LAGOS_HUSTLE_GIGS } from '../dist/world/lagos-life-hustle.mjs';
 import { NIGERIA_FUEL_STATIONS } from '../dist/world/naija-fuel-stations.mjs';
 import { NIGERIA_CIVIC_VENUES } from '../dist/world/naija-civic-kit.mjs';
@@ -55,8 +56,9 @@ test('mapped water preserves islands and rejects offshore pedestrian steps', () 
     minX, minZ, maxX, maxZ,
     points: [minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ]
   });
-  const water = [[ring(0, 0, 10, 10), ring(3, 3, 5, 5)]];
-  const terrain = { isWaterAt: (x, z) => containsMappedWater(water, x, z) };
+  const water = [{ rings: [ring(0, 0, 10, 10), ring(3, 3, 5, 5)], surfaceY: 2 }];
+  const terrain = { isWaterAt: (x, z) => Number.isFinite(sampleMappedWaterHeight(water, x, z)) };
+  assert.equal(sampleMappedWaterHeight(water, 2, 2), 2);
   assert.equal(terrain.isWaterAt(2, 2), true);
   assert.equal(terrain.isWaterAt(4, 4), false);
   assert.equal(terrain.isWaterAt(4, 11), false);
@@ -87,4 +89,14 @@ test('shoreline foam follows mapped banks and skips tile clipping edges', () => 
   assert.equal(surf.index.count, 12);
   assert.equal(surf.getAttribute('shoreData').count, 8);
   surf.dispose();
+});
+
+test('boat steps stay on mapped water and can slide along the shore', () => {
+  const sample = x => x < 10 ? 2 : -Infinity;
+  const step = {};
+  assert.equal(chooseBoatStep(sample, 9, 1, 2, 11, 4, step), false);
+  assert.deepEqual(step, { x: 9, z: 4, height: 2 });
+  assert.equal(chooseBoatStep(sample, 11, 4, -Infinity, 9, 4, step), true);
+  assert.deepEqual(step, { x: 9, z: 4, height: 2 });
+  assert.notEqual(hullWave(30, 15, 0.2), hullWave(30, 15, 1.7));
 });

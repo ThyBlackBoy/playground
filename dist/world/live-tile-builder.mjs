@@ -362,7 +362,6 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     const ext = wLayer.extent || 4096;
     for (const f of wLayer.features) {
       const rings = [];
-      waterFeatures.push(rings);
       for (const ring of f.paths) {
         if (ring.length < 6) continue;
         const points = new Float32Array(ring.length);
@@ -396,6 +395,7 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         water.rotateX(-Math.PI * 0.5);
         const waterLevel = elevation.height(outer[0], outer[1]) + 0.63;
         water.translate(0, waterLevel, 0);
+        waterFeatures.push({ rings: polygon, surfaceY: waterLevel });
         const vertices = water.getAttribute('position').count;
         water.setAttribute('shoreData', new THREE.BufferAttribute(new Float32Array(vertices * 2), 2));
         waterGeos.push(water);

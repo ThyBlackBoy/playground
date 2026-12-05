@@ -1,4 +1,4 @@
-import { containsMappedWater } from './water-coverage.mjs';
+import { sampleMappedWaterHeight } from './water-coverage.mjs';
 // Live Real-Nigeria 3D World Tile Streamer (OpenFreeMap + Overture + Mapterhorn + Satellite).
 // Split into live-tile-materials.mjs, live-tile-builder.mjs, live-tile-pool.mjs, and public update() (§1).
 
@@ -197,18 +197,23 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     }
   }
 
+  function waterSurfaceAt(x, z) {
+    if (!group.visible || !pool.activeOrigin) return -Infinity;
+    const mapped = sampleMappedWaterHeight(waterFeatures, x, z);
+    if (Number.isFinite(mapped)) return mapped;
+    if (!coastalWaterPlane.visible) return -Infinity;
+    localToLatLng(x, z, pool.activeOrigin, waterGps);
+    const coastal = waterGps.lat >= 6.36 && waterGps.lat <= 6.548
+      && waterGps.lng >= 3.385 && waterGps.lng <= 3.58;
+    return coastal && terrainHeight(x, z) <= 0.45 ? coastalWaterPlane.position.y : -Infinity;
+  }
+
   return {
     group,
     colliders,
     roadSegments,
-    isWaterAt(x, z) {
-      if (!group.visible || !pool.activeOrigin) return false;
-      if (containsMappedWater(waterFeatures, x, z)) return true;
-      if (!coastalWaterPlane.visible) return false;
-      localToLatLng(x, z, pool.activeOrigin, waterGps);
-      return waterGps.lat >= 6.36 && waterGps.lat <= 6.548
-        && waterGps.lng >= 3.385 && waterGps.lng <= 3.58 && terrainHeight(x, z) <= 0.45;
-    },
+    waterSurfaceAt,
+    isWaterAt(x, z) { return Number.isFinite(waterSurfaceAt(x, z)); },
     get roadRevision() { return pool.roadRevision; },
     materials,
     activateRealNigeria,

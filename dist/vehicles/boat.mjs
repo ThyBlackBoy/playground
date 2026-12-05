@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { PALETTE, createToonRimMaterial } from '../core/renderer.mjs';
+import { chooseBoatStep, hullWave } from './boat-water.mjs';
 import { upgradeVehicleWithGlb } from '../world/glb-assets.mjs';
 
 const expSpring = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
@@ -118,22 +119,39 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
   }
 
   let bobClock = 0;
+  const waterStep = { x: 0, z: 0, height: -Infinity };
 
   function update(dt, inputState) {
     const safeDt = clamp(dt, 0.0005, 0.05);
     bobClock += safeDt;
     const isSki = craftMode === 'jetski';
+    const sampleWater = terrain.waterSurfaceAt;
+    let surface = sampleWater ? sampleWater(root.position.x, root.position.z) : -Infinity;
+    const afloat = !sampleWater || Number.isFinite(surface);
 
     if (state.occupied && inputState) {
       const { forward = 0, right = 0, run = false } = inputState;
       const maxSpd = isSki ? (run ? 38 : 24) : (run ? 26 : 16);
-      state.speed = expSpring(state.speed, forward * maxSpd, isSki ? 4.4 : 2.6, safeDt);
+      state.speed = expSpring(state.speed, forward * (afloat ? maxSpd : 1.8), isSki ? 4.4 : 2.6, safeDt);
       const turnRate = isSki ? (2.1 + Math.min(1, Math.abs(state.speed) / 14) * 1.1) : (1.2 + Math.min(1, Math.abs(state.speed) / 14) * 0.6);
       root.rotation.y -= right * turnRate * safeDt;
       state.vx = Math.sin(root.rotation.y) * state.speed;
       state.vz = Math.cos(root.rotation.y) * state.speed;
-      root.position.x += state.vx * safeDt;
-      root.position.z += state.vz * safeDt;
+      const nextX = root.position.x + state.vx * safeDt;
+      const nextZ = root.position.z + state.vz * safeDt;
+      if (sampleWater) {
+        if (!chooseBoatStep(sampleWater, root.position.x, root.position.z, surface, nextX, nextZ, waterStep)) {
+          state.speed = expSpring(state.speed, 0, 12, safeDt);
+        }
+        root.position.x = waterStep.x;
+        root.position.z = waterStep.z;
+        surface = waterStep.height;
+      } else {
+        root.position.x = nextX;
+        root.position.z = nextZ;
+      }
+      state.vx = Math.sin(root.rotation.y) * state.speed;
+      state.vz = Math.cos(root.rotation.y) * state.speed;
       const maxRoll = isSki ? 0.42 : 0.26;
       state.bodyRoll = expSpring(state.bodyRoll, clamp(-right * maxRoll, -maxRoll, maxRoll), isSki ? 7.5 : 5.0, safeDt);
       state.slopePitch = expSpring(state.slopePitch, clamp(-state.speed * (isSki ? 0.011 : 0.009), -0.22, 0.08), 5.5, safeDt);
@@ -143,9 +161,22 @@ export function createLagoonBoat({ id = 'lagos-ferry', scene, terrain, spawn }) 
       state.slopePitch = expSpring(state.slopePitch, 0, 4.0, safeDt);
     }
 
-    const wy = terrain.height(root.position.x, root.position.z);
-    root.position.y = wy + 0.08 + Math.sin(bobClock * (isSki ? 3.2 : 2.4)) * (isSki ? 0.11 : 0.09);
-    hullGroup.rotation.set(state.slopePitch + Math.sin(bobClock * 1.8) * 0.025, 0, state.bodyRoll + Math.cos(bobClock * 2.1) * 0.03);
+    const { x, y, z } = root.position;
+    if (!sampleWater) {
+      root.position.y = terrain.height(x, z) + 0.08 + Math.sin(bobClock * (isSki ? 3.2 : 2.4)) * (isSki ? 0.11 : 0.09);
+      hullGroup.rotation.set(state.slopePitch + Math.sin(bobClock * 1.8) * 0.025, 0, state.bodyRoll + Math.cos(bobClock * 2.1) * 0.03);
+      return;
+    }
+
+    const inWater = Number.isFinite(surface);
+    const wave = inWater ? hullWave(x, z, bobClock) : 0;
+    const targetY = (inWater ? surface : terrain.height(x, z)) + 0.08 + wave;
+    root.position.y = Math.abs(targetY - y) > 3 ? targetY : expSpring(y, targetY, 5.4, safeDt);
+    const forwardX = Math.sin(root.rotation.y), forwardZ = Math.cos(root.rotation.y);
+    const wavePitch = inWater ? (wave - hullWave(x + 2 * forwardX, z + 2 * forwardZ, bobClock)) * 0.4 : 0;
+    const waveRoll = inWater ? (hullWave(x + 1.5 * forwardZ, z - 1.5 * forwardX, bobClock) - wave) * 0.6 : 0;
+    hullGroup.rotation.set(state.slopePitch + wavePitch, 0, state.bodyRoll + waveRoll);
+    state.surface = inWater ? 'lagoon' : 'shallows';
   }
 
   function findSafeExitPosition(out) {

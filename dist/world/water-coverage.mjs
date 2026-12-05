@@ -1,7 +1,8 @@
-﻿export function containsMappedWater(features, x, z) {
+﻿export function sampleMappedWaterHeight(features, x, z) {
+  let height = -Infinity;
   for (let f = 0; f < features.length; f++) {
     let inside = false;
-    const rings = features[f];
+    const { rings, surfaceY } = features[f];
     for (let r = 0; r < rings.length; r++) {
       const { minX, maxX, minZ, maxZ, points } = rings[r];
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
@@ -13,9 +14,9 @@
         }
       }
     }
-    if (inside) return true;
+    if (inside) height = Math.max(height, surfaceY);
   }
-  return false;
+  return height;
 }
 
 export function keepNpcOnDryLand(terrain, fromX, fromZ, toX, toZ, out) {
