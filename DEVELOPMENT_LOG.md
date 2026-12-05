@@ -40,3 +40,7 @@
 - **Photo-Referenced Social Hubs (`dist/world/naija-social-hubs.mjs`):** Built Freedom Park Lagos (brick prison arches, fish pond + timber bridge, amphitheatre, obelisk), Ikeja City Mall (glass atrium, skylight spine, Shoprite/Silverbird fascia, parking forecourt), and Elegushi Royal Beach (golden sand, breakwater boulders, stilt cabanas, thatch bars & beach stage).
 - **Racing, Owambe Parties & Crews (`dist/world/naija-social-race.mjs`):** Added 3 checkpoint races (`Shift+1` Third Mainland Drag, `Shift+2` Lekki–Ikoyi Sprint, `Shift+3` Lagoon Boat Race) with route records, Owambe Party Host (`Shift+O`) with 3D Naira money-spraying, and 4 Lagos Crews (`Shift+C`) with district control points.
 - **Verification:** `tests/road-traffic.test.mjs` + `tests/lagos-life.test.mjs` **10/10 PASS**, `npm run verify` **8/8 PASS** (`materials=24/28`, `jsP95=1.8ms/4.0ms`, `longTasks=0`, `maxDelta=0.35%`).
+
+## 2026-12-05 - Epic 1: dry pedestrian movement
+- Preserve streamed water rings for gameplay, including island holes, and combine them with the Lagos coastal fallback. Ambient and assigned citizens, stall actors, the Agbero chase and the ground tag bot now reject wet placements or steps. Vehicle shoves also respect the shoreline.
+- Added a regression for polygon holes, offshore spawns and shoreline sliding. Reused coordinate scratch storage in the DEM query path.

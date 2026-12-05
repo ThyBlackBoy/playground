@@ -575,6 +575,10 @@ export function createNaijaAssignedLife({ scene, terrain, liveTiles, gameplayPac
       entry.actor.holder.visible = !nightRest;
       if (nightRest) { entry.solidHolder.visible = false; continue; }
       const gp = entry.actor.holder.getWorldPosition(entry.solidHolder.position);
+      if (terrain.isWaterAt?.(gp.x, gp.z)) {
+        entry.actor.holder.visible = entry.solidHolder.visible = false;
+        continue;
+      }
       const dSq = (gp.x - focusPos.x) ** 2 + (gp.z - focusPos.z) ** 2;
       entry.solidHolder.visible = dSq < 5625;
       if (dSq < 49 && entry.actor.holder.parent) {

@@ -1,3 +1,5 @@
+import { keepNpcOnDryLand } from './water-coverage.mjs';
+const dryTagStep = { x: 0, z: 0 };
 // Great Wide Naija — Playable Mini-Games Suite + Real-GPS Lagos-Calabar Coastal Highway!
 //
 // Includes 7 playable games:
@@ -176,6 +178,7 @@ export function createMiniGames({ scene, terrain, triggerRealNigeriaSkyDrop, onS
     const sz = focusPos.z + 28;
     const sy = terrain.height(sx, sz);
     bot.position.set(sx, sy, sz);
+    bot.visible = !terrain.isWaterAt?.(sx, sz);
     group.add(bot);
     builtMeshes.push(bot);
     const state = { mesh: bot, actor: null, x: sx, y: sy, z: sz, isIt: false, cooldown: 0, phase: 0 };
@@ -261,8 +264,23 @@ export function createMiniGames({ scene, terrain, triggerRealNigeriaSkyDrop, onS
       const speed = isAerial ? 26 : 8.5;
       // If bot is IT, chase player; otherwise evade player!
       const dir = tagBot.isIt ? 1 : -1;
-      tagBot.x += (dx / dist) * dir * speed * dt + Math.sin(tagBot.phase * 1.6) * 3.5 * dt;
-      tagBot.z += (dz / dist) * dir * speed * dt + Math.cos(tagBot.phase * 1.4) * 3.5 * dt;
+      const nextX = tagBot.x + (dx / dist) * dir * speed * dt + Math.sin(tagBot.phase * 1.6) * 3.5 * dt;
+      const nextZ = tagBot.z + (dz / dist) * dir * speed * dt + Math.cos(tagBot.phase * 1.4) * 3.5 * dt;
+      if (isAerial) {
+        tagBot.x = nextX;
+        tagBot.z = nextZ;
+      } else {
+        const onWater = terrain.isWaterAt?.(tagBot.x, tagBot.z);
+        const fromX = onWater ? undefined : tagBot.x;
+        const fromZ = onWater ? undefined : tagBot.z;
+        if (!keepNpcOnDryLand(terrain, fromX, fromZ, nextX, nextZ, dryTagStep)) {
+          tagBot.mesh.visible = false;
+          return;
+        }
+        tagBot.x = dryTagStep.x;
+        tagBot.z = dryTagStep.z;
+      }
+      tagBot.mesh.visible = true;
       const gy = terrain.height(tagBot.x, tagBot.z);
       const targetY = isAerial ? Math.max(gy + 12, focusPos.y + Math.sin(tagBot.phase) * 8) : gy;
       tagBot.y += (targetY - tagBot.y) * Math.min(1, dt * 4);

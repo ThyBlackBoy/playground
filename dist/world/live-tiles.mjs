@@ -1,3 +1,4 @@
+import { containsMappedWater } from './water-coverage.mjs';
 // Live Real-Nigeria 3D World Tile Streamer (OpenFreeMap + Overture + Mapterhorn + Satellite).
 // Split into live-tile-materials.mjs, live-tile-builder.mjs, live-tile-pool.mjs, and public update() (§1).
 
@@ -39,6 +40,9 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
 
   const colliders = [];
   const roadSegments = [];
+  const waterFeatures = [];
+  const waterGps = { lat: 0, lng: 0 };
+  const terrainHeight = elevation.height;
   const onTileBuiltRef = { current: null };
   let photorealCovered = false;
   let buildingOpacity = 1.0;
@@ -86,6 +90,7 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     buildTile,
     colliders,
     roadSegments,
+    waterFeatures,
     onTileBuiltRef
   });
 
@@ -194,6 +199,14 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
     group,
     colliders,
     roadSegments,
+    isWaterAt(x, z) {
+      if (!group.visible || !pool.activeOrigin) return false;
+      if (containsMappedWater(waterFeatures, x, z)) return true;
+      if (!coastalWaterPlane.visible) return false;
+      localToLatLng(x, z, pool.activeOrigin, waterGps);
+      return waterGps.lat >= 6.36 && waterGps.lat <= 6.548
+        && waterGps.lng >= 3.385 && waterGps.lng <= 3.58 && terrainHeight(x, z) <= 0.45;
+    },
     get roadRevision() { return pool.roadRevision; },
     materials,
     activateRealNigeria,

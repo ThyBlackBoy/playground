@@ -1,3 +1,5 @@
+import { keepNpcOnDryLand } from './water-coverage.mjs';
+const dryNpcStep = { x: 0, z: 0 };
 // Narrowphase Solid-World Collision & Grounding Solvers (§9a–9c, §9f).
 //
 // Zero per-frame heap allocations: all scratch arrays/objects are module-scoped.
@@ -246,7 +248,7 @@ const _nearVehDist = [Infinity, Infinity, Infinity];
  * §9c: Oriented-box vehicle collision against buildings (stop forward motion + 0.1 bounce, NO rail sliding),
  * nearest 3 vehicles in cell, player on foot, and scattering street animals.
  */
-export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackColliders, out) {
+export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackColliders, out, terrain) {
   let x = nextX;
   let z = nextZ;
   const cosY = Math.cos(yaw);
@@ -340,8 +342,13 @@ export function resolveVehicleSolid(veh, nextX, nextZ, curY, yaw, fallbackCollid
           } else if (a.kind === 2 && a.ref?.holder) {
             const pMag = Math.hypot(_pushTmp.dx, _pushTmp.dz) || 1;
             const cap = Math.min(MAX_FRAME_PUSH_M, pMag);
-            a.ref.holder.position.x += (_pushTmp.dx / pMag) * cap;
-            a.ref.holder.position.z += (_pushTmp.dz / pMag) * cap;
+            const position = a.ref.holder.position;
+            const nextX = position.x + (_pushTmp.dx / pMag) * cap;
+            const nextZ = position.z + (_pushTmp.dz / pMag) * cap;
+            if (!terrain || keepNpcOnDryLand(terrain, position.x, position.z, nextX, nextZ, dryNpcStep)) {
+              position.x = terrain ? dryNpcStep.x : nextX;
+              position.z = terrain ? dryNpcStep.z : nextZ;
+            }
             out.hitActor = true;
           }
         }
@@ -364,6 +371,9 @@ const _nearNpcDist = [Infinity, Infinity, Infinity];
  */
 export function resolveNpcSolidAndGround(npc, wantX, wantZ, dt, terrain, fallbackColliders) {
   const radius = 0.34;
+  if (!keepNpcOnDryLand(terrain, npc.solidX, npc.solidZ, wantX, wantZ, dryNpcStep)) return null;
+  wantX = dryNpcStep.x;
+  wantZ = dryNpcStep.z;
   const prevX = npc.solidX !== undefined ? npc.solidX : wantX;
   const prevZ = npc.solidZ !== undefined ? npc.solidZ : wantZ;
   let x = expSpring(prevX, wantX, 6.0, Math.max(0.016, dt));
@@ -472,6 +482,9 @@ export function resolveNpcSolidAndGround(npc, wantX, wantZ, dt, terrain, fallbac
     x = c.x; z = c.z;
   }
 
+  if (!keepNpcOnDryLand(terrain, npc.solidX, npc.solidZ, x, z, dryNpcStep)) return null;
+  x = dryNpcStep.x;
+  z = dryNpcStep.z;
   const targetY = sampleFootPlaneY(terrain, x, z, 0.22);
   const wy = (dt === 0 || npc.solidY === undefined || Math.abs(targetY - npc.solidY) > 1.2)
     ? targetY

@@ -24,6 +24,8 @@ export function createElevationService(fallbackTerrain) {
 
   // Map<"z/tx/ty", Float32Array(256*256) | 'loading' | 'error'>
   const tileCache = new Map();
+  const sampleTile = { fx: 0, fy: 0 };
+  const sampleGps = { lat: 0, lng: 0 };
   let onDemUpdated = null;
 
   const decodeCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -34,7 +36,7 @@ export function createElevationService(fallbackTerrain) {
   const decodeCtx = decodeCanvas ? decodeCanvas.getContext('2d', { willReadFrequently: true }) : null;
 
   function loadDemTile(tx, ty) {
-    const key = `${DEM_ZOOM}/${tx}/${ty}`;
+    const key = tx * (1 << DEM_ZOOM) + ty;
     if (tileCache.has(key) || !decodeCtx) return;
     tileCache.set(key, 'loading');
 
@@ -82,7 +84,7 @@ export function createElevationService(fallbackTerrain) {
   }
 
   function primeRealOrigin(lat, lng) {
-    const { fx, fy } = latLngToTileFrac(lat, lng, DEM_ZOOM);
+    const { fx, fy } = latLngToTileFrac(lat, lng, DEM_ZOOM, sampleTile);
     const cx = Math.floor(fx);
     const cy = Math.floor(fy);
     for (let dy = -1; dy <= 1; dy++) {
@@ -94,10 +96,10 @@ export function createElevationService(fallbackTerrain) {
 
   /** Bilinear sample of real meters above sea level at (lat, lng); returns null if tile not yet loaded. */
   function sampleRealASL(lat, lng) {
-    const { fx, fy } = latLngToTileFrac(lat, lng, DEM_ZOOM);
+    const { fx, fy } = latLngToTileFrac(lat, lng, DEM_ZOOM, sampleTile);
     const tx = Math.floor(fx);
     const ty = Math.floor(fy);
-    const key = `${DEM_ZOOM}/${tx}/${ty}`;
+    const key = tx * (1 << DEM_ZOOM) + ty;
     const grid = tileCache.get(key);
     if (!(grid instanceof Float32Array)) {
       if (!grid) loadDemTile(tx, ty);
@@ -120,7 +122,7 @@ export function createElevationService(fallbackTerrain) {
 
   function height(x, z) {
     if (!realMode) return fallbackTerrain.height(x, z);
-    const { lat, lng } = localToLatLng(x, z, origin);
+    const { lat, lng } = localToLatLng(x, z, origin, sampleGps);
     const asl = sampleRealASL(lat, lng);
     if (asl === null) {
       // Gentle placeholder surface while the 256×256 Terrarium PNG streams in (< 200 ms)
@@ -131,7 +133,7 @@ export function createElevationService(fallbackTerrain) {
 
   function elevationASL(x, z) {
     if (!realMode) return fallbackTerrain.height(x, z) + 320;
-    const { lat, lng } = localToLatLng(x, z, origin);
+    const { lat, lng } = localToLatLng(x, z, origin, sampleGps);
     const asl = sampleRealASL(lat, lng);
     return asl !== null ? asl : originBaseASL;
   }

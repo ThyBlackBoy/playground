@@ -531,6 +531,7 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
       winterGear.visible = false;
       holder.add(rainGear, winterGear);
 
+      holder.visible = !terrain.realMode;
       npcGroup.add(holder);
 
       const mixer = new THREE.AnimationMixer(cloned);
@@ -639,7 +640,7 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
           const r = 14 + (i % 6) * 8.5;
           n.cx = fx + Math.cos(a) * r;
           n.cz = fz + Math.sin(a) * r;
-          n.cachedY = undefined;
+          n.cachedY = n.solidX = n.solidY = n.solidZ = undefined;
         }
 
         const ang = n.angle + clock * n.angVel;
@@ -647,7 +648,7 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         const wz = n.cz + Math.sin(ang) * n.radius;
         const distSq = (wx - fx) * (wx - fx) + (wz - fz) * (wz - fz);
 
-        if (distSq > 13225) {
+        if (distSq > 13225 || !resolveNpcSolidAndGround(n, wx, wz, safeDt * 2, terrain, colliders)) {
           if (n.holder.visible) {
             n.holder.visible = false;
             _dummy.position.set(0, -999, 0);
@@ -660,7 +661,6 @@ export function createLivingWorld({ scene, terrain, sandboxRoadAnchor, villageAn
         }
         if (!n.holder.visible) n.holder.visible = true;
 
-        resolveNpcSolidAndGround(n, wx, wz, safeDt * 2, terrain, colliders);
         const rx = n.solidX, wy = n.solidY, rz = n.solidZ;
         let heading = n.socialYaw;
         if (!n.isSocial) {

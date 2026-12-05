@@ -112,6 +112,7 @@ export function createCulturePack({ scene, terrain }) {
     stallActors.push(actor);
   }).catch(() => {});
 
+  const stallPosition = new THREE.Vector3();
   let seededX = 1e9, seededZ = 1e9;
   let clock = 0;
   let canonicalHidden = false;
@@ -149,7 +150,12 @@ export function createCulturePack({ scene, terrain }) {
     jet.scale.y = 0.78 + Math.sin(clock * 6.5) * 0.24;
     const safeDt = Math.min(dt, 0.05);
     if (safeDt > 0 && Math.hypot(focusPos.x - seededX, focusPos.z - seededZ) < 85) {
-      for (let i = 0; i < stallActors.length; i++) stallActors[i].mixer.update(safeDt);
+      for (let i = 0; i < stallActors.length; i++) {
+        const actor = stallActors[i];
+        actor.holder.getWorldPosition(stallPosition);
+        actor.holder.visible = !terrain.isWaterAt?.(stallPosition.x, stallPosition.z);
+        if (actor.holder.visible) actor.mixer.update(safeDt);
+      }
     }
 
     // Cycling Traffic Light (every 4s)

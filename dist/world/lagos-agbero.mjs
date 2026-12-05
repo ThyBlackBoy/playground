@@ -1,3 +1,5 @@
+import { keepNpcOnDryLand } from './water-coverage.mjs';
+const dryChaseStep = { x: 0, z: 0 };
 // Physical 3D Articulated Lagos Agbero NPC & Floating Comic Speech Bubbles
 // Spawns alongside your vehicle in Real Nigeria mode when you slow down on Lagos streets
 // (or when an Agbero street encounter triggers), sprints beside your door waving & shouting
@@ -107,6 +109,7 @@ export function createLagosAgberoChase({ scene, terrain, gameplayPack, getActive
     const yaw = veh.root.rotation.y;
     const sx = p.x + Math.sin(yaw) * 10 + Math.cos(yaw) * 4.2;
     const sz = p.z + Math.cos(yaw) * 10 - Math.sin(yaw) * 4.2;
+    if (terrain.isWaterAt?.(sx, sz)) return;
     const sy = terrain.height(sx, sz);
     rig.root.position.set(sx, sy, sz);
     rig.root.visible = true;
@@ -168,8 +171,14 @@ export function createLagosAgberoChase({ scene, terrain, gameplayPack, getActive
     // Sprint toward the vehicle's right-side door
     const chaseSpd = 8.4;
     if (dist > 0.1) {
-      rig.root.position.x += (dx / dist) * chaseSpd * dt;
-      rig.root.position.z += (dz / dist) * chaseSpd * dt;
+      const { x, z } = rig.root.position;
+      if (!keepNpcOnDryLand(terrain, x, z, x + dx / dist * chaseSpd * dt,
+        z + dz / dist * chaseSpd * dt, dryChaseStep)) {
+        clear();
+        return;
+      }
+      rig.root.position.x = dryChaseStep.x;
+      rig.root.position.z = dryChaseStep.z;
       rig.root.rotation.y = Math.atan2(dx, dz);
     }
     rig.root.position.y = terrain.height(rig.root.position.x, rig.root.position.z);

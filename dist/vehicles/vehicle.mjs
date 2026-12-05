@@ -215,7 +215,7 @@ export function createVehicle({
     // Building/vehicle impact stops forward motion with ~0.1 restitution bounce (no wall-sliding rails!).
     const nextX = root.position.x + state.vx * safeDt;
     const nextZ = root.position.z + state.vz * safeDt;
-    resolveVehicleSolid(api, nextX, nextZ, root.position.y, newYaw, colliders, _vehColOut);
+    resolveVehicleSolid(api, nextX, nextZ, root.position.y, newYaw, colliders, _vehColOut, terrain);
     root.position.x = _vehColOut.x;
     root.position.z = _vehColOut.z;
     if (_vehColOut.hitHard) {

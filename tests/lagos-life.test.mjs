@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { containsMappedWater, keepNpcOnDryLand } from '../dist/world/water-coverage.mjs';
 import { getLivingTier, LAGOS_HUSTLE_GIGS } from '../dist/world/lagos-life-hustle.mjs';
 import { NIGERIA_FUEL_STATIONS } from '../dist/world/naija-fuel-stations.mjs';
 import { NIGERIA_CIVIC_VENUES } from '../dist/world/naija-civic-kit.mjs';
@@ -45,4 +46,23 @@ test('All 12 Nigerian Motor Parks have valid nationwide GPS coordinates and dest
     assert.ok(p.lat > 4.2 && p.lat < 13.8 && p.lng > 2.6 && p.lng < 14.5, `Bad park coords: ${p.id}`);
     assert.ok(typeof p.callout === 'string' && p.callout.length > 20, `Missing callout: ${p.id}`);
   }
+});
+
+
+test('mapped water preserves islands and rejects offshore pedestrian steps', () => {
+  const ring = (minX, minZ, maxX, maxZ) => ({
+    minX, minZ, maxX, maxZ,
+    points: [minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ]
+  });
+  const water = [[ring(0, 0, 10, 10), ring(3, 3, 5, 5)]];
+  const terrain = { isWaterAt: (x, z) => containsMappedWater(water, x, z) };
+  assert.equal(terrain.isWaterAt(2, 2), true);
+  assert.equal(terrain.isWaterAt(4, 4), false);
+  assert.equal(terrain.isWaterAt(4, 11), false);
+  const step = {};
+  assert.equal(keepNpcOnDryLand(terrain, undefined, undefined, 2, 2, step), false);
+  assert.equal(keepNpcOnDryLand(terrain, -1, 2, 1, 3, step), true);
+  assert.deepEqual(step, { x: -1, z: 3 });
+  assert.equal(keepNpcOnDryLand(terrain, -1, 2, 11, 2, step), true);
+  assert.deepEqual(step, { x: -1, z: 2 });
 });

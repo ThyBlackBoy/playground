@@ -351,21 +351,28 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const wLayer = layers.water;
   const waterGeos = [];
   const waterBoxes = [];
+  const waterFeatures = [];
   if (wLayer && wLayer.features.length > 0) {
     const ext = wLayer.extent || 4096;
     for (const f of wLayer.features) {
+      const rings = [];
+      waterFeatures.push(rings);
       for (const ring of f.paths) {
         if (ring.length < 6) continue;
         const shapePts = [];
+        const points = new Float32Array(ring.length);
         let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
         for (let i = 0; i < ring.length; i += 2) {
           const pt = tileCoordToLocal(ring[i], ring[i + 1], ext, bounds, origin);
           shapePts.push(new THREE.Vector2(pt.x, -pt.z));
+          points[i] = pt.x; points[i + 1] = pt.z;
           if (pt.x < wMinX) wMinX = pt.x; if (pt.x > wMaxX) wMaxX = pt.x;
           if (pt.z < wMinZ) wMinZ = pt.z; if (pt.z > wMaxZ) wMaxZ = pt.z;
         }
         if (shapePts.length < 3) continue;
-        waterBoxes.push({ minX: wMinX, maxX: wMaxX, minZ: wMinZ, maxZ: wMaxZ });
+        const box = { minX: wMinX, maxX: wMaxX, minZ: wMinZ, maxZ: wMaxZ };
+        waterBoxes.push(box);
+        rings.push({ ...box, points });
         try {
           const shape = new THREE.Shape(shapePts);
           const sGeo = new THREE.ShapeGeometry(shape);
@@ -459,5 +466,5 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
     segs: lod === 0 ? 24 : lod === 1 ? 16 : 8
   });
   tileGroup.add(ground);
-  return { tileGroup, ground, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
+  return { tileGroup, ground, waterFeatures, tileColliders, roadSegments, roadSpots, bCount, roadCount, lod, bytes: estimateTileBytes(tileGroup) };
 }

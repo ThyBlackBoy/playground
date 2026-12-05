@@ -143,12 +143,15 @@ export function latLngToTile(lat, lng, zoom) {
 }
 
 /** Exact fractional tile coordinates (fx, fy) in [0..n] for bilinear DEM sampling. */
-export function latLngToTileFrac(lat, lng, zoom) {
+export function latLngToTileFrac(lat, lng, zoom, out = null) {
   const n = 1 << zoom;
   const latRad = (lat * Math.PI) / 180;
   const fx = ((lng + 180) / 360) * n;
   const fy = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
-  return { fx, fy };
+  if (!out) return { fx, fy };
+  out.fx = fx;
+  out.fy = fy;
+  return out;
 }
 
 /** Returns geographic bounds { north, south, west, east } of a slippy tile (tx, ty, zoom). */
