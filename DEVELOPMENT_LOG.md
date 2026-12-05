@@ -78,3 +78,8 @@
 ## 2026-12-05 - Epic 2: wet Atlantic beach surfaces
 - Rasterize landward strips from Ocean/Sea shoreline edges on near tiles. Darken the existing satellite sand and add a grazing-angle sheen as each wash reaches shore, without an overlay draw call.
 - Keep masks across tile upgrades, account for their bytes, and dispose them on eviction. Unit coverage checks inland falloff and excludes artificial tile boundaries.
+
+## 2026-12-05 - Epic 2: mapped coast destinations
+- Share seven coastal stops between map search and City Life. Check landward anchors against the game water polygons and replace old flat water/sand props with dry-side shelters and viewpoints.
+- Split Ibeno from inland Ibom Plaza and add Lekki and Finima. Retain Kuramo as a historic shore and give Eko Atlantic a separate landfall at the present seawall.
+- Geographic references: [Lagos beach survey](https://www.longdom.org/pdfdownload.php?aid=100591&download=open-access%2Fspatial-assessment-of-the-textural-characteristics-and-sorting-of-beach-deposits-on-the-barrier-lagoon-coastal-complex-lagos-niger-2381-8719-1000334.pdf), [Great Wall of Lagos](https://ekoatlantic.com/about/facts), [Bonny Explorer](https://explorer.discoverbonny.com/places/finima-beach), [Tarkwa Bay](https://www.wikidata.org/wiki/Q25042468), [Ibeno field survey](https://archive.mundusmaris.org/images/stories/projects/2018/WOD2018/Winners/EN_CalabarUnivTeam_21-24ys_Nigeria.pdf).

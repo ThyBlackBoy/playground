@@ -1,3 +1,4 @@
+import { coastalVenue } from './coastal-stops.mjs';
 import { buildIjagunCampus } from './ijagun-campus.mjs';
 import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 // Lagos Life & PH Life (Port Harcourt Life) — Authentic City Districts,
@@ -119,12 +120,13 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'ifitness-ikoyi', city: 'lagos', name: 'i-Fitness & Ikoyi Golf Club', district: 'Ikoyi (Island)', category: 'Fitness', lat: 6.4518, lng: 3.4355, style: 'park', reply: 'Morning workout & green fairways at Ikoyi Club!' },
   { id: 'the-palms-lekki', city: 'lagos', name: 'The Palms Shopping Mall', district: 'Lekki (Island)', category: 'Shopping', lat: 6.4359, lng: 3.4513, style: 'hall', reply: 'Shopping, cinema & coffee runs at The Palms Mall, Lekki!' },
   { id: 'lekki-billboard-row', city: 'lagos', name: 'Lekki Billboard Row', district: 'Lekki Phase 1', category: 'Business', lat: 6.4426, lng: 3.4728, style: 'billboard', reply: 'Prime Lekki-Epe Expressway billboard corridor glowing over traffic!' },
-  { id: 'elegushi-beach', city: 'lagos', name: 'Elegushi Royal Beach', district: 'Lekki Waterfront', category: 'Beach', lat: 6.4214, lng: 3.4892, style: 'beach', reply: 'Atlantic waves, suya grills & beach jetskis ready at Elegushi Royal Beach!' },
+  coastalVenue('elegushi-beach'),
   { id: 'landmark-beach', city: 'lagos', name: 'Landmark Beach', district: 'Victoria Island', category: 'Beach', lat: 6.4231, lng: 3.4438, style: 'beach', reply: 'Boardwalk cabanas, turquoise surf & jetski rides at Landmark Beach, VI!' },
   { id: 'oniru-beach', city: 'lagos', name: 'Oniru Private Beach', district: 'Victoria Island', category: 'Beach', lat: 6.4222, lng: 3.4575, style: 'beach', reply: 'Golden sand, palm shade & Atlantic breeze at Oniru Private Beach!' },
-  { id: 'kuramo-beach', city: 'lagos', name: 'Kuramo Beach', district: 'Victoria Island', category: 'Beach', lat: 6.4240, lng: 3.4370, style: 'beach', reply: 'Cruising the oceanfront & coastal surf along Kuramo Beach, VI!' },
-  { id: 'eko-atlantic-beach', city: 'lagos', name: 'Eko Atlantic / Bar Beach', district: 'Victoria Island', category: 'Beach', lat: 6.4165, lng: 3.4185, style: 'beach', reply: 'Great Wall of Lagos seawall & open Atlantic waters at Eko Atlantic!' },
-  { id: 'tarkwa-bay', city: 'lagos', name: 'Tarkwa Bay Beach', district: 'Lagos Harbour', category: 'Beach', lat: 6.4018, lng: 3.3958, style: 'beach', reply: 'Sheltered turquoise bay, surf waves & boats at Tarkwa Bay!' },
+  coastalVenue('kuramo-beach'),
+  coastalVenue('eko-atlantic-beach'),
+  coastalVenue('tarkwa-bay'),
+  coastalVenue('lekki-beach'),
   { id: 'atican-beach', city: 'lagos', name: 'Atican Beach', district: 'Ajah Waterfront', category: 'Beach', lat: 6.4328, lng: 3.5880, style: 'beach', reply: 'Clean white shoreline, ocean breeze & jetskis at Atican Beach, Ajah!' },
   { id: 'ilashe-beach', city: 'lagos', name: 'Ilashe Private Beach', district: 'Badagry Creek', category: 'Beach', lat: 6.4120, lng: 3.2980, style: 'beach', reply: 'Private palm-lined resort cove & lagoon cruises at Ilashe Beach!' },
   { id: 'oshodi-interchange', city: 'lagos', name: 'Oshodi Transport Interchange', district: 'Oshodi · Mainland', category: 'Transit', lat: 6.5538, lng: 3.3421, style: 'motor-park', reply: 'Danfos, BRT buses & the footbridge crowds of Oshodi Interchange — Lagos in full motion!' },
@@ -184,7 +186,7 @@ export const LAGOS_LIFE_VENUES = Object.freeze([
   { id: 'akure-alagbaka', city: 'ondo', name: 'Alagbaka & Idanre Hills', district: 'Akure', category: 'Leisure', lat: 7.2571, lng: 5.2058, style: 'park', reply: 'Government avenues and Idanre Hills views, Akure!' },
   { id: 'ado-ekiti2', city: 'ekiti', name: 'Fajuyi Park & Ado Hills', district: 'Ado-Ekiti', category: 'Leisure', lat: 7.6211, lng: 5.2214, style: 'park', reply: 'Fountain city parks of Ado-Ekiti!' },
   { id: 'yenagoa-oxbow', city: 'bayelsa', name: 'Ox-Bow Lake & Peace Park', district: 'Yenagoa', category: 'Beach', lat: 4.9267, lng: 6.2676, style: 'beach', reply: 'Creek-city calm at Ox-Bow Lake, Yenagoa!' },
-  { id: 'uyo-ibom', city: 'akwa', name: 'Ibom Plaza & Ibeno Beach', district: 'Uyo', category: 'Beach', lat: 5.0450, lng: 7.9350, style: 'beach', reply: 'Neat plazas of Uyo and Atlantic surf at Ibeno!' },
+  { id: 'uyo-ibom', city: 'akwa', name: 'Ibom Plaza', district: 'Uyo', category: 'Landmark', lat: 5.0450, lng: 7.9350, style: 'park', reply: 'An urban plaza in central Uyo.' },
   { id: 'bauchi-yankari', city: 'bauchi', name: 'Yankari Gate & Emir Palace', district: 'Bauchi', category: 'Leisure', lat: 10.3158, lng: 9.8442, style: 'park', reply: 'Safari gateway and palace heritage of Bauchi!' },
   { id: 'yola-jimeta', city: 'adamawa', name: 'Jimeta Market & Benue Bridge', district: 'Yola', category: 'Market', lat: 9.2035, lng: 12.4954, style: 'market', reply: 'Riverfront trade at Jimeta market, Yola!' },
   { id: 'gombe-pantami', city: 'gombe', name: 'Pantami Stadium & Emir Palace', district: 'Gombe', category: 'Civic', lat: 10.2897, lng: 11.1673, style: 'dome', reply: 'Jewel in the Savannah - Gombe!' },
@@ -220,7 +222,8 @@ export const STATE_HOTSPOT_VENUES = Object.freeze([
   { id: 'olumo-rock-abeokuta', city: 'ogun', name: 'Olumo Rock', district: 'Abeokuta · Ogun State', category: 'Leisure', lat: 7.1672, lng: 3.3426, style: 'landmark', reply: 'Panoramic granite views across Abeokuta from Olumo Rock!' },
   { id: 'cocoa-house-ibadan', city: 'oyo', name: 'Cocoa House', district: 'Ibadan · Oyo State', category: 'Business', lat: 7.38786, lng: 3.87926, style: 'landmark', reply: 'West Africa\'s iconic first skyscraper — Cocoa House, Ibadan!' },
   { id: 'second-niger-bridge', city: 'anambra', name: 'Second Niger Bridge', district: 'Onitsha · Anambra / Delta', category: 'Landmark', lat: 6.1312, lng: 6.7625, style: 'nig-bridge', reply: 'Crossing the majestic Second Niger Bridge linking Anambra and Delta!' },
-  { id: 'ibeno-beach-akwa', city: 'akwa', name: 'Ibeno Beach & Godswill Stadium', district: 'Akwa Ibom State', category: 'Beach', lat: 4.5442, lng: 8.0055, style: 'beach', reply: 'West Africa\'s longest sandy coastline & Atlantic surf at Ibeno Beach!' },
+  coastalVenue('ibeno-beach-akwa'),
+  coastalVenue('finima-beach'),
   { id: 'calabar-marina', city: 'cross-river', name: 'Calabar Marina & Tinapa', district: 'Cross River State', category: 'Beach', lat: 4.9615, lng: 8.3165, style: 'beach', reply: 'Riverfront boardwalk, boats & carnival breeze at Calabar Marina!' },
   { id: 'polo-park-enugu', city: 'enugu', name: 'Polo Park & Enugu GRA', district: 'Enugu State', category: 'Shopping', lat: 6.4584, lng: 7.4951, style: 'hall', reply: 'Vibrant Coal City shopping & hillside views at Polo Park, Enugu!' },
   { id: 'benin-ring-road', city: 'edo', name: 'Oba Palace & Ring Road', district: 'Benin City · Edo State', category: 'Civic', lat: 6.3328, lng: 5.6222, style: 'dome', reply: 'Royal Benin bronze heritage at King\'s Square & Oba Palace!' },
@@ -723,6 +726,34 @@ export function createCityLifeVenues({ scene, terrain }) {
         hull.position.set(cx, 0.7, 12);
         g.add(hull);
       }
+    } else if (venue.coastType) {
+      // Keep the streamed terrain and water unobstructed. The stop is a small
+      // shelter or lookout on the landward side of the mapped shoreline.
+      const parts = [];
+      const box = (w, h, d, dx, dy, dz, mat) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const floor = terrain.height(x + dx, z + dz) - y;
+        geo.translate(dx, floor + dy, dz);
+        paintKitGeo(geo, mat);
+        parts.push(geo);
+      };
+      if (venue.coastType === 'seawall' || venue.coastType === 'historic') {
+        box(9, 0.16, 3.0, 0, 0.07, 0, concreteMat);
+        for (const dx of [-3.5, 0, 3.5]) box(0.18, 1.1, 0.18, dx, 0.55, 1.2, concreteMat);
+        box(7.2, 0.16, 0.16, 0, 1.04, 1.2, blueMat);
+      } else {
+        for (const dx of [-3.5, 3.5]) {
+          for (const dz of [-1.4, 1.4]) box(0.16, 2.65, 0.16, dx, 1.33, dz, concreteMat);
+          box(2.8, 0.18, 0.55, dx, 0.48, 0.6, roofMat);
+          for (const lx of [-0.95, 0.95]) box(0.22, 0.45, 0.45, dx + lx, 0.225, 0.6, concreteMat);
+          box(3.1, 0.22, 4.0, dx, 2.73, 0, venue.coastType === 'sheltered' ? roofMat : blueMat);
+        }
+      }
+      const lookout = new THREE.Mesh(mergeGeometries(parts, false), getKitMat());
+      lookout.castShadow = true;
+      lookout.receiveShadow = true;
+      g.add(lookout);
+      for (const part of parts) part.dispose();
     } else if (venue.style === 'beach') {
       // HERO beach: sand + water + cabanas + pier + jetskis + arch + crowd + lamps (0 new materials).
       const partsB = [];

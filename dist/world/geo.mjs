@@ -1,3 +1,4 @@
+import { COASTAL_STOPS } from './coastal-stops.mjs';
 import { NIGHT_BRIDGE_RUN } from './night-bridge-route.mjs';
 import { ABEOKUTA_ROUTE } from './abeokuta-route.mjs';
 // Real-world GPS projection, Web Mercator tile math, Nigeria biome lookup,
@@ -36,7 +37,9 @@ export const NIGERIA_PLACES = Object.freeze([
   { id: 'surulere-lagos', name: 'Surulere & National Theatre', region: 'Lagos Mainland', lat: 6.4766, lng: 3.3688, dropAlt: 320, kind: 'landmark' },
   { id: 'oshodi-lagos', name: 'Oshodi & Maryland', region: 'Lagos Mainland', lat: 6.5569, lng: 3.3489, dropAlt: 320, kind: 'city' },
   { id: 'festac-lagos', name: 'Festac Town', region: 'Lagos Mainland', lat: 6.4664, lng: 3.2835, dropAlt: 320, kind: 'city' },
-  { id: 'elegushi-lagos', name: 'Elegushi & Lekki Coast', region: 'Lagos Coast', lat: 6.4250, lng: 3.5150, dropAlt: 300, kind: 'landmark' },
+  ...COASTAL_STOPS.map(({ id, placeId, name, district, lat, lng }) => ({
+    id: placeId || id, name, region: district, lat, lng, dropAlt: 220, kind: 'landmark', overviewZoom: 15.4
+  })),
   { id: 'abuja-mosque', name: 'Abuja National Mosque', region: 'FCT · Central District', lat: 9.0609, lng: 7.4898, dropAlt: 360, kind: 'city' },
   { id: 'aso-rock', name: 'Aso Rock', region: 'FCT · Abuja', lat: 9.0833, lng: 7.5361, dropAlt: 440, kind: 'landmark' },
   ABEOKUTA_ROUTE,

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { COASTAL_STOPS } from '../dist/world/coastal-stops.mjs';
+import { NIGERIA_PLACES } from '../dist/world/geo.mjs';
+import { ALL_CITY_LIFE_VENUES } from '../dist/world/city-life-venues.mjs';
 import { rasterizeWetBeach } from '../dist/world/wet-beach.mjs';
 import { PerspectiveCamera, Scene } from 'three';
 import { createWaterContactEffects, splashRadius } from '../dist/world/water-contact-fx.mjs';
@@ -141,4 +144,15 @@ test('wet beach mask falls inland and leaves sea and tile clipping edges clear',
   assert.ok(at(52, 50) > at(62, 50));
   assert.equal(at(75, 50), 0);
   assert.equal(at(1, 20), 0);
+});
+
+test('seven coastal stops agree in map search and City Life', () => {
+  assert.equal(COASTAL_STOPS.length, 7);
+  for (const stop of COASTAL_STOPS) {
+    const place = NIGERIA_PLACES.find(p => p.id === (stop.placeId || stop.id));
+    const venue = ALL_CITY_LIFE_VENUES.find(v => v.id === stop.id);
+    assert.deepEqual([place.lat, place.lng], [venue.lat, venue.lng]);
+    assert.equal(venue.coastType, stop.coastType);
+  }
+  assert.equal(ALL_CITY_LIFE_VENUES.find(v => v.id === 'uyo-ibom').name, 'Ibom Plaza');
 });
