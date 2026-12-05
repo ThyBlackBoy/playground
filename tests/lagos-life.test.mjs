@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { containsMappedWater, keepNpcOnDryLand } from '../dist/world/water-coverage.mjs';
+import { containsMappedWater, groupWaterRings, keepNpcOnDryLand } from '../dist/world/water-coverage.mjs';
 import { getLivingTier, LAGOS_HUSTLE_GIGS } from '../dist/world/lagos-life-hustle.mjs';
 import { NIGERIA_FUEL_STATIONS } from '../dist/world/naija-fuel-stations.mjs';
 import { NIGERIA_CIVIC_VENUES } from '../dist/world/naija-civic-kit.mjs';
@@ -65,4 +65,11 @@ test('mapped water preserves islands and rejects offshore pedestrian steps', () 
   assert.deepEqual(step, { x: -1, z: 3 });
   assert.equal(keepNpcOnDryLand(terrain, -1, 2, 11, 2, step), true);
   assert.deepEqual(step, { x: -1, z: 2 });
+});
+
+test('water rendering keeps holes with their own exterior across multipolygons', () => {
+  const shore = { points: [0, 0, 10, 0, 10, 10, 0, 10] };
+  const island = { points: [2, 2, 2, 5, 5, 5, 5, 2] };
+  const river = { points: [30, 30, 40, 30, 40, 40, 30, 40] };
+  assert.deepEqual(groupWaterRings([shore, island, river]), [[shore, island], [river]]);
 });

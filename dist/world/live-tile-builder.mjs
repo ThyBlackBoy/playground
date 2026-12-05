@@ -1,3 +1,4 @@
+import { groupWaterRings } from './water-coverage.mjs';
 import { ijagunSitesInWorld, replacesIjagunBuilding } from './ijagun-campus.mjs';
 // Tile mesh construction for Live Real-Nigeria 3D Tiles (§1 split, zero behaviour change).
 
@@ -359,31 +360,37 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
       waterFeatures.push(rings);
       for (const ring of f.paths) {
         if (ring.length < 6) continue;
-        const shapePts = [];
         const points = new Float32Array(ring.length);
         let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
         for (let i = 0; i < ring.length; i += 2) {
           const pt = tileCoordToLocal(ring[i], ring[i + 1], ext, bounds, origin);
-          shapePts.push(new THREE.Vector2(pt.x, -pt.z));
           points[i] = pt.x; points[i + 1] = pt.z;
           if (pt.x < wMinX) wMinX = pt.x; if (pt.x > wMaxX) wMaxX = pt.x;
           if (pt.z < wMinZ) wMinZ = pt.z; if (pt.z > wMaxZ) wMaxZ = pt.z;
         }
-        if (shapePts.length < 3) continue;
         const box = { minX: wMinX, maxX: wMaxX, minZ: wMinZ, maxZ: wMaxZ };
         waterBoxes.push(box);
         rings.push({ ...box, points });
-        try {
-          const shape = new THREE.Shape(shapePts);
-          const sGeo = new THREE.ShapeGeometry(shape);
-          sGeo.deleteAttribute('uv');
-          sGeo.rotateX(-Math.PI * 0.5);
-          const wy = elevation.height(shapePts[0].x, -shapePts[0].y) + 0.08;
-          sGeo.translate(0, wy + 0.55, 0);
-          waterGeos.push(sGeo);
-        } catch {
-          // Skip degenerate self-intersecting rings
+      }
+      for (const polygon of groupWaterRings(rings)) {
+        const outer = polygon[0].points;
+        const shape = new THREE.Shape();
+        for (let i = 0; i < outer.length; i += 2) {
+          if (i === 0) shape.moveTo(outer[i], -outer[i + 1]);
+          else shape.lineTo(outer[i], -outer[i + 1]);
         }
+        for (let h = 1; h < polygon.length; h++) {
+          const points = polygon[h].points;
+          const path = new THREE.Path();
+          path.moveTo(points[0], -points[1]);
+          for (let i = 2; i < points.length; i += 2) path.lineTo(points[i], -points[i + 1]);
+          shape.holes.push(path);
+        }
+        const water = new THREE.ShapeGeometry(shape);
+        water.deleteAttribute('uv');
+        water.rotateX(-Math.PI * 0.5);
+        water.translate(0, elevation.height(outer[0], outer[1]) + 0.63, 0);
+        waterGeos.push(water);
       }
     }
   }

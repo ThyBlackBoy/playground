@@ -34,3 +34,22 @@ export function keepNpcOnDryLand(terrain, fromX, fromZ, toX, toZ, out) {
   else if (!water(fromX, toZ) && !water(fromX, (fromZ + toZ) * 0.5)) out.z = toZ;
   return true;
 }
+
+// MVT polygon rings are stored exterior-first, with holes wound the opposite way.
+export function groupWaterRings(rings) {
+  const polygons = [];
+  let exteriorSign = 0;
+  for (const ring of rings) {
+    const points = ring.points;
+    let twiceArea = 0;
+    for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
+      twiceArea += points[j] * points[i + 1] - points[i] * points[j + 1];
+    }
+    const sign = Math.sign(twiceArea);
+    if (!sign) continue;
+    if (!exteriorSign) exteriorSign = sign;
+    if (sign === exteriorSign) polygons.push([ring]);
+    else polygons.at(-1).push(ring);
+  }
+  return polygons;
+}

@@ -54,3 +54,7 @@
 - Nearby ambient citizens predict approaching road vehicles and sidestep through the dry-land solver. Contact adds a brief stumble to ambient and assigned citizens, with a cooldown on the player warning and horn.
 - Strong impacts reuse the existing dust pool for tyre puffs. Added approach, retreat, slow-speed and stacked-road avoidance regression cases.
 - Reference review: sampled all five posts. The PH Lifestyle post supplied a still. Use layered curb/detail zones, time-dependent water glints, readable vehicle silhouettes, terrain-scale vistas and warm lighting around separate furnished room zones as benchmarks for original Nigerian scenes.
+
+## 2026-12-05 - Epic 2: island-aware shoreline meshes
+- Triangulate streamed water multipolygons with their island holes, so gameplay water coverage and visible water agree. Preserve the existing water material and tile draw count.
+- Added a regression for separate exterior rings and an interior island. Surf, depth tint and water entry effects remain in progress.
