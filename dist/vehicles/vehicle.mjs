@@ -103,6 +103,7 @@ export function createVehicle({
     suspVel: 0,
     surface: 'grass',
     grip: SURFACE_GRIP.grass,
+    waterDepth: 0,
     slopePitch: 0,
     camBaseDistance,
     seatOffset,
@@ -178,6 +179,14 @@ export function createVehicle({
     // Surface grip lookup (§9.1)
     state.surface = sampleSurface(terrain, root.position.x, root.position.z);
     state.grip = SURFACE_GRIP[state.surface] || SURFACE_GRIP.grass;
+    const px = root.position.x, pz = root.position.z;
+    const waterSurface = terrain.waterSurfaceAt?.(px, pz) ?? -Infinity;
+    state.waterDepth = Number.isFinite(waterSurface) ? Math.max(0, waterSurface - terrain.height(px, pz)) : 0;
+    const flooding = clamp((state.waterDepth - 0.12) / 0.85, 0, 1);
+    if (flooding > 0) {
+      state.surface = 'shallows';
+      state.grip *= 1 - 0.63 * flooding;
+    }
 
     const yaw = root.rotation.y;
     _fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
@@ -188,11 +197,16 @@ export function createVehicle({
     let latVel = state.vx * _right.x + state.vz * _right.z;
 
     const prevFwdVel = fwdVel;
+    if (flooding > 0) {
+      fwdVel *= Math.exp(-4.8 * flooding * safeDt);
+      latVel *= Math.exp(-5.4 * flooding * safeDt);
+    }
 
     if (braking) {
       fwdVel = expSpring(fwdVel, 0, 8.5, safeDt);
     } else if (throttle > 0.05) {
-      fwdVel = Math.min(maxSpeed, fwdVel + accelForce * throttle * state.grip * safeDt);
+      const waterSpeed = maxSpeed * (1 - 0.83 * flooding);
+      fwdVel = Math.min(waterSpeed, fwdVel + accelForce * throttle * state.grip * safeDt);
     } else if (throttle < -0.05) {
       if (fwdVel > 0.4) {
         fwdVel = Math.max(0, fwdVel - brakeForce * (-throttle) * safeDt);

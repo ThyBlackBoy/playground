@@ -70,3 +70,7 @@
 ## 2026-12-05 - Epic 2: player water traversal
 - Replaced the coastal elevation heuristic with mapped surface and support-height checks. Shallow water slows footsteps; deep water supports the character with a procedural swim stroke. Bridge decks stay dry.
 - Added water-entry audio and depth-band hysteresis. Regression cases cover bridge clearance, mid-air travel and the swim-to-wade transition.
+
+## 2026-12-05 - Epic 2: water impacts and flooded road grip
+- Added a single bounded instance pool for spray, entry rings and moving wakes. It stays off until contact and clears on map-origin changes.
+- Flooded roads now reduce grip and driving speed based on depth below the mapped water plane, without affecting bridge decks above it. Unit coverage checks splash growth, capacity and expiry.

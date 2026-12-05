@@ -1,3 +1,4 @@
+import { createWaterContactEffects } from './world/water-contact-fx.mjs';
 import { NIGHT_BRIDGE_RUN, NIGHT_BRIDGE_CHECKPOINTS } from './world/night-bridge-route.mjs';
 import { createFlightReplay } from './camera/flight-replay.mjs';
 import { createLagosFlyover } from './camera/lagos-flyover.mjs';
@@ -73,6 +74,10 @@ const cells = createWorldCells({ scene, terrain: rawTerrain, radiusCells: 2, occ
 const liveTiles = createLiveNigeriaTiles({ scene, elevation: terrain });
 const hud = createHud();
 const sound = createSoundEngine();
+const waterEffects = createWaterContactEffects(scene, camera);
+let waterActor = null;
+let actorWasWet = false;
+let waterTrailCooldown = 0;
 const weatherPanel = createWeatherPanel({ time, onChanged: () => sky.update(0, time.state, loco.root.position) });
 const beacon = createWaypointBeacon({ scene, terrain });
 const _playerGps = { lat: 0, lng: 0 };
@@ -472,6 +477,10 @@ document.body.append(resultPanel);
 /** Live Real-Nigeria GPS Sky-Drop: streams real AWS DEM + OpenFreeMap buildings/roads/water! */
 function triggerRealNigeriaSkyDrop({ id, lat, lng, dropAlt = 340, name = 'Nigeria' }) {
   flightReplay.reset();
+  waterEffects.clear();
+  waterActor = null;
+  actorWasWet = false;
+  waterTrailCooldown = 0;
   resultPanel.hidden = true;
   replayButton.hidden = true;
   const night = id === NIGHT_BRIDGE_RUN.id;
@@ -553,6 +562,10 @@ function returnToZumaSandbox() {
   okadaLagos.root.visible = false;
   luxurySuv.root.visible = false;
   flightReplay.reset();
+  waterEffects.clear();
+  waterActor = null;
+  actorWasWet = false;
+  waterTrailCooldown = 0;
   if (bridgeRunSeconds !== null || abeokutaStage || nightRun) beacon.clear();
   nightRun = null;
   abeokutaStage = null;
@@ -943,6 +956,27 @@ if (input.consumeTeleport()) {
   const onBridgeNow = Boolean(terrain.realMode && terrain.isBridgeAt?.(focusPos.x, focusPos.z));
   sound.update(dt, aerial.state, time.state, features.localRain, Boolean(nightRun), onBridgeNow);
   sound.updateVehicleEngine?.(activeVehicle);
+  if (terrain.realMode) {
+    const actor = activeVehicle || loco;
+    const p = actor.root.position;
+    const waterY = terrain.waterSurfaceAt?.(p.x, p.z) ?? -Infinity;
+    const inWater = Number.isFinite(waterY) && (activeVehicle
+      ? p.y < waterY + (actor === lagoonBoat ? 0.42 : 0.08)
+      : aerial.state.active ? p.y < waterY + 0.12 : loco.state.inWater);
+    const speed = activeVehicle ? Math.abs(actor.state.speed) : Math.hypot(loco.state.vel.x, loco.state.vel.z);
+    const wetStroke = inWater && speed > (actor === lagoonBoat ? 3.5 : 0.7);
+    waterTrailCooldown = Math.max(0, waterTrailCooldown - dt);
+    if (inWater && (actor !== waterActor || !actorWasWet)) {
+      waterEffects.splash(p.x, waterY, p.z, Math.min(1.8, 0.75 + speed * 0.07));
+      waterTrailCooldown = 0.2;
+    } else if (wetStroke && waterTrailCooldown === 0) {
+      waterEffects.splash(p.x, waterY, p.z, actor === lagoonBoat ? 1.15 : 0.62, false);
+      waterTrailCooldown = actor === lagoonBoat ? 0.2 : 0.36;
+    }
+    waterActor = actor;
+    actorWasWet = inWater;
+    waterEffects.update(dt);
+  }
   if (!activeVehicle && !aerial.state.active && loco.state.grounded) {
     if (loco.state.enteredWater) {
       sound.playFootstep?.('wet', true);

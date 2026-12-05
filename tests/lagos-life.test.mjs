@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PerspectiveCamera, Scene } from 'three';
+import { createWaterContactEffects, splashRadius } from '../dist/world/water-contact-fx.mjs';
 import { WATER_DRY, WATER_WADE, WATER_SWIM, waterTravelMode } from '../dist/char/water-travel.mjs';
 import { chooseBoatStep, hullWave } from '../dist/vehicles/boat-water.mjs';
 import { shorelineEdges, buildShorelineRibbon } from '../dist/world/shoreline.mjs';
@@ -110,4 +112,21 @@ test('water travel selects wading, swimming and dry bridge clearance', () => {
   assert.equal(waterTravelMode(1, -1, 0.1), WATER_SWIM);
   assert.equal(waterTravelMode(1, 0.24, 0.22), WATER_WADE);
   assert.equal(waterTravelMode(1, 0.24, 0.22, true), WATER_SWIM);
+});
+
+test('water contact effects are pooled, expand and clear after a burst', () => {
+  const scene = new Scene();
+  const fx = createWaterContactEffects(scene, new PerspectiveCamera());
+  const mesh = scene.children[0];
+  assert.equal(mesh.visible, false);
+  fx.splash(3, 0, 2, 1);
+  fx.update(0.1);
+  assert.equal(mesh.count, 8);
+  assert.ok(splashRadius(0.6, 1) > splashRadius(0.1, 1));
+  for (let i = 0; i < 20; i++) fx.splash(3, 0, 2, 1);
+  fx.update(0.2);
+  assert.equal(mesh.count, 80);
+  fx.update(1);
+  assert.equal(mesh.visible, false);
+  assert.equal(mesh.count, 0);
 });
