@@ -1,3 +1,4 @@
+import { WATER_DRY, WATER_SWIM, waterTravelMode } from './water-travel.mjs';
 // M1 Locomotion blend tree, speed-matched stride, Walk↔Run hysteresis, Turn90 transitions,
 // 3-stage Jump state machine, hip-pivot foot pinning, and Two-Bone Foot IK (§6.3, §8, §17).
 //
@@ -250,7 +251,14 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
 
     // Target speed from §8: walk 1.45 m/s, run 4.4 m/s, sprint 6.9 m/s
     const mag = Math.min(1, Math.hypot(forward, right));
-    const maxSpd = sprint ? SPRINT_SPEED : run ? RUN_SPEED : WALK_SPEED;
+    const wasSwimming = state.swimming === true;
+    const sampleWater = terrain.waterSurfaceAt;
+    const startingWater = sampleWater?.(root.position.x, root.position.z) ?? -Infinity;
+    const startMode = Number.isFinite(startingWater) && root.position.y <= startingWater + 0.12
+      ? waterTravelMode(startingWater, findSupportY(root.position.x, root.position.z, root.position.y),
+        root.position.y, wasSwimming)
+      : WATER_DRY;
+    const maxSpd = startMode === WATER_SWIM ? 2.15 : sprint ? SPRINT_SPEED : run ? RUN_SPEED : WALK_SPEED;
     const wantSpeed = mag * maxSpd;
 
     const prevSpeed = state.speed;
@@ -268,11 +276,10 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     terrain.normalInto(prevX, prevZ, _groundNormal);
     const ny = clamp(_groundNormal[1], 0, 1);
     const slopeAngleDeg = Math.acos(ny) * (180 / Math.PI);
-    const isCoastalWater = Boolean(terrain.realMode && terrain.origin && terrain.origin.lat < 6.75 && root.position.y <= 0.85);
+    const wadeScale = startMode !== WATER_DRY && startMode !== WATER_SWIM ? 0.68 : 1.0;
     const onCarvedTrail = !terrain.realMode && sampleZumaTrail(prevX, prevZ).dist < 5.0;
-    state.inWater = isCoastalWater;
     state.slopeDeg = slopeAngleDeg;
-    state.sliding = state.grounded && slopeAngleDeg > 40.0 && !onCarvedTrail;
+    state.sliding = state.grounded && slopeAngleDeg > 40.0 && !onCarvedTrail && startMode !== WATER_SWIM;
 
     if (mag > 0.02) {
       const dirX = -Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * right;
@@ -314,12 +321,12 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
         }
       }
 
-      const step = state.speed * (isCoastalWater ? 0.68 : 1.0) * safeDt;
+      const step = state.speed * wadeScale * safeDt;
       const res = resolveHorizontalColliders(prevX + moveX * step, prevZ + moveZ * step, prevX, prevZ, true);
       root.position.x = res.x;
       root.position.z = res.z;
     } else if (state.speed > 0.01) {
-      const step = state.speed * (isCoastalWater ? 0.68 : 1.0) * safeDt;
+      const step = state.speed * wadeScale * safeDt;
       const res = resolveHorizontalColliders(
         prevX + Math.sin(root.rotation.y) * step,
         prevZ + Math.cos(root.rotation.y) * step,
@@ -352,12 +359,19 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     // §9d: Road-surface + slope foot-plane grounding + exponential vertical spring (k = 18)
     const surfY = sampleFootPlaneY(terrain, root.position.x, root.position.z, 0.24);
     const groundY = Math.max(surfY, findSupportY(root.position.x, root.position.z, root.position.y));
-    if (root.position.y < surfY - 0.35) {
+    const waterY = root.position.x === prevX && root.position.z === prevZ
+      ? startingWater : sampleWater?.(root.position.x, root.position.z) ?? -Infinity;
+    const travelMode = waterTravelMode(waterY, groundY, root.position.y, wasSwimming);
+    const swimming = travelMode === WATER_SWIM;
+    state.enteredWater = !state.inWater && travelMode !== WATER_DRY;
+    state.inWater = travelMode !== WATER_DRY;
+    state.swimming = swimming;
+    if (!swimming && root.position.y < surfY - 0.35) {
       root.position.y = surfY;
       if (state.vel.y < 0) state.vel.y = 0;
       state.grounded = true;
     }
-    if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
+    if (!swimming && state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
       state.grounded = false;
       state.coyoteTimer = 0;
       state.jumpBufferTimer = 0;
@@ -370,7 +384,16 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     }
 
     const stickTol = state.grounded && state.vel.y <= 0 ? 0.26 : 0.02;
-    if (!state.grounded || root.position.y > groundY + stickTol) {
+    if (swimming) {
+      const floatY = Math.max(groundY, waterY - 0.95 + Math.sin(breathClock * 3.1) * 0.045);
+      root.position.y = expSpring(root.position.y, floatY, 11.0, safeDt);
+      state.grounded = true;
+      state.vel.y = 0;
+      state.jumpBufferTimer = 0;
+      state.coyoteTimer = 0;
+      state.airTime = 0;
+      state.mode = 'SWIM';
+    } else if (!state.grounded || root.position.y > groundY + stickTol) {
       state.grounded = false;
       state.airTime += safeDt;
       state.vel.y = Math.max(MAX_FALL, state.vel.y + GRAVITY * safeDt);
@@ -391,7 +414,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
       root.position.y = Math.abs(groundY - root.position.y) < 0.65
         ? expSpring(root.position.y, groundY, 18.0, safeDt)
         : groundY;
-      state.mode = 'GROUNDED';
+      state.mode = state.inWater ? 'WADE' : 'GROUNDED';
     }
 
     state.landDip = expSpring(state.landDip, 0, 11.0, safeDt);
@@ -412,9 +435,9 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     const s = state.actualSpeed;
     const moveFactor = smoothstep(0.05, 0.35, s);
     const runTarget = state.inRunBand ? smoothstep(2.6, 4.1, s) : smoothstep(2.2, 3.8, s) * 0.35;
-    const idleW = state.grounded ? 1 - moveFactor : 0.15;
-    const walkW = state.grounded ? moveFactor * (1 - runTarget) : 0.2;
-    const runW = state.grounded ? moveFactor * runTarget : 0.65;
+    const idleW = swimming ? 1 : state.grounded ? 1 - moveFactor : 0.15;
+    const walkW = swimming ? 0 : state.grounded ? moveFactor * (1 - runTarget) : 0.2;
+    const runW = swimming ? 0 : state.grounded ? moveFactor * runTarget : 0.65;
 
     state.blend.idle = expSpring(state.blend.idle, idleW, 14.0, safeDt);
     state.blend.walk = expSpring(state.blend.walk, walkW, 14.0, safeDt);
@@ -462,6 +485,13 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     const wantLean = clamp(-state.turnRate * s * 0.025, -0.22, 0.22);
     state.lean = expSpring(state.lean, wantLean, 10.0, safeDt);
     rig.model.rotation.z = state.lean;
+    if (swimming) {
+      const stroke = Math.sin(breathClock * (s > 0.35 ? 6.3 : 3.5));
+      if (bones.leftArm) bones.leftArm.rotation.x += -0.5 + stroke * 0.65;
+      if (bones.rightArm) bones.rightArm.rotation.x += -0.5 - stroke * 0.65;
+      if (bones.leftLeg) bones.leftLeg.rotation.x += stroke * 0.18;
+      if (bones.rightLeg) bones.rightLeg.rotation.x -= stroke * 0.18;
+    }
 
     // Forward sprint lean, braking counter-lean, subtle idle breathing & turn anticipation
     const brakeLean = accel < -6.5 && s > 1.5 ? clamp((accel + 6.5) * 0.02, -0.14, 0) : 0;
@@ -483,7 +513,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     if (bones.spine2) bones.spine2.rotation.y += state.turnAnticipation * 0.32;
 
     // Sprint / braking footstep dust puffs
-    if (state.grounded && s > 3.6) {
+    if (state.grounded && !state.inWater && s > 3.6) {
       stepDustTimer -= safeDt;
       if (stepDustTimer <= 0) {
         stepDustTimer = s > 5.5 ? 0.16 : 0.24;
@@ -495,7 +525,7 @@ export function createLocomotion({ rig, terrain, spawn, colliders = [], scene = 
     // Analytical Two-Bone Leg IK (Law of Cosines) + Hip-pivot foot pinning (§6.3):
     // Sample heightfield directly under each foot, clamp ankle correction to ±0.42 m,
     // blend by grounded with solve weight 0.85, and solve both thigh (UpLeg) & knee (Leg).
-    if (state.grounded && bones.leftToe && bones.rightToe) {
+    if (state.grounded && !swimming && bones.leftToe && bones.rightToe) {
       rig.model.position.y = 0;
       rig.model.updateMatrixWorld(true);
       bones.leftToe.getWorldPosition(_footL);

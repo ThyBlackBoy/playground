@@ -66,3 +66,7 @@
 ## 2026-12-05 - Epic 2: mapped boat buoyancy
 - Share the rendered water height with the boat and jet ski. Add position-dependent bob, pitch and roll, with shoreline sliding and reduced dry-ground launch speed.
 - Preserve sandbox boat handling and add regressions for water height, blocked land crossings and re-entry.
+
+## 2026-12-05 - Epic 2: player water traversal
+- Replaced the coastal elevation heuristic with mapped surface and support-height checks. Shallow water slows footsteps; deep water supports the character with a procedural swim stroke. Bridge decks stay dry.
+- Added water-entry audio and depth-band hysteresis. Regression cases cover bridge clearance, mid-air travel and the swim-to-wade transition.

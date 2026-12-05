@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { WATER_DRY, WATER_WADE, WATER_SWIM, waterTravelMode } from '../dist/char/water-travel.mjs';
 import { chooseBoatStep, hullWave } from '../dist/vehicles/boat-water.mjs';
 import { shorelineEdges, buildShorelineRibbon } from '../dist/world/shoreline.mjs';
 import { sampleMappedWaterHeight, groupWaterRings, keepNpcOnDryLand } from '../dist/world/water-coverage.mjs';
@@ -99,4 +100,14 @@ test('boat steps stay on mapped water and can slide along the shore', () => {
   assert.equal(chooseBoatStep(sample, 11, 4, -Infinity, 9, 4, step), true);
   assert.deepEqual(step, { x: 9, z: 4, height: 2 });
   assert.notEqual(hullWave(30, 15, 0.2), hullWave(30, 15, 1.7));
+});
+
+test('water travel selects wading, swimming and dry bridge clearance', () => {
+  assert.equal(waterTravelMode(-Infinity, 0, 0), WATER_DRY);
+  assert.equal(waterTravelMode(1, 1.2, 1.2), WATER_DRY);
+  assert.equal(waterTravelMode(1, 0, 3), WATER_DRY);
+  assert.equal(waterTravelMode(1, 0.5, 0.5), WATER_WADE);
+  assert.equal(waterTravelMode(1, -1, 0.1), WATER_SWIM);
+  assert.equal(waterTravelMode(1, 0.24, 0.22), WATER_WADE);
+  assert.equal(waterTravelMode(1, 0.24, 0.22, true), WATER_SWIM);
 });

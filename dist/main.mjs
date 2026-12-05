@@ -944,13 +944,17 @@ if (input.consumeTeleport()) {
   sound.update(dt, aerial.state, time.state, features.localRain, Boolean(nightRun), onBridgeNow);
   sound.updateVehicleEngine?.(activeVehicle);
   if (!activeVehicle && !aerial.state.active && loco.state.grounded) {
+    if (loco.state.enteredWater) {
+      sound.playFootstep?.('wet', true);
+      _footstepAccum = 0;
+    }
     const moveSpd = Math.hypot(loco.state.vel?.x || 0, loco.state.vel?.z || 0);
     if (moveSpd > 0.6) {
       _footstepAccum += dt * moveSpd;
       const stride = moveSpd > 5.5 ? 2.4 : 1.75;
       if (_footstepAccum >= stride) {
         _footstepAccum = 0;
-        const surf = features.localRain > 0.25 ? 'wet' : onBridgeNow ? 'bridge' : (terrain.realMode && terrain.isPavedAt?.(focusPos.x, focusPos.z)) ? 'asphalt' : 'dirt';
+        const surf = loco.state.inWater || features.localRain > 0.25 ? 'wet' : onBridgeNow ? 'bridge' : (terrain.realMode && terrain.isPavedAt?.(focusPos.x, focusPos.z)) ? 'asphalt' : 'dirt';
         sound.playFootstep?.(surf, moveSpd > 5.5);
       }
     }
