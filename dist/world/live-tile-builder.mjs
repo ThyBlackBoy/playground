@@ -1,3 +1,4 @@
+import { buildShorelineRibbon } from './shoreline.mjs';
 import { groupWaterRings } from './water-coverage.mjs';
 import { ijagunSitesInWorld, replacesIjagunBuilding } from './ijagun-campus.mjs';
 // Tile mesh construction for Live Real-Nigeria 3D Tiles (§1 split, zero behaviour change).
@@ -353,6 +354,10 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
   const waterGeos = [];
   const waterBoxes = [];
   const waterFeatures = [];
+  const nw = latLngToLocal(bounds.north, bounds.west, origin);
+  const se = latLngToLocal(bounds.south, bounds.east, origin);
+  const shorelineBounds = { minX: nw.x, minZ: nw.z, maxX: se.x, maxZ: se.z };
+  let shoreBudget = lod === 0 ? 512 : lod === 1 ? 160 : 0;
   if (wLayer && wLayer.features.length > 0) {
     const ext = wLayer.extent || 4096;
     for (const f of wLayer.features) {
@@ -389,13 +394,27 @@ export function buildLiveTileGroup({ tx, ty, layers, origin, lod = 0, preset, el
         const water = new THREE.ShapeGeometry(shape);
         water.deleteAttribute('uv');
         water.rotateX(-Math.PI * 0.5);
-        water.translate(0, elevation.height(outer[0], outer[1]) + 0.63, 0);
+        const waterLevel = elevation.height(outer[0], outer[1]) + 0.63;
+        water.translate(0, waterLevel, 0);
+        const vertices = water.getAttribute('position').count;
+        water.setAttribute('shoreData', new THREE.BufferAttribute(new Float32Array(vertices * 2), 2));
         waterGeos.push(water);
+        if (shoreBudget > 0) {
+          const openSea = f.props.class === 'ocean' || f.props.class === 'sea';
+          const foam = buildShorelineRibbon(polygon, shorelineBounds, waterLevel + 0.035,
+            openSea ? 22 : 7.5, openSea ? 1 : 0.38, shoreBudget);
+          if (foam) {
+            shoreBudget -= foam.index.count / 6;
+            waterGeos.push(foam);
+          }
+        }
       }
     }
   }
   if (waterGeos.length > 0) {
-    const m = new THREE.Mesh(mergeGeometries(waterGeos, false), waterMat);
+    const merged = mergeGeometries(waterGeos, false);
+    for (const geometry of waterGeos) geometry.dispose();
+    const m = new THREE.Mesh(merged, waterMat);
     m.receiveShadow = true;
     tileGroup.add(m);
   }

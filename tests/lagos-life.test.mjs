@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { shorelineEdges, buildShorelineRibbon } from '../dist/world/shoreline.mjs';
 import { containsMappedWater, groupWaterRings, keepNpcOnDryLand } from '../dist/world/water-coverage.mjs';
 import { getLivingTier, LAGOS_HUSTLE_GIGS } from '../dist/world/lagos-life-hustle.mjs';
 import { NIGERIA_FUEL_STATIONS } from '../dist/world/naija-fuel-stations.mjs';
@@ -72,4 +73,18 @@ test('water rendering keeps holes with their own exterior across multipolygons',
   const island = { points: [2, 2, 2, 5, 5, 5, 5, 2] };
   const river = { points: [30, 30, 40, 30, 40, 40, 30, 40] };
   assert.deepEqual(groupWaterRings([shore, island, river]), [[shore, island], [river]]);
+});
+
+test('shoreline foam follows mapped banks and skips tile clipping edges', () => {
+  const bounds = { minX: 0, minZ: 0, maxX: 100, maxZ: 100 };
+  const points = [0, 0, 50, 35, 50, 65, 0, 100];
+  const edges = shorelineEdges(points, bounds);
+  assert.equal(edges.length, 3);
+  assert.ok(edges.every(([ax, , bx]) => ax > 0 || bx > 0));
+  const clipped = shorelineEdges([-15, 40, 15, 35, 15, 55], bounds, 1);
+  assert.equal(Math.min(clipped[0][0], clipped[0][2]), 0);
+  const surf = buildShorelineRibbon([{ points }], bounds, 0.5, 8, 1, 2);
+  assert.equal(surf.index.count, 12);
+  assert.equal(surf.getAttribute('shoreData').count, 8);
+  surf.dispose();
 });

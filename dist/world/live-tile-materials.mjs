@@ -97,10 +97,10 @@ export function createLiveTileMaterials() {
     shader.uniforms.uWaterTime = waterUniforms.uTime;
     shader.uniforms.uWaterDaylight = waterUniforms.uDaylight;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 shoreData;\nvarying vec2 vShoreData;\nvarying vec3 vWaterPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvShoreData = shoreData;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nuniform float uWaterDaylight;\nvarying vec3 vWaterPos;')
+      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nuniform float uWaterDaylight;\nvarying vec2 vShoreData;\nvarying vec3 vWaterPos;')
       .replace(
         '#include <dithering_fragment>',
         `vec3 wV = normalize(vViewPosition);
@@ -149,7 +149,21 @@ export function createLiveTileMaterials() {
          vec3 nightReflection = vec3(0.075, 0.115, 0.185);
          float nightCityGlint = pow(max(0.0, w3 * w4), 4.0) * fresW * 0.28 * rippleAtten;
          vec3 nightWater = mix(nightBase, nightReflection, fresW * 0.68) + vec3(1.0, 0.78, 0.42) * nightCityGlint;
-         gl_FragColor.rgb = mix(nightWater, finalWater, uWaterDaylight);
+         vec3 waterLit = mix(nightWater, finalWater, uWaterDaylight);
+         if (vShoreData.x > 0.0) {
+           float depth = vShoreData.y;
+           float bankMask = (1.0 - smoothstep(0.48, 1.0, depth)) * rippleAtten;
+           float crossWave = w1 * 0.055 + w2 * 0.045;
+           float phase = depth * 2.7 + t * 0.43 + crossWave;
+           float front = smoothstep(0.83, 0.99, fract(phase));
+           float secondary = smoothstep(0.91, 0.995, fract(depth * 4.1 + t * 0.62 - crossWave));
+           float brokenFoam = 0.58 + 0.42 * clamp(w3 * w4 + 0.33, 0.0, 1.0);
+           float crest = max(front, secondary * 0.55) * brokenFoam * bankMask * vShoreData.x;
+           vec3 bankTint = mix(vec3(0.046, 0.095, 0.126), vec3(0.21, 0.61, 0.61), uWaterDaylight);
+           waterLit = mix(waterLit, bankTint, bankMask * (0.18 + vShoreData.x * 0.36));
+           waterLit = mix(waterLit, mix(vec3(0.29, 0.38, 0.49), vec3(0.91, 0.97, 0.94), uWaterDaylight), crest);
+         }
+         gl_FragColor.rgb = waterLit;
          #include <dithering_fragment>`
       );
   };

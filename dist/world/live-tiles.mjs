@@ -31,6 +31,8 @@ export function createLiveNigeriaTiles({ scene, elevation, getQuality } = {}) {
   horizonBase.receiveShadow = false;
   group.add(horizonBase);
   // Coastal lagoon & Atlantic sea-level PBR water plane (active in coastal states like Lagos/Rivers/Bayelsa/Calabar)
+  horizonGeo.setAttribute('shoreData', new THREE.BufferAttribute(
+    new Float32Array(horizonGeo.getAttribute('position').count * 2), 2));
   const coastalWaterPlane = new THREE.Mesh(horizonGeo, materials.waterMat);
   coastalWaterPlane.position.y = -0.18;
   coastalWaterPlane.receiveShadow = false;

@@ -58,3 +58,7 @@
 ## 2026-12-05 - Epic 2: island-aware shoreline meshes
 - Triangulate streamed water multipolygons with their island holes, so gameplay water coverage and visible water agree. Preserve the existing water material and tile draw count.
 - Added a regression for separate exterior rings and an interior island. Surf, depth tint and water entry effects remain in progress.
+
+## 2026-12-05 - Epic 2: surf on mapped banks
+- Added two travelling foam crests and nearshore colour on real polygon banks, with stronger ocean surf and calmer inland/lagoon ripples. Ribbons skip clipped tile edges and merge into each tile water mesh with capped detail and no added draw calls or cached materials.
+- Regression checks cover tile clipping and the ribbon budget. Unit suite 17/17, game verification 8/8.
