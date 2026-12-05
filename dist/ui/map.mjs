@@ -446,6 +446,25 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
         }, snapCapital);
       });
 
+      // Double-click anywhere in Nigeria for instant Sky-Drop (no waiting for extra button click!)
+      map.on('dblclick', (e) => {
+        e.preventDefault();
+        const { lat, lng } = e.lngLat;
+        const st = findNearestState(lat, lng);
+        const dropTarget = {
+          id: 'custom',
+          iso: st.iso,
+          name: `${st.name} State · Live Drop Zone`,
+          region: `${st.zone} · Capital: ${st.capital}`,
+          lat,
+          lng,
+          dropAlt: 340
+        };
+        selected = dropTarget;
+        setOpen(false);
+        try { onRealSkyDrop?.({ ...dropTarget }); } catch (err) { console.warn('[MapDrop]', err); }
+      });
+
       map.on('error', () => {
         // Keep silent on offline tile errors; state boundary overlay still works
       });
@@ -501,10 +520,22 @@ const mapSearch = createMapSearch({ overlayElement, stateSelect, selectTarget })
     ctx.beginPath(); ctx.arc(dx, dy, 12, 0, Math.PI * 2); ctx.stroke();
   }
 
-  // Wire bottom parchment card buttons
-  overlayElement.querySelector('#mapDropBtn')?.addEventListener('click', () => {
+  // Wire bottom parchment card buttons (always closes map immediately & spawns without blocking)
+  function executeDrop() {
+    if (!selected || !Number.isFinite(selected.lat) || !Number.isFinite(selected.lng)) return;
     setOpen(false);
-    onRealSkyDrop?.({ ...selected });
+    try {
+      onRealSkyDrop?.({ ...selected });
+    } catch (err) {
+      console.warn('[MapDrop] Sky-drop error:', err);
+    }
+  }
+  overlayElement.querySelector('#mapDropBtn')?.addEventListener('click', executeDrop);
+  window.addEventListener('keydown', (e) => {
+    if (!isOpen || e.code !== 'Enter') return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    e.preventDefault();
+    executeDrop();
   });
   overlayElement.querySelector('#mapNavBtn')?.addEventListener('click', () => {
     waypoint = { ...selected };

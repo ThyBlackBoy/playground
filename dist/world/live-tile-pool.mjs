@@ -176,7 +176,7 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
 
   function flushOneQueuedTile(dt = 0.016) {
     // Smoothly ease newly mounted building tiles up from -2.2m -> 0m (kills jarring pop-in!)
-    const riseStep = 1 - Math.exp(-9.0 * Math.min(0.05, Math.max(0.001, dt)));
+    const riseStep = 1 - Math.exp(-5.8 * Math.min(0.05, Math.max(0.001, dt)));
     for (const t of loadedTiles.values()) {
       if (t.group && t.group.position.y < -0.005) {
         t.group.position.y += (0 - t.group.position.y) * riseStep;
@@ -204,30 +204,31 @@ export function createLiveTilePool({ group, getPreset, buildTile, colliders, roa
         continue;
       }
       if (job.type === 'overture') {
-        if (lastFlightSpeed > 25) continue;
+        // Defer heavy Overture detail swaps during fast sky-drop/flight so falling stays silky smooth!
+        if (lastFlightSpeed > 16) continue;
         const cur = loadedTiles.get(job.key);
         if (!cur || !cur.group || cur.lod !== 0) continue;
         const upgraded = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, 0, cur.ground);
         disposeTileGroup(cur.group);
         mountBuiltTile(job.key, job.tx, job.ty, upgraded, job.layers, false);
-        mountCooldown = 0.16;
+        mountCooldown = 0.24;
         return;
       }
       if (job.type === 'promote') {
-        if (lastFlightSpeed > 35) continue;
+        if (lastFlightSpeed > 22) continue;
         const cur = loadedTiles.get(job.key);
         if (!cur || !cur.group || cur.lod <= job.lod) continue;
         const rebuilt = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, job.lod, cur.ground);
         disposeTileGroup(cur.group);
         mountBuiltTile(job.key, job.tx, job.ty, rebuilt, job.layers, job.lod > 0);
         if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
-        mountCooldown = 0.14;
+        mountCooldown = 0.20;
         return;
       }
       const built = buildTile(job.tx, job.ty, job.layers, job.originSnapshot, job.lod);
       mountBuiltTile(job.key, job.tx, job.ty, built, job.layers, job.lod > 0);
       if (job.lod === 0) triggerOvertureUpgrade(job.key, job.tx, job.ty, job.layers, job.originSnapshot);
-      mountCooldown = 0.08;
+      mountCooldown = lastFlightSpeed > 16 ? 0.20 : 0.12;
       return;
     }
   }

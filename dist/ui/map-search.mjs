@@ -76,21 +76,25 @@ function scheduleGeocode(query, force = false) {
   geocodeTimer = setTimeout(() => {
     const controller = new AbortController();
     geocodeController = controller;
+    // 3.5s hard timeout so address search NEVER gets stuck on "Loading/Searching..."
+    const abortTimer = setTimeout(() => controller.abort(), 3500);
     searchAddresses(q, { signal: controller.signal, force })
       .then((hits) => {
+        clearTimeout(abortTimer);
         if (geocodeQuery !== q) return;
         geocodeHits = hits;
         geocodeState = hits.length ? 'done' : 'empty';
         renderSearchResults(searchInput ? searchInput.value : q);
       })
       .catch(() => {
-        // The geocoder is down or rate-limited. Local places still work; say so plainly.
+        clearTimeout(abortTimer);
+        // The geocoder is down or slow. Local Nigerian gazetteer places still work immediately.
         if (geocodeQuery !== q) return;
         geocodeHits = [];
         geocodeState = 'error';
         renderSearchResults(searchInput ? searchInput.value : q);
       });
-  }, 280);
+  }, 240);
 }
 
 function paintSearchActive() {

@@ -502,13 +502,14 @@ export function createCameraRig({
     // Scaling every spring by it makes the camera *arrive* at the chase pose
     // instead of hard-cutting into it.
     if (state.intro > 0) state.intro = Math.max(0, state.intro - safeDt / ORBITAL_INTRO_DURATION);
-    const slow = 1 - state.intro * 0.78;
+    const introEase = state.intro * state.intro;
+    const slow = 1 - introEase * 0.72;
     const mode = aerialState.mode;
     const helmet = state.mode === 'FP' && (mode === 'FLIGHT' || mode === 'WINGSUIT');
     state.flightAimPitch = mode === 'FLIGHT'
       ? clamp(state.flightAimPitch + (lookDelta.y || 0) * 0.0035, -0.55, 0.55)
       : 0;
-    state.roll = expSpring(state.roll, aerialState.bank * (helmet ? 0.42 : 0.28), 8.0, safeDt);
+    state.roll = expSpring(state.roll, aerialState.bank * (helmet ? 0.42 : 0.28), 6.2, safeDt);
 
     const targetYaw = aerialState.yaw + Math.PI;
     let diff = targetYaw - state.yaw;
